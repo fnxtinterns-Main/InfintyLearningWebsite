@@ -81,6 +81,15 @@ if ($method === 'GET') {
 
 if ($method === 'POST') {
     $user = Auth::user();
+    if (!$user || !in_array($user['role'] ?? '', ['admin', 'teacher'], true)) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Access Denied: Only teachers and administrators can manage exam papers and question banks.'
+        ]);
+        exit;
+    }
+
     $input = json_decode(file_get_contents('php://input'), true);
     if (!is_array($input) || empty($input)) {
         $input = $_POST;

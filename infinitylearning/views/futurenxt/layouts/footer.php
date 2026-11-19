@@ -103,6 +103,19 @@ declare(strict_types=1);
     setInterval(function() {
         fetch('/futurenxt-handler.php?action=ping', { credentials: 'same-origin' }).catch(function() {});
     }, 240000); // Every 4 minutes
+    // Auto-attach CSRF token to all POST forms
+    document.addEventListener('DOMContentLoaded', function() {
+        const csrfToken = '<?= \App\Helper::e(\App\Session::csrfToken()) ?>';
+        document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function(f) {
+            if (!f.querySelector('input[name="csrf"]')) {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'csrf';
+                inp.value = csrfToken;
+                f.appendChild(inp);
+            }
+        });
+    });
     </script>
 </body>
 </html>

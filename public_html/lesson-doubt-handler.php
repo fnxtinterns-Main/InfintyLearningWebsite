@@ -28,6 +28,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Helper::redirect('/lessons');
 }
 
+$csrf = $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+if (!Session::verifyCsrf($csrf)) {
+    if ($isAjax) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
+        exit;
+    }
+    Session::flash('error', 'Invalid security token. Please try again.');
+    Helper::redirect($_SERVER['HTTP_REFERER'] ?? '/lessons');
+}
+
 $user = Auth::user();
 $userId = (int)$user['id'];
 $role = Auth::role();

@@ -53,4 +53,11 @@ check_passwords.php
 check_status.php
 test_otp.php
 
+# Database Dumps with Sensitive Customer Data
+infinitylearning/database/*dump*.sql
+infinitylearning/database/u999011396_*.sql
+infinitylearning/database/Main schema.sql
+*.sql.gz
+*.sql.bak
+
 

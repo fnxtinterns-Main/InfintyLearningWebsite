@@ -9,26 +9,11 @@ final class DoubtFeed
 {
     private static bool $bootstrapped = false;
 
-    public static function ensureReplyColumns(): void
-    {
-        try {
-            $db = Database::connect();
-            $db->exec("ALTER TABLE `lesson_doubt_replies` MODIFY COLUMN `user_role` VARCHAR(20) NOT NULL DEFAULT 'student'");
-        } catch (\Throwable $e) {}
-
-        try {
-            $db = Database::connect();
-            $cols = $db->query("SHOW COLUMNS FROM `lesson_doubt_replies` LIKE 'is_ai'")->fetchAll();
-            if (empty($cols)) {
-                $db->exec("ALTER TABLE `lesson_doubt_replies` ADD COLUMN `is_ai` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_teacher_endorsed`");
-            }
-        } catch (\Throwable $e) {}
-    }
-
     public static function ensureTable(): void
     {
-        self::ensureReplyColumns();
         if (self::$bootstrapped) return;
+        self::$bootstrapped = true;
+        self::ensureReplyColumns();
         try {
             $db = Database::connect();
             $db->exec("
@@ -97,6 +82,22 @@ final class DoubtFeed
         } catch (\Throwable $e) {
             error_log('DoubtFeed ensureTable error: ' . $e->getMessage());
         }
+    }
+
+    private static function ensureReplyColumns(): void
+    {
+        try {
+            $db = Database::connect();
+            $db->exec("ALTER TABLE `lesson_doubt_replies` MODIFY COLUMN `user_role` VARCHAR(20) NOT NULL DEFAULT 'student'");
+        } catch (\Throwable $e) {}
+
+        try {
+            $db = Database::connect();
+            $cols = $db->query("SHOW COLUMNS FROM `lesson_doubt_replies` LIKE 'is_ai'")->fetchAll();
+            if (empty($cols)) {
+                $db->exec("ALTER TABLE `lesson_doubt_replies` ADD COLUMN `is_ai` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_teacher_endorsed`");
+            }
+        } catch (\Throwable $e) {}
     }
 
     public static function askDoubt(int $lessonId, int $studentId, string $title, string $body, ?string $attachmentUrl = null, ?int $schoolId = null, ?int $batchId = null, ?int $teacherUserId = null): int
@@ -620,9 +621,11 @@ Write in a friendly, pedagogical tone suitable for school students. Use clean pa
 
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
-            $doubts = $stmt->fetchAll();
+            $doubts = $stmt->fetchAll() ?: [];
 
-            foreach ($doubts as &$d) {
+            if (!empty($doubts)) {
+                $doubtIds = array_column($doubts, 'id');
+                $dInClause = implode(',', array_fill(0, count($doubtIds), '?'));
                 $replyStmt = $db->prepare("
                     SELECT r.*,
                            CASE 
@@ -636,11 +639,19 @@ Write in a friendly, pedagogical tone suitable for school students. Use clean pa
                     FROM lesson_doubt_replies r
                     LEFT JOIN students st ON st.user_id = r.user_id AND r.user_role = 'student'
                     LEFT JOIN teachers tc ON tc.user_id = r.user_id AND r.user_role = 'teacher'
-                    WHERE r.doubt_id = ?
+                    WHERE r.doubt_id IN ($dInClause)
                     ORDER BY r.created_at ASC
                 ");
-                $replyStmt->execute([(int)$d['id']]);
-                $d['replies'] = $replyStmt->fetchAll();
+                $replyStmt->execute($doubtIds);
+                $allReplies = $replyStmt->fetchAll() ?: [];
+                $repliesByDoubt = [];
+                foreach ($allReplies as $rep) {
+                    $repliesByDoubt[(int)$rep['doubt_id']][] = $rep;
+                }
+                foreach ($doubts as &$d) {
+                    $d['replies'] = $repliesByDoubt[(int)$d['id']] ?? [];
+                }
+                unset($d);
             }
 
             return $doubts;

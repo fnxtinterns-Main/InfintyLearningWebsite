@@ -103,6 +103,12 @@ if (!$p) {
     return; 
 }
 
+// School Admin multi-tenant boundary check: cannot view other schools
+if (Auth::isSchoolAdmin() && (int)($p['school_id'] ?? 0) !== (int)($viewer['school_id'] ?? 0)) {
+    http_response_code(403);
+    exit('Forbidden: You can only view student profiles from your own school.');
+}
+
 $isOwnProfile = ((int)$viewer['id'] === $studentId);
 
 // Smart back URL

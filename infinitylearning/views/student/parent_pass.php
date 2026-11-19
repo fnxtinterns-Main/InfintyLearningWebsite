@@ -159,9 +159,9 @@ $candidateIdsForTests = array_values(array_unique(array_filter([
     (int)$studentUserId,
     (int)($student['user_id'] ?? 0)
 ])));
-$inClauseTests = implode(',', array_fill(0, count($candidateIdsForTests), '?'));
 
-if (empty($recentTests)) {
+if (empty($recentTests) && !empty($candidateIdsForTests)) {
+    $inClauseTests = implode(',', array_fill(0, count($candidateIdsForTests), '?'));
     try {
         $testsStmt = $db->prepare("
             SELECT sub.score_obtained as marks_obtained, sub.submitted_at, sub.teacher_feedback as feedback,

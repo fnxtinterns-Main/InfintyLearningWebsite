@@ -124,6 +124,11 @@ try {
                 Helper::json(['success' => false, 'error' => 'Invalid parameters'], 400);
             }
 
+            $loadedGame = ChessGame::getGame($gameId);
+            if (!$loadedGame || ((int)($loadedGame['white_user_id'] ?? 0) !== $userId && (int)($loadedGame['black_user_id'] ?? 0) !== $userId)) {
+                Helper::json(['success' => false, 'error' => 'Forbidden: You are not a player in this match.'], 403);
+            }
+
             ChessGame::updateBoardState($gameId, $fen, $pgn, $movesCount);
             Helper::json(['success' => true]);
             break;
@@ -139,6 +144,9 @@ try {
             }
 
             $loadedGame = ChessGame::getGame($gameId);
+            if (!$loadedGame || ((int)($loadedGame['white_user_id'] ?? 0) !== $userId && (int)($loadedGame['black_user_id'] ?? 0) !== $userId)) {
+                Helper::json(['success' => false, 'error' => 'Forbidden: You are not a player in this match.'], 403);
+            }
             $winnerId = null;
             if ($result === '1-0') {
                 $winnerId = !empty($loadedGame['white_user_id']) ? (int)$loadedGame['white_user_id'] : null;

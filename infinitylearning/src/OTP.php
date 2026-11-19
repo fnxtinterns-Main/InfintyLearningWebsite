@@ -19,11 +19,18 @@ final class OTP
 
     public static function hash(string $otp): string
     {
-        return password_hash($otp, PASSWORD_ARGON2ID);
+        $config = require BASE_PATH . '/config/config.php';
+        $key = (string)($config['app']['key'] ?? 'InfinitySecret2026');
+        return 'sha256:' . hash_hmac('sha256', $otp, $key);
     }
 
     public static function verify(string $otp, string $hash): bool
     {
+        if (str_starts_with($hash, 'sha256:')) {
+            $config = require BASE_PATH . '/config/config.php';
+            $key = (string)($config['app']['key'] ?? 'InfinitySecret2026');
+            return hash_equals($hash, 'sha256:' . hash_hmac('sha256', $otp, $key));
+        }
         return password_verify($otp, $hash);
     }
 
@@ -74,7 +81,7 @@ final class OTP
         ");
         $stmt->execute([$identifier, $purpose]);
         $row = $stmt->fetch();
-        if (!$row || $row['attempts'] >= 50) return false;
+        if (!$row || (int)$row['attempts'] >= 5) return false;
 
         if (!self::verify($otp, $row['otp_hash'])) {
             $db->prepare("UPDATE otps SET attempts = attempts + 1 WHERE id = ?")->execute([$row['id']]);

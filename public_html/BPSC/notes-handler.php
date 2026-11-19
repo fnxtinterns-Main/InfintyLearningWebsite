@@ -43,20 +43,18 @@ if ($method === 'GET') {
 
 if ($method === 'POST') {
     $user = Auth::user();
-    $input = json_decode(file_get_contents('php://input'), true);
-    if (!is_array($input) || empty($input)) {
-        $input = $_POST;
-    }
-
-    $role = $user['role'] ?? $input['role'] ?? $input['user_role'] ?? '';
-    // Students are strictly blocked from uploading notes - only teachers and admins are permitted
-    if ($role === 'student' || ($user && ($user['role'] ?? '') === 'student')) {
+    if (!$user || !in_array($user['role'] ?? '', ['admin', 'teacher'], true)) {
         http_response_code(403);
         echo json_encode([
             'success' => false,
-            'message' => 'Access Denied: Study notes can only be uploaded by teachers and administrators. Students are authorized to read notes and take tests only.'
+            'message' => 'Access Denied: Study notes can only be managed by authenticated teachers and administrators.'
         ]);
         exit;
+    }
+
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input) || empty($input)) {
+        $input = $_POST;
     }
 
     $title = trim($input['title'] ?? '');

@@ -33,6 +33,13 @@ if (!is_array($data)) {
     $data = $_POST;
 }
 
+$csrf = $data['csrf'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+if (!Session::verifyCsrf($csrf)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
+    exit;
+}
+
 // 1. Direct Batch Save Action (saves the exact generated questions without re-running the generator)
 if (($data['action'] ?? '') === 'batch_save' && !empty($data['questions']) && is_array($data['questions'])) {
     $savedCount = 0;

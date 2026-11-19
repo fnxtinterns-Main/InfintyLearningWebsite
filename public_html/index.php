@@ -241,12 +241,6 @@ $routes = [
     '/futurenxt/profile'            => '/views/futurenxt/profile.php',
 ];
 
-// ---- Serve real files (assets, handler scripts) directly ----
-$directFile = __DIR__ . $uri;
-if ($uri !== '/' && is_file($directFile)) {
-    return false;
-}
-
 // ---- Route to view file ----
 if (isset($routes[$uri]) && file_exists(APP_ROOT . $routes[$uri])) {
     require APP_ROOT . $routes[$uri];

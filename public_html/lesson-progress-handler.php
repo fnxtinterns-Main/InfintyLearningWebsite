@@ -14,7 +14,7 @@ use App\{Session, Auth, Lesson, Helper};
 header('Content-Type: application/json');
 
 Session::start();
-if (!Auth::isLoggedIn()) {
+if (!Auth::check()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Login required']);
     exit;

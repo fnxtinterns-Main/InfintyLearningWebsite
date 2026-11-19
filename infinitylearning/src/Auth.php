@@ -5,6 +5,7 @@ namespace App;
 
 final class Auth
 {
+    private static ?array $cachedUser = null;
     public static function hashPassword(string $password): string
     {
         return password_hash($password, PASSWORD_ARGON2ID);
@@ -130,6 +131,7 @@ final class Auth
 
     public static function establishSession(array $user): void
     {
+        self::$cachedUser = $user;
         Session::regenerate();
         $_SESSION['user_id']   = (int) $user['id'];
         $_SESSION['role']      = $user['role'];
@@ -142,6 +144,7 @@ final class Auth
 
     public static function logout(): void
     {
+        self::$cachedUser = null;
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
@@ -159,7 +162,12 @@ final class Auth
     public static function user(): ?array
     {
         if (!self::check()) return null;
-        return self::findById((int) $_SESSION['user_id']);
+        $uid = (int)$_SESSION['user_id'];
+        if (self::$cachedUser !== null && ((int)(self::$cachedUser['id'] ?? 0) === $uid)) {
+            return self::$cachedUser;
+        }
+        self::$cachedUser = self::findById($uid);
+        return self::$cachedUser;
     }
 
     public static function id(): ?int

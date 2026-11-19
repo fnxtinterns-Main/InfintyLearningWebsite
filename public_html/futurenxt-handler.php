@@ -89,6 +89,14 @@ if (!$currentUser) {
 }
 $currentId   = (int)$currentUser['id'];
 
+// CSRF check for state-changing requests
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+    if (!Session::verifyCsrf($token)) {
+        sendResponse(false, 'Invalid or expired security token. Please refresh the page.');
+    }
+}
+
 // -------------------------------------------------------------
 // PROFILE & SECURITY (AVAILABLE TO ALL USERS)
 // -------------------------------------------------------------
