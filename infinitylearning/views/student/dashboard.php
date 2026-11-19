@@ -49,8 +49,37 @@ try {
 
 $upcoming = [];
 try {
-    $upcoming = Activity::upcoming(3, Auth::schoolId()) ?: [];
+    $upcoming = Activity::upcoming(6, Auth::schoolId()) ?: [];
 } catch (\Throwable $e) {}
+
+$allActivities = [];
+try {
+    $allActivities = Activity::listForViewer(['status' => 'published', 'limit' => 6]) ?: [];
+} catch (\Throwable $e) {}
+
+$displayActivities = !empty($upcoming) ? $upcoming : $allActivities;
+
+$myActivities = [];
+try {
+    $db = Database::connect();
+    $actStmt = $db->prepare("
+        SELECT a.id, a.title, a.slug, a.category, a.event_date, a.cover_image, a.venue,
+               ar.status AS registration_status, ar.registered_at,
+               ares.score, ares.position, ares.remarks
+        FROM activity_registrations ar
+        JOIN activities a ON a.id = ar.activity_id
+        LEFT JOIN activity_results ares ON ares.activity_id = a.id AND ares.student_user_id = ar.user_id
+        WHERE ar.user_id = ?
+        ORDER BY ar.registered_at DESC
+    ");
+    $actStmt->execute([(int)$user['id']]);
+    $myActivities = $actStmt->fetchAll() ?: [];
+} catch (\Throwable $e) {}
+
+$myActivityMap = [];
+foreach ($myActivities as $ma) {
+    $myActivityMap[(int)$ma['id']] = $ma;
+}
 
 $ann = [];
 try {
@@ -249,11 +278,11 @@ $latestTest = !empty($studentExams['all_tests'][0]) ? $studentExams['all_tests']
                 <span class="n"><?= (int)$doubtStats['total'] ?></span>
                 <span class="l">Doubts (<?= (int)$doubtStats['answered'] ?> ans)</span>
             </div>
-            <div class="stat" style="border-left-color:#7C2D5C">
+            <a href="/activities" class="stat" style="border-left-color:#7C2D5C; text-decoration:none; color:inherit;">
                 <span class="ico">🏆</span>
-                <span class="n"><?= count($upcoming) ?></span>
-                <span class="l">Events</span>
-            </div>
+                <span class="n"><?= count($myActivities) > 0 ? count($myActivities) : count($displayActivities) ?></span>
+                <span class="l"><?= count($myActivities) > 0 ? 'Events (Participated)' : 'Events' ?></span>
+            </a>
         </div>
 
         <!-- ============ RISING ROOKS CHESS WIDGET ============ -->
@@ -589,20 +618,38 @@ $latestTest = !empty($studentExams['all_tests'][0]) ? $studentExams['all_tests']
             </div>
         </div>
 
-        <!-- ============ UPCOMING ACTIVITIES ============ -->
-        <?php if ($upcoming): ?>
+        <!-- ============ UPCOMING & ACTIVE ACTIVITIES ============ -->
+        <?php if (!empty($displayActivities)): ?>
             <div class="mt-3">
-                <h3 class="mb-2">🏆 Upcoming Activities</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                    <h3 style="margin:0;">🏆 <?= !empty($upcoming) ? 'Upcoming Activities &amp; Competitions' : 'School Activities &amp; Competitions' ?></h3>
+                    <a href="/activities" style="font-size:12.5px; color:var(--il-primary); font-weight:700; text-decoration:underline;">View All Events →</a>
+                </div>
                 <div class="grid grid-3">
-                    <?php foreach ($upcoming as $a):
-                        $cover = $a['cover_image'] ?: '/assets/img/placeholder-activity.png'; ?>
+                    <?php foreach ($displayActivities as $a):
+                        $cover = $a['cover_image'] ?: '/assets/img/placeholder-activity.png';
+                        $hasJoined = isset($myActivityMap[(int)$a['id']]);
+                        $myResult = $hasJoined ? $myActivityMap[(int)$a['id']] : null;
+                    ?>
                         <a class="activity-card" href="/activity?slug=<?= urlencode($a['slug']) ?>">
                             <img class="activity-cover" src="<?= Helper::e($cover) ?>" alt="">
                             <div class="activity-body">
-                                <span class="badge badge-primary"><?= ucfirst($a['category']) ?></span>
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                    <span class="badge badge-primary"><?= ucfirst($a['category']) ?></span>
+                                    <?php if (!empty($myResult['position'])): ?>
+                                        <span class="badge" style="background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; font-weight:700;">
+                                            🏆 Rank #<?= (int)$myResult['position'] ?> Winner
+                                        </span>
+                                    <?php elseif ($hasJoined): ?>
+                                        <span class="badge" style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0;">
+                                            ✓ Joined
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
                                 <h3><?= Helper::e($a['title']) ?></h3>
                                 <div class="activity-meta">
-                                    <?php if ($a['event_date']): ?><span>📅 <?= date('d M', strtotime($a['event_date'])) ?></span><?php endif; ?>
+                                    <?php if (!empty($a['event_date'])): ?><span>📅 <?= date('d M Y', strtotime($a['event_date'])) ?></span><?php endif; ?>
+                                    <?php if (!empty($a['venue'])): ?><span>📍 <?= Helper::e($a['venue']) ?></span><?php endif; ?>
                                 </div>
                             </div>
                         </a>
