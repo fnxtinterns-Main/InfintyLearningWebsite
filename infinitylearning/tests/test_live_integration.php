@@ -42,7 +42,7 @@ try {
     echo "  [OK] Database connected: {$results['db_connect']['detail']}\n";
 
     // Schema Check
-    $requiredTables = ['users', 'schools', 'courses', 'lessons', 'announcements'];
+    $requiredTables = ['users', 'schools', 'subjects', 'lessons', 'announcements'];
     $stmt = $pdo->query('SHOW TABLES');
     $existingTables = $stmt->fetchAll(\PDO::FETCH_COLUMN);
     $missing = array_diff($requiredTables, $existingTables);
