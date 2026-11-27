@@ -35,6 +35,11 @@ function sendResponse(bool $success, string $message, array $extra = []): void {
         exit;
     }
     // Redirect with flash message
+    if ($success) {
+        $_SESSION['fnx_success'] = $message;
+    } else {
+        $_SESSION['fnx_error'] = $message;
+    }
     $redirect = $_POST['redirect_url'] ?? $_SERVER['HTTP_REFERER'] ?? ($success ? '/futurenxt/dashboard' : '/futurenxt/login');
     $param = $success ? 'success=' . urlencode($message) : 'error=' . urlencode($message);
     $delimiter = str_contains($redirect, '?') ? '&' : '?';

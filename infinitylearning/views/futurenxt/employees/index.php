@@ -24,8 +24,8 @@ $employees = Employee::list($filters);
 $allPartnersRoster = Employee::list([]);
 $managersList = Employee::getManagers();
 
-$error = $_SESSION['fnx_error'] ?? null;
-$success = $_SESSION['fnx_success'] ?? null;
+$error = $_GET['error'] ?? $_SESSION['fnx_error'] ?? null;
+$success = $_GET['success'] ?? $_SESSION['fnx_success'] ?? null;
 unset($_SESSION['fnx_error'], $_SESSION['fnx_success']);
 
 require __DIR__ . '/../layouts/header.php';
