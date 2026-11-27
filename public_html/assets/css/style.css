@@ -151,8 +151,11 @@ h4{font-size:1rem}
 /* =========================================================
    5. LAYOUT
    ========================================================= */
-.container{max-width:1160px;margin:0 auto;padding:1.75rem 1.25rem 4rem;position:relative;z-index:2}
-.container-narrow{max-width:760px;margin:0 auto;width:100%}
+.container{width:100%;max-width:92%;margin:0 auto;padding:1.75rem 0 4rem;position:relative;z-index:2}
+@media(min-width:1280px){.container{max-width:1160px}}
+.container-narrow{width:100%;max-width:92%;margin:0 auto}
+@media(min-width:840px){.container-narrow{max-width:760px}}
+.section-fullscreen{width:100vw;max-width:100vw;margin-left:calc(-50vw + 50%);box-sizing:border-box}
 
 .section{padding:var(--s-7) 0}
 .section-sm{padding:var(--s-5) 0}
@@ -294,12 +297,15 @@ h4{font-size:1rem}
 
 .card-dashed{border-style:dashed;box-shadow:none;background:var(--surface-2)}
 
-.grid{display:grid;gap:var(--s-5)}
-.grid-2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
-.grid-3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.grid-4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.grid-5{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-.grid-6{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.grid{display:grid;gap:var(--s-5);width:100%}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(min(100%, 17.5rem),1fr))}
+.grid-3{grid-template-columns:repeat(auto-fit,minmax(min(100%, 15rem),1fr))}
+.grid-4{grid-template-columns:repeat(auto-fit,minmax(min(100%, 12.5rem),1fr))}
+.grid-5{grid-template-columns:repeat(auto-fit,minmax(min(100%, 11.25rem),1fr))}
+.grid-6{grid-template-columns:repeat(auto-fit,minmax(min(100%, 10rem),1fr))}
+@media(max-width:600px){
+  .grid-2,.grid-3,.grid-4,.grid-5,.grid-6{grid-template-columns:100%}
+}
 
 /* =========================================================
    8. NAVBAR
@@ -528,23 +534,37 @@ h4{font-size:1rem}
    12. TABLES
    ========================================================= */
 .table-wrap{
-  overflow-x:auto;border:1px solid var(--il-border);border-radius:var(--r-lg);
-  background:var(--surface-1);box-shadow:var(--elev-1);
+  width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--il-border);border-radius:var(--r-lg);
+  background:var(--surface-1);box-shadow:var(--elev-1);margin-bottom:var(--s-4);
 }
-table.data{width:100%;border-collapse:collapse;font-size:.9rem}
-table.data th,table.data td{padding:.8rem 1rem;text-align:left;border-bottom:1px solid var(--il-border)}
-table.data th{
+table.data,table.table{width:100%;border-collapse:collapse;font-size:.9rem}
+table.data th,table.data td,table.table th,table.table td{padding:.8rem 1rem;text-align:left;border-bottom:1px solid var(--il-border)}
+table.data th,table.table th{
   background:var(--surface-2);font-weight:800;color:var(--il-text);
   font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;
 }
-table.data tr:last-child td{border-bottom:none}
-table.data tr:hover td{background:#FFFAF5}
+table.data tr:last-child td,table.table tr:last-child td{border-bottom:none}
+table.data tr:hover td,table.table tr:hover td{background:rgba(255,122,24,.05)}
+.card > table,.card-body > table,.dashboard-section > table{
+  display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;
+}
 
 /* =========================================================
    13. ADMIN SIDEBAR
    ========================================================= */
 .admin-shell{display:grid;grid-template-columns:240px 1fr;gap:var(--s-5);align-items:start}
-@media(max-width:900px){.admin-shell{grid-template-columns:1fr;gap:var(--s-4)}}
+@media(max-width:900px){
+  .admin-shell{grid-template-columns:100%;gap:1rem}
+  .admin-side{
+    position:static;display:flex;flex-direction:row;
+    overflow-x:auto !important;overflow-y:hidden !important;
+    white-space:nowrap;padding:.5rem;max-height:none;gap:.35rem;
+    -webkit-overflow-scrolling:touch;border-radius:var(--r-md);
+  }
+  .admin-side a{flex:0 0 auto;padding:.5rem .85rem;font-size:.85rem}
+  .admin-side a .badge{display:none}
+}
 
 .admin-side{
   background:var(--surface-1);border:1px solid var(--il-border);border-radius:var(--r-lg);
@@ -640,7 +660,7 @@ table.data tr:hover td{background:#FFFAF5}
 .form-control,
 .input{
   width:100%;padding:.75rem .95rem;
-  border:1.5px solid var(--il-border);border-radius:var(--r-md);
+  border:1px solid var(--il-border);border-radius:var(--r-md);
   font-size:.95rem;background:var(--surface-1);color:var(--il-text);
   font-family:inherit;
   transition:border-color var(--dur-fast) var(--ease-out),
@@ -659,6 +679,16 @@ table.data tr:hover td{background:#FFFAF5}
   box-shadow:0 0 0 4px var(--il-primary-20);
   background:var(--surface-1);
 }
+.form-group input.is-invalid,.form-control.is-invalid,.input.is-invalid,select.is-invalid,textarea.is-invalid{
+  border-color:#DC2626 !important;
+  box-shadow:0 0 0 3px rgba(220,38,38,0.18) !important;
+}
+.field-error{
+  color:#DC2626;font-size:.78rem;font-weight:600;margin-top:.35rem;
+  display:flex;align-items:center;gap:.3rem;line-height:1.3;
+  animation:fieldErrorIn .15s ease-out;
+}
+@keyframes fieldErrorIn{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:translateY(0)}}
 .form-group input:disabled,.form-group select:disabled,
 .form-control:disabled,
 .input:disabled{
@@ -666,8 +696,8 @@ table.data tr:hover td{background:#FFFAF5}
 }
 .form-group small{color:var(--il-muted);font-size:.78rem;display:block;margin-top:.35rem;line-height:1.5}
 
-.form-row{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-4)}
-@media(max-width:600px){.form-row{grid-template-columns:1fr;gap:var(--s-3)}}
+.form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-4);width:100%}
+@media(max-width:768px){.form-row{grid-template-columns:100%;gap:var(--s-3)}}
 
 .label-row{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;margin-bottom:.4rem}
 .label-row label{margin-bottom:0 !important}
@@ -2020,8 +2050,9 @@ table.data tr:hover td{background:#FFFAF5}
 .auth-split{
   display:grid;grid-template-columns:1fr 1fr;
   min-height:calc(100vh - 72px);
+  width:100vw;max-width:100vw;margin-left:calc(-50vw + 50%);
 }
-@media(max-width:900px){.auth-split{grid-template-columns:1fr;min-height:auto}}
+@media(max-width:900px){.auth-split{grid-template-columns:100%;min-height:auto}}
 
 .auth-split-side{
   background:linear-gradient(160deg,#2B1B12 0%,#4A2E1F 60%,#7C2D5C 100%);

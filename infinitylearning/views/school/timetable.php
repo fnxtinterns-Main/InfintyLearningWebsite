@@ -112,10 +112,10 @@ require VIEW_PATH . '/layouts/header.php';
         </div>
 
         <!-- TIMETABLE VISUAL GRID -->
-        <div class="card" style="padding:0; overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; text-align:center; font-size:13px; min-width:920px;">
+        <div class="card" style="padding:0; overflow-x:auto; width:100%; -webkit-overflow-scrolling:touch;">
+            <table style="width:100%; border-collapse:collapse; text-align:center; font-size:0.8125rem; min-width:920px;">
                 <thead>
-                    <tr style="background:var(--surface-0); border-bottom:2px solid var(--il-border); font-size:11px; text-transform:uppercase; color:var(--il-muted);">
+                    <tr style="background:var(--surface-0); border-bottom:1px solid var(--il-border); font-size:0.6875rem; text-transform:uppercase; color:var(--il-muted);">
                         <th style="padding:14px 16px; width:110px; text-align:left;">Day</th>
                         <?php foreach ($periods as $pInfo): 
                             $isBreak = !empty($pInfo['is_break']);

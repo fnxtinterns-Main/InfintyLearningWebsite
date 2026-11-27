@@ -83,16 +83,16 @@ require VIEW_PATH . '/layouts/header.php';
         <?php endif; ?>
 
         <!-- COURSES LIST TABLE -->
-        <div class="card" style="border:1.5px solid var(--il-border); border-radius:16px; overflow:hidden; padding:0; margin-bottom:28px;">
-            <div style="padding:16px 20px; border-bottom:1px solid var(--il-border); display:flex; justify-content:space-between; align-items:center;">
+        <div class="card" style="border:1px solid var(--il-border); border-radius:1rem; overflow:hidden; padding:0; margin-bottom:1.75rem;">
+            <div style="padding:1rem 1.25rem; border-bottom:1px solid var(--il-border); display:flex; justify-content:space-between; align-items:center;">
                 <h3 style="margin:0; font-size:1.15rem;">All Published &amp; Draft Courses</h3>
                 <span class="badge badge-brand"><?= count($allCourses) ?> Total Tracks</span>
             </div>
 
-            <div style="overflow-x:auto;">
-                <table class="table" style="width:100%; border-collapse:collapse; font-size:13px; margin:0;">
+            <div style="overflow-x:auto; width:100%; -webkit-overflow-scrolling:touch;">
+                <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8125rem; margin:0;">
                     <thead>
-                        <tr style="background:var(--surface-0); border-bottom:2px solid var(--il-border); text-align:left; font-size:11px; text-transform:uppercase; color:var(--il-muted);">
+                        <tr style="background:var(--surface-0); border-bottom:1px solid var(--il-border); text-align:left; font-size:0.6875rem; text-transform:uppercase; color:var(--il-muted);">
                             <th style="padding:12px 14px;">Course Track</th>
                             <th style="padding:12px 14px;">Level</th>
                             <th style="padding:12px 14px;">Duration</th>

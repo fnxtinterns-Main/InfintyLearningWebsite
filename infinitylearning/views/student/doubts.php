@@ -63,15 +63,15 @@ require VIEW_PATH . '/layouts/header.php';
 <section class="section-sm">
     <div class="container-narrow">
         <!-- HEADER -->
-        <div class="dashboard-header" style="flex-wrap:wrap; gap:16px;">
+        <div class="dashboard-header" style="flex-wrap:wrap; gap:1rem;">
             <div>
                 <a href="/student?id=<?= $targetStudentId ?>" class="back-link">← Student Profile</a>
-                <h1 style="margin:4px 0 0; font-size:24px;">💬 Student Doubt & Q&A Portal</h1>
-                <p style="color:var(--il-muted); font-size:14px; margin:4px 0 0;">
+                <h1 style="margin:0.25rem 0 0; font-size:1.5rem;">💬 Student Doubt & Q&A Portal</h1>
+                <p style="color:var(--il-muted); font-size:0.875rem; margin:0.25rem 0 0;">
                     Ask questions, get verified answers from your teachers, and track your resolved doubts.
                 </p>
             </div>
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="toggleAskModal()" style="font-weight:700;">
                     ➕ Ask a New Doubt
                 </button>
@@ -80,12 +80,12 @@ require VIEW_PATH . '/layouts/header.php';
         </div>
 
         <?php if ($flash = Session::flash('success')): ?>
-            <div class="alert alert-success mt-2" style="padding:12px 16px; border-radius:10px; margin-bottom:16px;">
+            <div class="alert alert-success mt-2" style="padding:0.75rem 1rem; border-radius:var(--r-md); margin-bottom:1rem;">
                 <?= Helper::e($flash) ?>
             </div>
         <?php endif; ?>
         <?php if ($err = Session::flash('error')): ?>
-            <div class="alert alert-danger mt-2" style="padding:12px 16px; border-radius:10px; margin-bottom:16px;">
+            <div class="alert alert-danger mt-2" style="padding:0.75rem 1rem; border-radius:var(--r-md); margin-bottom:1rem;">
                 <?= Helper::e($err) ?>
             </div>
         <?php endif; ?>
@@ -94,33 +94,33 @@ require VIEW_PATH . '/layouts/header.php';
         <div class="grid grid-3 mt-3 mb-4">
             <div class="stat">
                 <span class="ico">❓</span>
-                <span class="n" style="font-size:24px; font-weight:800;"><?= $stats['total'] ?></span>
+                <span class="n" style="font-size:1.5rem; font-weight:800;"><?= $stats['total'] ?></span>
                 <span class="l">Total Doubts Asked</span>
             </div>
             <div class="stat" style="border-left-color:#10b981;">
                 <span class="ico">✅</span>
-                <span class="n" style="font-size:24px; font-weight:800; color:#10b981;"><?= $stats['answered'] ?></span>
+                <span class="n" style="font-size:1.5rem; font-weight:800; color:#10b981;"><?= $stats['answered'] ?></span>
                 <span class="l">Answered by Teachers</span>
             </div>
             <div class="stat" style="border-left-color:#f59e0b;">
                 <span class="ico">⏳</span>
-                <span class="n" style="font-size:24px; font-weight:800; color:#f59e0b;"><?= $stats['open'] ?></span>
+                <span class="n" style="font-size:1.5rem; font-weight:800; color:#f59e0b;"><?= $stats['open'] ?></span>
                 <span class="l">Awaiting Teacher</span>
             </div>
         </div>
 
         <!-- ASK A DOUBT CARD / FORM -->
-        <div id="askDoubtCard" class="card mb-4" style="border:1.5px solid var(--il-primary); display:none; background:var(--surface-0); border-radius:14px; padding:22px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                <h3 style="margin:0; font-size:18px;">💡 Post a Doubt to Your Teachers</h3>
-                <button type="button" onclick="toggleAskModal()" class="btn btn-ghost btn-sm" style="font-size:16px; padding:2px 8px;">✕</button>
+        <div id="askDoubtCard" class="card mb-4" style="border:1px solid var(--il-primary); display:none; background:var(--surface-0); border-radius:var(--r-lg); padding:1.25rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.875rem;">
+                <h3 style="margin:0; font-size:1.125rem;">💡 Post a Doubt to Your Teachers</h3>
+                <button type="button" onclick="toggleAskModal()" class="btn btn-ghost btn-sm" style="font-size:1rem; padding:0.15rem 0.5rem;">✕</button>
             </div>
             <form action="/lesson-doubt-handler.php" method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="ask">
                 <input type="hidden" name="redirect" value="/student/doubts">
 
                 <div class="form-group mb-3">
-                    <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">Select Lesson / Subject <span style="color:#ef4444;">*</span></label>
+                    <label style="font-weight:700; font-size:0.8125rem; display:block; margin-bottom:0.35rem;">Select Lesson / Subject <span style="color:#ef4444;">*</span></label>
                     <select name="lesson_id" class="input form-control" required style="width:100%;">
                         <option value="">-- Choose Lesson --</option>
                         <?php foreach ($lessons as $l): ?>
@@ -132,7 +132,7 @@ require VIEW_PATH . '/layouts/header.php';
                 </div>
 
                 <div class="form-group mb-3">
-                    <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">Select Teacher (Optional)</label>
+                    <label style="font-weight:700; font-size:0.8125rem; display:block; margin-bottom:0.35rem;">Select Teacher (Optional)</label>
                     <select name="teacher_user_id" class="input form-control" style="width:100%;">
                         <option value="">-- Any Available Faculty / Open to All Teachers --</option>
                         <?php foreach ($teachers as $tc): ?>
@@ -141,22 +141,22 @@ require VIEW_PATH . '/layouts/header.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="muted" style="font-size:11.5px;">Direct your question to a specific teacher, or leave open for any teacher to answer.</small>
+                    <small class="muted" style="font-size:0.72rem;">Direct your question to a specific teacher, or leave open for any teacher to answer.</small>
                 </div>
 
                 <div class="form-group mb-3">
-                    <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">Question Title <span style="color:#ef4444;">*</span></label>
+                    <label style="font-weight:700; font-size:0.8125rem; display:block; margin-bottom:0.35rem;">Question Title <span style="color:#ef4444;">*</span></label>
                     <input type="text" name="title" class="input form-control" placeholder="e.g. How to solve question 4 from Chapter 2 trigonometry?" required style="width:100%;">
                 </div>
 
                 <div class="form-group mb-3">
-                    <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">Detailed Explanation / What step are you stuck on? <span style="color:#ef4444;">*</span></label>
+                    <label style="font-weight:700; font-size:0.8125rem; display:block; margin-bottom:0.35rem;">Detailed Explanation / What step are you stuck on? <span style="color:#ef4444;">*</span></label>
                     <textarea name="body" class="input form-control" rows="4" placeholder="Explain your doubt in detail so your teachers can give you a clear, step-by-step solution..." required style="width:100%;"></textarea>
                 </div>
 
                 <div class="form-group mb-3">
-                    <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">Attach Photo or Diagram (Optional)</label>
-                    <input type="file" name="attachment" accept="image/*" class="input form-control" style="width:100%; padding:6px;">
+                    <label style="font-weight:700; font-size:0.8125rem; display:block; margin-bottom:0.35rem;">Attach Photo or Diagram (Optional)</label>
+                    <input type="file" name="attachment" accept="image/*" class="input form-control" style="width:100%; padding:0.4rem;">
                     <small class="muted">Upload screenshot, textbook snippet, or photo of your rough calculation (PNG, JPG, WebP).</small>
                 </div>
 

@@ -37,17 +37,17 @@ require VIEW_PATH . '/layouts/header.php';
             <input type="hidden" name="action" value="create">
             <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
 
-            <div class="grid grid-2" style="align-items:start; gap:24px;">
+            <div class="grid grid-2" style="align-items:start; gap:1.5rem;">
                 <!-- LEFT: ASSESSMENT DETAILS -->
-                <div class="card" style="padding:24px;">
-                    <h3 style="margin-top:0; font-size:17px; margin-bottom:16px;">1. Assessment Configuration</h3>
+                <div class="card" style="padding:1.5rem;">
+                    <h3 style="margin-top:0; font-size:1.0625rem; margin-bottom:1rem;">1. Assessment Configuration</h3>
 
-                    <div style="margin-bottom:14px;">
+                    <div style="margin-bottom:0.875rem;">
                         <label class="form-label">Assessment Title *</label>
                         <input type="text" name="title" class="form-control" required placeholder="e.g. Unit 3 Test: Linear Equations or Weekly Homework 4">
                     </div>
 
-                    <div class="grid grid-2" style="margin-bottom:14px;">
+                    <div class="grid grid-2" style="margin-bottom:0.875rem;">
                         <div>
                             <label class="form-label">Assessment Type *</label>
                             <select name="assessment_type" class="form-control" required>

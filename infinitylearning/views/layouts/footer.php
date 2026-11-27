@@ -5,21 +5,23 @@
         footer.footer{
             border-top:1px solid #F3DECB;
             background:#FFFFFF;
-            padding:48px 1.25rem 24px;
-            margin-top:64px;
+            padding:3rem 1.25rem 1.5rem;
+            margin-top:4rem;
             color:#7A5C4A;
             font-size:.85rem;
             text-align:left;
         }
         footer.footer *{ box-sizing:border-box; }
-        footer.footer .container{ max-width:1160px; margin:0 auto; padding:0; }
+        footer.footer .container{ width:100%; max-width:92%; margin:0 auto; padding:0; }
+        @media(min-width:1280px){ footer.footer .container{ max-width:1160px; } }
 
         footer.footer .footer-cols{
             display:grid;
             grid-template-columns:1.4fr 1fr 1fr;
-            gap:48px;
+            gap:3rem;
+            width:100%;
             max-width:1100px;
-            margin:0 auto 40px;
+            margin:0 auto 2.5rem;
             text-align:left;
             list-style:none;
             padding:0;

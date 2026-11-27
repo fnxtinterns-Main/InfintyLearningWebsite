@@ -115,7 +115,7 @@ require VIEW_PATH . '/layouts/header.php';
                                 <td><strong><?= Helper::e($s['current_class'] ?: '—') ?></strong></td>
                                 <td>
                                     <?php if (!empty($s['registration_number'])): ?>
-                                        <span class="pill" style="font-size:11px; font-weight:600; background:rgba(37,99,235,0.08); color:var(--il-primary);">
+                                        <span class="pill" style="font-size:0.6875rem; font-weight:600; background:rgba(37,99,235,0.08); color:var(--il-primary);">
                                             <?= Helper::e($s['registration_number']) ?>
                                         </span>
                                     <?php else: ?>
@@ -131,11 +131,11 @@ require VIEW_PATH . '/layouts/header.php';
                                 </td>
                                 <td>
                                     <?php if (!empty($s['mentor_name'])): ?>
-                                        <span class="badge" style="background:#f3e8ff; color:#6b21a8; font-size:11.5px; font-weight:600;">
+                                        <span class="badge" style="background:#f3e8ff; color:#6b21a8; font-size:0.72rem; font-weight:600;">
                                             👨‍🏫 <?= Helper::e($s['mentor_name']) ?>
                                         </span>
                                     <?php else: ?>
-                                        <span class="muted" style="font-size:12px;">Unassigned</span>
+                                        <span class="muted" style="font-size:0.75rem;">Unassigned</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?= Helper::e($s['city'] ?: '—') ?><?= $s['state'] ? ', ' . Helper::e($s['state']) : '' ?></td>

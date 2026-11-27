@@ -66,23 +66,131 @@ document.addEventListener('DOMContentLoaded', function () {
     if (otp) otp.focus();
 
     // ============================================================
-    // 4. PASSWORD MATCH — client-side confirm validation
+    // 4. INSTANT FORM FIELD VALIDATION (Real-time blur & input feedback)
     // ============================================================
-    const pw  = document.querySelector('input[name="password"]');
-    const pwc = document.querySelector('input[name="password_confirm"]');
-    if (pw && pwc) {
-        const check = () => pwc.setCustomValidity(pwc.value !== pw.value ? 'Passwords do not match' : '');
-        pwc.addEventListener('input', check);
-        pw.addEventListener('input', check);
+    function validateField(input, showImmediately) {
+        if (!input || input.type === 'hidden' || input.type === 'submit' || input.type === 'button' || input.disabled) {
+            return true;
+        }
+
+        let errorMsg = '';
+        const val = (input.value || '').trim();
+
+        // 1. Password confirmation match
+        if (input.name === 'password_confirm' || input.name === 'new_password_confirm') {
+            const partnerName = input.name === 'password_confirm' ? 'password' : 'new_password';
+            const form = input.closest('form');
+            const partner = form ? form.querySelector(`input[name="${partnerName}"]`) : null;
+            if (partner && val !== (partner.value || '').trim()) {
+                errorMsg = 'Passwords do not match.';
+            }
+        }
+
+        // 2. Required check
+        if (!errorMsg && input.required && val === '') {
+            const group = input.closest('.form-group');
+            const label = group ? group.querySelector('label') : null;
+            const labelText = label ? label.textContent.replace(/[\*\:]/g, '').trim() : '';
+            errorMsg = labelText ? `${labelText} is required.` : 'This field is required.';
+        }
+
+        // 3. Email validation
+        if (!errorMsg && input.type === 'email' && val !== '') {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+            if (!emailRegex.test(val)) {
+                errorMsg = 'Please enter a valid email address (e.g. name@example.com).';
+            }
+        }
+
+        // 4. Phone validation (Indian 10-digit mobile or standard format)
+        if (!errorMsg && (input.type === 'tel' || input.name === 'phone' || input.name === 'mobile' || (input.name && input.name.includes('phone'))) && val !== '') {
+            const cleaned = val.replace(/[\s\-\(\)]/g, '');
+            const phoneRegex = /^(\+91|91|0)?[6-9]\d{9}$/;
+            if (!phoneRegex.test(cleaned) && cleaned.length !== 10) {
+                errorMsg = 'Please enter a valid 10-digit mobile number.';
+            }
+        }
+
+        // 5. Min length
+        if (!errorMsg && input.minLength && input.minLength > 0 && val.length < input.minLength && val !== '') {
+            errorMsg = `Must be at least ${input.minLength} characters.`;
+        }
+
+        // 6. Native HTML5 constraint validation
+        if (!errorMsg && input.validity && !input.validity.valid) {
+            if (input.validity.typeMismatch && input.type === 'url') {
+                errorMsg = 'Please enter a valid URL (starting with https://).';
+            } else if (input.validity.rangeUnderflow) {
+                errorMsg = `Value must be at least ${input.min}.`;
+            } else if (input.validity.rangeOverflow) {
+                errorMsg = `Value cannot exceed ${input.max}.`;
+            } else if (input.validity.patternMismatch) {
+                errorMsg = input.title || 'Format is invalid.';
+            } else {
+                errorMsg = input.validationMessage || 'Invalid input.';
+            }
+        }
+
+        // UI rendering
+        const targetContainer = input.closest('.pw-wrap') || input;
+        const parent = targetContainer.parentNode;
+        let errEl = parent ? parent.querySelector(`.field-error[data-for="${input.name || input.id}"]`) : null;
+
+        if (errorMsg) {
+            if (showImmediately || input.dataset.touched === '1') {
+                input.classList.add('is-invalid');
+                if (!errEl && parent) {
+                    errEl = document.createElement('div');
+                    errEl.className = 'field-error';
+                    errEl.setAttribute('data-for', input.name || input.id);
+                    targetContainer.insertAdjacentElement('afterend', errEl);
+                }
+                if (errEl) {
+                    errEl.innerHTML = `⚠️ <span class="error-msg">${errorMsg}</span>`;
+                }
+            }
+            return false;
+        } else {
+            input.classList.remove('is-invalid');
+            if (errEl) {
+                errEl.remove();
+            }
+            return true;
+        }
     }
 
-    const newPw  = document.querySelector('input[name="new_password"]');
-    const newPwC = document.querySelector('input[name="new_password_confirm"]');
-    if (newPw && newPwC) {
-        const check = () => newPwC.setCustomValidity(newPwC.value !== newPw.value ? 'Passwords do not match' : '');
-        newPwC.addEventListener('input', check);
-        newPw.addEventListener('input', check);
-    }
+    // Attach delegated blur, input and change listeners across all forms
+    document.addEventListener('blur', function (e) {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) {
+            t.dataset.touched = '1';
+            validateField(t, true);
+        }
+    }, true);
+
+    document.addEventListener('input', function (e) {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) {
+            if (t.dataset.touched === '1' || t.classList.contains('is-invalid')) {
+                validateField(t, true);
+            }
+            if (t.name === 'password' || t.name === 'new_password') {
+                const form = t.closest('form');
+                const confirmField = form ? form.querySelector(`input[name="${t.name}_confirm"]`) : null;
+                if (confirmField && confirmField.dataset.touched === '1') {
+                    validateField(confirmField, true);
+                }
+            }
+        }
+    }, true);
+
+    document.addEventListener('change', function (e) {
+        const t = e.target;
+        if (t && (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio')) {
+            t.dataset.touched = '1';
+            validateField(t, true);
+        }
+    }, true);
 
     // ============================================================
     // 5. AUTO-HIDE ALERTS
@@ -284,10 +392,37 @@ document.addEventListener('DOMContentLoaded', function () {
     })();
 
     // ============================================================
-    // 10. BUTTON LOADING STATE
+    // 10. FORM SUBMISSION VALIDATION & LOADING STATE
     // ============================================================
     document.querySelectorAll('form').forEach(form => {
-        form.addEventListener('submit', function () {
+        form.addEventListener('submit', function (e) {
+            let formIsValid = true;
+            let firstInvalidField = null;
+
+            const fields = form.querySelectorAll('input, select, textarea');
+            fields.forEach(field => {
+                field.dataset.touched = '1';
+                const valid = validateField(field, true);
+                if (!valid && formIsValid) {
+                    formIsValid = false;
+                    firstInvalidField = field;
+                }
+            });
+
+            if (!formIsValid) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (firstInvalidField) {
+                    firstInvalidField.focus();
+                    firstInvalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                const submit = form.querySelector('button[type="submit"]');
+                if (submit) {
+                    submit.classList.remove('is-loading');
+                }
+                return false;
+            }
+
             const submit = form.querySelector('button[type="submit"]:not([data-no-loading])');
             if (submit && !submit.disabled) {
                 submit.classList.add('is-loading');
