@@ -37,6 +37,20 @@ if (!$packId || $batchId <= 0) {
     Helper::redirect(Auth::role() === 'teacher' ? '/teacher/lessons' : '/school/lessons');
 }
 
+$batch = \App\Batch::find($batchId);
+if (!$batch) {
+    Session::flash('error', 'Batch not found.');
+    Helper::redirect(Auth::role() === 'teacher' ? '/teacher/lessons' : '/school/lessons');
+}
+if (Auth::role() === 'teacher' && (int)$batch['teacher_id'] !== $userId) {
+    Session::flash('error', 'You do not have permission to modify this batch.');
+    Helper::redirect('/teacher/lessons');
+}
+if (Auth::isSchoolAdmin() && !empty($batch['school_id']) && (int)$batch['school_id'] !== (int)($user['school_id'] ?? 0)) {
+    Session::flash('error', 'You do not have permission to modify batches from other schools.');
+    Helper::redirect('/school/lessons');
+}
+
 try {
     $res = CurriculumCloner::cloneToBatch($packId, $batchId, $userId);
     Session::flash('success', "Cloned {$res['cloned_count']} lessons and quizzes from {$res['pack_title']} into your batch!");

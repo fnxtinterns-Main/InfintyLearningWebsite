@@ -188,6 +188,13 @@ final class Batch
     public static function searchStudents(int $batchId, string $q): array
     {
         $db = Database::connect();
+        $batch = self::find($batchId);
+        $schoolId = !empty($batch['school_id']) ? (int)$batch['school_id'] : null;
+        if (!$schoolId && class_exists('App\Auth') && Auth::check()) {
+            $user = Auth::user();
+            $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+        }
+
         $sql = "
             SELECT u.id AS user_id, u.email, u.phone, s.full_name, s.current_class, s.school_name
             FROM users u
@@ -196,6 +203,10 @@ final class Batch
               AND u.id NOT IN (SELECT student_user_id FROM batch_students WHERE batch_id = ?)
         ";
         $params = [$batchId];
+        if ($schoolId) {
+            $sql .= " AND u.school_id = ?";
+            $params[] = $schoolId;
+        }
         if ($q !== '') {
             $sql .= " AND (s.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)";
             $like = '%' . $q . '%';

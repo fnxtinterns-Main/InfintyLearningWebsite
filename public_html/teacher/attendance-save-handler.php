@@ -40,13 +40,14 @@ if ($mode === 'class') {
     }
     $allowed = ['present','absent','late','excused','leave'];
     $by = (int)$me['id'];
-    $saved = 0;
+    $validRecords = [];
     foreach ($statuses as $studentId => $status) {
         $studentId = (int)$studentId;
-        if ($studentId <= 0 || !in_array($status, $allowed, true)) continue;
-        Attendance::mark(null, $studentId, $date, $status, $by);
-        $saved++;
+        if ($studentId > 0 && in_array($status, $allowed, true)) {
+            $validRecords[$studentId] = $status;
+        }
     }
+    $saved = Attendance::markMany(null, $validRecords, $date, $by);
     Audit::log('attendance.class_marked', 'class', 0, ['date'=>$date, 'count'=>$saved, 'grade'=>$teacher['class_teacher_grade'] ?? '']);
     Session::flash('success', "Class attendance saved for $saved student(s) on " . date('d M Y', strtotime($date)) . '.');
     Helper::redirect('/teacher/attendance?date=' . urlencode($date));
@@ -66,14 +67,14 @@ if (!is_array($statuses) || !$statuses) {
 
 $allowed = ['present','absent','late','excused','leave'];
 $by = (int)Auth::user()['id'];
-$saved = 0;
-
+$validBatchRecords = [];
 foreach ($statuses as $studentId => $status) {
     $studentId = (int)$studentId;
-    if ($studentId <= 0 || !in_array($status, $allowed, true)) continue;
-    Attendance::mark($batchId, $studentId, $date, $status, $by);
-    $saved++;
+    if ($studentId > 0 && in_array($status, $allowed, true)) {
+        $validBatchRecords[$studentId] = $status;
+    }
 }
+$saved = Attendance::markMany($batchId, $validBatchRecords, $date, $by);
 
 Audit::log('attendance.marked', 'batch', $batchId, ['date'=>$date, 'count'=>$saved]);
 Session::flash('success', "Attendance saved for $saved student(s) on " . date('d M Y', strtotime($date)) . '.');

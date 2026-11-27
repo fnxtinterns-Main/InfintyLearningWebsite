@@ -214,16 +214,20 @@ final class Activity
 
     public static function slug(string $title): string
     {
-        $s = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-'));
+        $base = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-'));
         $db = Database::connect();
-        $base = $s; $i = 1;
-        while (true) {
-            $stmt = $db->prepare("SELECT id FROM activities WHERE slug=? LIMIT 1");
-            $stmt->execute([$s]);
-            if (!$stmt->fetch()) break;
-            $s = $base . '-' . (++$i);
+        $stmt = $db->prepare("SELECT slug FROM activities WHERE slug = ? OR slug LIKE ?");
+        $stmt->execute([$base, $base . '-%']);
+        $existing = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        if (!in_array($base, $existing, true)) {
+            return $base;
         }
-        return $s;
+        $existingMap = array_flip($existing);
+        $i = 2;
+        while (isset($existingMap[$base . '-' . $i])) {
+            $i++;
+        }
+        return $base . '-' . $i;
     }
         /**
      * Record a result for a student in an activity and auto-generate the

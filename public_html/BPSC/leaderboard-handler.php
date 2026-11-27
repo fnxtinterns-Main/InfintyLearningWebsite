@@ -16,7 +16,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 $currentUser = Auth::user();
 $currentUserId = $currentUser['id'] ?? null;
-$currentUserDistrict = $currentUser['district'] ?? 'Patna';
+$currentUserDistrict = !empty($currentUser['district']) ? $currentUser['district'] : 'All';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -34,9 +34,9 @@ if ($method === 'POST') {
 
         $paperId = trim($_POST['paper_id'] ?? 'QP_TEST');
         $paperTitle = trim($_POST['paper_title'] ?? 'BPSC CBT Assessment');
-        $score = (float)($_POST['score'] ?? 0.0);
-        $totalMarks = (float)($_POST['total_marks'] ?? 150.0);
-        $accuracy = (float)($_POST['accuracy'] ?? 0.0);
+        $totalMarks = max(1.0, min(150.0, (float)($_POST['total_marks'] ?? 150.0)));
+        $score = max(0.0, min($totalMarks, (float)($_POST['score'] ?? 0.0)));
+        $accuracy = max(0.0, min(100.0, (float)($_POST['accuracy'] ?? round(($score / $totalMarks) * 100, 1))));
 
         $res = LeaderboardManager::recordTest($currentUserId, $paperId, $paperTitle, $score, $totalMarks, $accuracy);
 

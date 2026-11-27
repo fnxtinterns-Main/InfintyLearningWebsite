@@ -29,7 +29,11 @@ $action = $_POST['action'] ?? 'assign';
 
 try {
     if ($action === 'assign') {
-        FeeManagement::recordFee($_POST, $userId);
+        $payload = $_POST;
+        if (!Auth::isSuperAdmin()) {
+            $payload['school_id'] = (int)Auth::schoolId();
+        }
+        FeeManagement::recordFee($payload, $userId);
         Session::flash('success', 'Fee due recorded successfully.');
     } elseif ($action === 'pay') {
         $feeId = (int)($_POST['fee_id'] ?? 0);

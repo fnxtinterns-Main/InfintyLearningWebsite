@@ -47,14 +47,13 @@ final class FeeManagement
 
     public static function recordFee(array $d, int $recordedBy): int
     {
-        self::ensureTable();
         $db = Database::connect();
 
-        $amountDue = (float)($d['amount_due'] ?? 0.0);
-        $amountPaid = (float)($d['amount_paid'] ?? 0.0);
-        $discount = (float)($d['discount'] ?? 0.0);
+        $amountDue = round((float)($d['amount_due'] ?? 0.0), 2);
+        $amountPaid = round((float)($d['amount_paid'] ?? 0.0), 2);
+        $discount = round((float)($d['discount'] ?? 0.0), 2);
 
-        $netDue = max(0.0, $amountDue - $discount);
+        $netDue = max(0.0, round($amountDue - $discount, 2));
         $status = !empty($d['status']) ? (string)$d['status'] : 'pending';
         if ($netDue <= 0.0 && ($amountDue > 0 || $discount > 0)) {
             $status = 'paid';
@@ -104,15 +103,14 @@ final class FeeManagement
 
     public static function updatePayment(int $feeId, float $amountPaid, string $paymentMode, int $recordedBy, string $notes = ''): bool
     {
-        self::ensureTable();
         $db = Database::connect();
         $stmt = $db->prepare("SELECT * FROM student_fees WHERE id = ? LIMIT 1");
         $stmt->execute([$feeId]);
         $fee = $stmt->fetch();
         if (!$fee) return false;
 
-        $newPaid = (float)$fee['amount_paid'] + $amountPaid;
-        $netDue = max(0.0, (float)$fee['amount_due'] - (float)$fee['discount']);
+        $newPaid = round((float)$fee['amount_paid'] + $amountPaid, 2);
+        $netDue = max(0.0, round((float)$fee['amount_due'] - (float)$fee['discount'], 2));
 
         $status = 'partial';
         if ($newPaid >= $netDue) {

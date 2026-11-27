@@ -5,7 +5,7 @@ namespace App;
 
 final class Attendance
 {
-    public static function mark(int $batchId, int $studentUserId, string $date, string $status, int $byUserId, string $remarks = ''): void
+    public static function mark(?int $batchId, int $studentUserId, string $date, string $status, int $byUserId, string $remarks = ''): void
     {
         $db = Database::connect();
         $stmt = $db->prepare("
@@ -14,6 +14,33 @@ final class Attendance
             ON DUPLICATE KEY UPDATE status=VALUES(status), marked_by=VALUES(marked_by), remarks=VALUES(remarks)
         ");
         $stmt->execute([$batchId, $studentUserId, $date, $status, $byUserId, $remarks ?: null]);
+    }
+
+    public static function markMany(?int $batchId, array $records, string $date, int $byUserId): int
+    {
+        if (empty($records)) return 0;
+        $db = Database::connect();
+        $placeholders = [];
+        $values = [];
+        $saved = 0;
+        foreach ($records as $studentId => $status) {
+            $studentId = (int)$studentId;
+            if ($studentId <= 0) continue;
+            $placeholders[] = "(?,?,?,?,?,NULL)";
+            $values[] = $batchId;
+            $values[] = $studentId;
+            $values[] = $date;
+            $values[] = $status;
+            $values[] = $byUserId;
+            $saved++;
+        }
+        if (empty($placeholders)) return 0;
+
+        $sql = "INSERT INTO attendance (batch_id, student_user_id, attendance_date, status, marked_by, remarks)
+                VALUES " . implode(', ', $placeholders) . "
+                ON DUPLICATE KEY UPDATE status=VALUES(status), marked_by=VALUES(marked_by)";
+        $db->prepare($sql)->execute($values);
+        return $saved;
     }
 
     public static function forBatchDate(int $batchId, string $date): array

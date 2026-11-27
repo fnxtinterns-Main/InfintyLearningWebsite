@@ -14,6 +14,12 @@ require_once __DIR__ . '/src/Auth.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $currentUser = Auth::user();
+if (!Auth::check() || !in_array($currentUser['role'] ?? '', ['admin', 'super_admin'], true)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized: Administrator access required.']);
+    exit;
+}
+
 // Processes admin approvals, declines, or removals for faculty onboarding requests
 $action = trim($_POST['action'] ?? $_GET['action'] ?? 'list');
 $teacherId = trim($_POST['teacher_id'] ?? $_GET['teacher_id'] ?? '');
