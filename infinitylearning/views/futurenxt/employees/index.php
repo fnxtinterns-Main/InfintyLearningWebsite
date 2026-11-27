@@ -258,6 +258,7 @@ require __DIR__ . '/../layouts/header.php';
         </div>
 
         <form method="POST" action="/futurenxt-handler.php?action=create_employee" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= \App\Helper::e(\App\Session::csrfToken()) ?>">
             <input type="hidden" name="redirect_url" value="/futurenxt/employees">
             <div class="fnx-modal-body" style="max-height:75vh; overflow-y:auto;">
                 <!-- Role & Core Account -->
@@ -454,6 +455,7 @@ require __DIR__ . '/../layouts/header.php';
         </div>
 
         <form method="POST" action="/futurenxt-handler.php?action=update_status">
+            <input type="hidden" name="csrf" value="<?= \App\Helper::e(\App\Session::csrfToken()) ?>">
             <input type="hidden" id="statusEmpId" name="employee_id" value="">
             <div class="fnx-modal-body">
                 <div style="margin-bottom:16px;">
@@ -604,6 +606,7 @@ require __DIR__ . '/../layouts/header.php';
         </div>
 
         <form method="POST" action="/futurenxt-handler.php?action=update_employee" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="<?= \App\Helper::e(\App\Session::csrfToken()) ?>">
             <input type="hidden" id="editListEmpId" name="employee_id" value="">
             <input type="hidden" name="redirect_url" value="/futurenxt/employees">
 
