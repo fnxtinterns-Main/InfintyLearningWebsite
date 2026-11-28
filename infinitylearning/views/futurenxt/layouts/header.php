@@ -399,43 +399,35 @@ $activePage = $activePage ?? 'dashboard';
             font-weight: 700;
             text-decoration: none;
             cursor: pointer;
-            border: none;
+            border: 1px solid transparent;
             transition: all 0.18s ease;
             font-family: inherit;
-        }
-            justify-content: center;
-            gap: 8px;
-            padding: 9px 18px;
-            border-radius: 999px;
-            font-size: 13.5px;
-            font-weight: 700;
-            text-decoration: none;
-            cursor: pointer;
-            border: none;
-            transition: all 0.18s ease;
-            font-family: inherit;
+            line-height: 1.2;
         }
         .fnx-btn-orange {
             background: linear-gradient(135deg, #FF7A18 0%, #FF9F45 100%) !important;
             color: #FFFFFF !important;
-            box-shadow: 0 3px 10px rgba(255, 122, 24, 0.28);
+            border: 1px solid #FF7A18 !important;
+            box-shadow: 0 3px 10px rgba(255, 122, 24, 0.28) !important;
         }
         .fnx-btn-orange:hover {
             transform: translateY(-1px);
-            box-shadow: 0 5px 14px rgba(255, 122, 24, 0.38);
+            box-shadow: 0 5px 14px rgba(255, 122, 24, 0.38) !important;
             color: #FFFFFF !important;
         }
         .fnx-btn-dark {
             background: #111827 !important;
             color: #FFFFFF !important;
+            border: 1px solid #111827 !important;
         }
         .fnx-btn-dark:hover {
             background: var(--fnx-orange) !important;
+            border-color: var(--fnx-orange) !important;
             color: #FFFFFF !important;
         }
         .fnx-btn-outline {
             background: #FFFFFF !important;
-            border: 1.5px solid #111827 !important;
+            border: 1px solid #111827 !important;
             color: #111827 !important;
         }
         .fnx-btn-outline:hover {
