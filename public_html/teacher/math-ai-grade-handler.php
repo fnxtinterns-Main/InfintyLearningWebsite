@@ -123,4 +123,27 @@ if ($action === 'batch_grade_all') {
     exit;
 }
 
+if ($action === 'generate_questions') {
+    $topic = trim((string)($_POST['topic'] ?? 'Algebra and Linear Equations'));
+    $grade = trim((string)($_POST['grade'] ?? '8'));
+    $count = min(10, max(1, (int)($_POST['count'] ?? 5)));
+    $diff = trim((string)($_POST['difficulty'] ?? 'medium'));
+
+    $questions = MathAI::generateAssessmentQuestions($topic, $grade, $count, $diff);
+    echo json_encode([
+        'success' => true,
+        'questions' => $questions
+    ]);
+    exit;
+}
+
+if ($action === 'get_class_mastery') {
+    $analytics = MathAI::computeClassMastery($assessmentId);
+    echo json_encode([
+        'success' => true,
+        'analytics' => $analytics
+    ]);
+    exit;
+}
+
 echo json_encode(['success' => false, 'error' => 'Invalid action.']);

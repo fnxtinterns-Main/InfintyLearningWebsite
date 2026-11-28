@@ -132,7 +132,21 @@ require VIEW_PATH . '/layouts/header.php';
                                 </div>
                             <?php else: ?>
                                 <div>
-                                    <textarea name="answers[<?= $qId ?>]" class="form-control" rows="3" placeholder="Type your step-by-step answer or calculation here..."></textarea>
+                                    <!-- Math.AI Quick Formula Toolbar -->
+                                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; background:#F8FAFC; padding:6px 10px; border-radius:8px; border:1px solid #E2E8F0; align-items:center;">
+                                        <span style="font-size:11px; font-weight:700; color:#64748B; margin-right:4px;">📐 Math.AI Toolbar:</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', '²')">x²</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', '³')">x³</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', '√(')">√</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', 'π')">π</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', ' ± ')">±</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', ' ÷ ')">÷</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', ' × ')">×</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', '°')">°</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', ' / ')">a/b</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', 'Step: ')">+ Step</button>
+                                    </div>
+                                    <textarea id="ans_<?= $qId ?>" name="answers[<?= $qId ?>]" class="form-control" rows="4" placeholder="Type your step-by-step answer or calculation here..."></textarea>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -174,4 +188,17 @@ require VIEW_PATH . '/layouts/header.php';
         <?php endif; ?>
     </div>
 </section>
+
+<script>
+function insertMathSymbol(textareaId, symbol) {
+    const el = document.getElementById(textareaId);
+    if (!el) return;
+    const start = el.selectionStart || 0;
+    const end = el.selectionEnd || 0;
+    const text = el.value;
+    el.value = text.substring(0, start) + symbol + text.substring(end);
+    el.focus();
+    el.setSelectionRange(start + symbol.length, start + symbol.length);
+}
+</script>
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

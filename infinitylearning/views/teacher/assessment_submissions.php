@@ -52,12 +52,26 @@ require VIEW_PATH . '/layouts/header.php';
                 </p>
             </div>
             <?php if (!empty($submissions)): ?>
-                <div style="display:flex; gap:10px; align-items:center;">
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="showClassMastery(<?= (int)$assessmentId ?>)" style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
+                        <span>📊</span> Math.AI Class Insights
+                    </button>
                     <button type="button" class="btn btn-sm btn-primary" onclick="batchGradeWithMathAI(<?= (int)$assessmentId ?>)" id="btnBatchMathAI" style="background:linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border:none; display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-weight:700;">
                         <span>🤖</span> Grade All with Math.AI
                     </button>
                 </div>
             <?php endif; ?>
+        </div>
+
+        <!-- Math.AI Class Mastery Modal -->
+        <div id="masteryModal" style="display:none; margin-bottom:20px; background:#F8FAFC; border:1.5px solid #CBD5E1; padding:20px; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 style="margin:0; font-size:17px; color:#1E293B;">📊 Math.AI Class Mastery &amp; Diagnostics</h3>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('masteryModal').style.display='none'">✕ Close</button>
+            </div>
+            <div id="masteryContent" style="font-size:14px; color:#334155; line-height:1.6;">
+                ⏳ Loading class diagnostics...
+            </div>
         </div>
 
         <?php if (!empty($_GET['saved'])): ?>
@@ -231,6 +245,42 @@ function batchGradeWithMathAI(assessmentId) {
         btn.disabled = false;
         btn.innerText = oldText;
         alert('Network error while batch grading.');
+    });
+}
+
+function showClassMastery(assessmentId) {
+    const modal = document.getElementById('masteryModal');
+    const content = document.getElementById('masteryContent');
+    modal.style.display = 'block';
+    content.innerHTML = '⏳ Computing class mastery scores with Math.AI...';
+
+    const formData = new FormData();
+    formData.append('action', 'get_class_mastery');
+    formData.append('assessment_id', assessmentId);
+
+    fetch('/teacher/math-ai-grade-handler.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success && d.analytics) {
+            const a = d.analytics;
+            let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">';
+            html += '<div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #E2E8F0;"><strong>Mastery Level</strong><div style="font-size:18px; color:#4F46E5; font-weight:800; margin-top:2px;">' + a.mastery_level + '</div></div>';
+            html += '<div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #E2E8F0;"><strong>Class Average</strong><div style="font-size:18px; color:#059669; font-weight:800; margin-top:2px;">' + a.average_score + ' / ' + a.max_marks + '</div></div>';
+            html += '<div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #E2E8F0;"><strong>Passing Rate</strong><div style="font-size:18px; color:#D97706; font-weight:800; margin-top:2px;">' + a.pass_rate + '%</div></div>';
+            html += '</div>';
+            html += '<div style="background:#fff; padding:14px; border-radius:8px; border:1px solid #E2E8F0;"><strong style="display:block; margin-bottom:6px;">Diagnostic Observations:</strong><ul style="margin:0; padding-left:20px;">';
+            a.diagnostic_insights.forEach(it => { html += '<li>' + it + '</li>'; });
+            html += '</ul></div>';
+            content.innerHTML = html;
+        } else {
+            content.innerHTML = '❌ Failed to load diagnostics: ' + (d.error || 'Server error.');
+        }
+    })
+    .catch(err => {
+        content.innerHTML = '❌ Network error fetching class diagnostics.';
     });
 }
 </script>
