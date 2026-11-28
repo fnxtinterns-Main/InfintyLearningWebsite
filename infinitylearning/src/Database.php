@@ -96,13 +96,17 @@ final class Database
 
         $timeout = (int)($db['lock_timeout'] ?? 5);
 
+        $initCommandAttr = defined('\Pdo\Mysql::ATTR_INIT_COMMAND') 
+            ? \Pdo\Mysql::ATTR_INIT_COMMAND 
+            : PDO::MYSQL_ATTR_INIT_COMMAND;
+
         try {
             return new PDO($dsn, $db['user'], $db['pass'], [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
                 PDO::ATTR_TIMEOUT            => $timeout,
-                PDO::MYSQL_ATTR_INIT_COMMAND =>
+                $initCommandAttr             =>
                     "SET SESSION time_zone = '+05:30', " .
                     "SESSION innodb_lock_wait_timeout = $timeout, " .
                     "SESSION lock_wait_timeout = $timeout, " .
