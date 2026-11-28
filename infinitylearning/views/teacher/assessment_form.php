@@ -114,9 +114,14 @@ require VIEW_PATH . '/layouts/header.php';
 
                 <!-- RIGHT: QUESTION SELECTOR -->
                 <div class="card" style="padding:24px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
                         <h3 style="margin:0; font-size:17px;">2. Pick Questions (<span id="selectedCount">0</span> selected)</h3>
-                        <a href="/teacher/questions" target="_blank" class="btn btn-xs btn-outline-primary">+ Add New Question</a>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="btn btn-xs btn-primary" onclick="openMathAIGeneratorModal()" style="background:linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border:none; font-weight:700;">
+                                ✨ Math.AI Generator
+                            </button>
+                            <a href="/teacher/questions" target="_blank" class="btn btn-xs btn-outline-primary">+ Add New Question</a>
+                        </div>
                     </div>
 
                     <p class="muted" style="font-size:13px; margin:0 0 14px;">Check the questions below to include in this assessment:</p>
@@ -157,7 +162,104 @@ require VIEW_PATH . '/layouts/header.php';
     </div>
 </div>
 
+<!-- Math.AI Generator Modal -->
+<div id="mathAIGenModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; width:100%; max-width:540px; border-radius:14px; padding:24px; box-shadow:0 12px 36px rgba(0,0,0,0.2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h3 style="margin:0; font-size:18px; color:#1E293B;">✨ Math.AI Question &amp; Rubric Generator</h3>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeMathAIGeneratorModal()">✕</button>
+        </div>
+        <p class="muted" style="font-size:13px; margin:0 0 16px;">Generates balanced curriculum problems with complete step-by-step marking rubrics and auto-adds them to your question bank.</p>
+
+        <div style="margin-bottom:12px;">
+            <label class="form-label" style="font-size:12px; font-weight:600;">Math Topic / Chapter *</label>
+            <input type="text" id="aiTopic" class="form-control" placeholder="e.g. Linear Equations in One Variable, Trigonometry, Quadratic Equations" value="Linear Equations">
+        </div>
+
+        <div class="grid grid-2" style="margin-bottom:12px;">
+            <div>
+                <label class="form-label" style="font-size:12px; font-weight:600;">Target Class / Grade</label>
+                <select id="aiGrade" class="form-control">
+                    <option value="6">Class 6</option>
+                    <option value="7">Class 7</option>
+                    <option value="8" selected>Class 8</option>
+                    <option value="9">Class 9</option>
+                    <option value="10">Class 10</option>
+                    <option value="11">Class 11</option>
+                    <option value="12">Class 12</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" style="font-size:12px; font-weight:600;">Number of Questions</label>
+                <input type="number" id="aiCount" class="form-control" value="3" min="1" max="10">
+            </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+            <label class="form-label" style="font-size:12px; font-weight:600;">Difficulty</label>
+            <select id="aiDifficulty" class="form-control">
+                <option value="easy">Easy (Foundational)</option>
+                <option value="medium" selected>Medium (Standard Board Exam)</option>
+                <option value="hard">Hard (Advanced / HOTS)</option>
+            </select>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-secondary" onclick="closeMathAIGeneratorModal()">Cancel</button>
+            <button type="button" id="btnRunMathAIGen" class="btn btn-primary" onclick="submitMathAIGenerator()" style="background:linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border:none; font-weight:700;">
+                🚀 Generate &amp; Add to Bank
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
+function openMathAIGeneratorModal() {
+    document.getElementById('mathAIGenModal').style.display = 'flex';
+}
+function closeMathAIGeneratorModal() {
+    document.getElementById('mathAIGenModal').style.display = 'none';
+}
+function submitMathAIGenerator() {
+    const btn = document.getElementById('btnRunMathAIGen');
+    const oldText = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = '⏳ Generating with Math.AI...';
+
+    const subjSelect = document.querySelector('select[name="subject_id"]');
+    const subjectId = subjSelect ? subjSelect.value : 1;
+
+    const fd = new FormData();
+    fd.append('action', 'generate_questions');
+    fd.append('topic', document.getElementById('aiTopic').value.trim());
+    fd.append('grade', document.getElementById('aiGrade').value);
+    fd.append('count', document.getElementById('aiCount').value);
+    fd.append('difficulty', document.getElementById('aiDifficulty').value);
+    fd.append('subject_id', subjectId);
+    fd.append('auto_save', '1');
+
+    fetch('/teacher/math-ai-grade-handler.php', {
+        method: 'POST',
+        body: fd
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        if (data.success) {
+            alert('✓ Math.AI generated and added ' + data.questions.length + ' questions with full step rubrics to your Question Bank!\nPage will reload so you can select them.');
+            location.reload();
+        } else {
+            alert('❌ Generation failed: ' + (data.error || 'Server error.'));
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        alert('Network error while generating questions.');
+    });
+}
+
 function updateSelectedQuestions() {
     const checks = document.querySelectorAll('input[name="question_ids[]"]:checked');
     document.getElementById('selectedCount').textContent = checks.length;

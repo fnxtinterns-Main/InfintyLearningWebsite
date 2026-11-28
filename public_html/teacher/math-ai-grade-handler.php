@@ -128,11 +128,36 @@ if ($action === 'generate_questions') {
     $grade = trim((string)($_POST['grade'] ?? '8'));
     $count = min(10, max(1, (int)($_POST['count'] ?? 5)));
     $diff = trim((string)($_POST['difficulty'] ?? 'medium'));
+    $subjectId = (int)($_POST['subject_id'] ?? 1);
+    $autoSave = !empty($_POST['auto_save']);
 
     $questions = MathAI::generateAssessmentQuestions($topic, $grade, $count, $diff);
+
+    $savedQuestionIds = [];
+    if ($autoSave) {
+        $teacherId = (int)Auth::id();
+        $schoolId = !empty($teacher['school_id']) ? (int)$teacher['school_id'] : null;
+
+        foreach ($questions as $q) {
+            $insertedId = \App\QuestionBank::create([
+                'subject_id' => $subjectId,
+                'class_level' => $grade,
+                'question_text' => $q['question_text'],
+                'question_type' => $q['question_type'],
+                'options' => $q['options'] ?? [],
+                'correct_answer' => $q['correct_answer'],
+                'explanation' => $q['solution_steps'] ?? '',
+                'marks' => (float)($q['marks'] ?? 1.0),
+                'difficulty' => $diff
+            ], $teacherId, $schoolId);
+            $savedQuestionIds[] = $insertedId;
+        }
+    }
+
     echo json_encode([
         'success' => true,
-        'questions' => $questions
+        'questions' => $questions,
+        'saved_ids' => $savedQuestionIds
     ]);
     exit;
 }
