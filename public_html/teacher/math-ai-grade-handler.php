@@ -21,6 +21,49 @@ $action = trim((string)($_POST['action'] ?? $_GET['action'] ?? 'evaluate_submiss
 $assessmentId = (int)($_POST['assessment_id'] ?? $_GET['assessment_id'] ?? 0);
 $submissionId = (int)($_POST['submission_id'] ?? $_GET['submission_id'] ?? 0);
 
+$db = Database::connect();
+
+// Actions that do NOT require an existing assessment (e.g. creating/generating new questions)
+if ($action === 'generate_questions') {
+    $topic = trim((string)($_POST['topic'] ?? 'Algebra and Linear Equations'));
+    $grade = trim((string)($_POST['grade'] ?? '8'));
+    $count = min(10, max(1, (int)($_POST['count'] ?? 5)));
+    $diff = trim((string)($_POST['difficulty'] ?? 'medium'));
+    $subjectId = (int)($_POST['subject_id'] ?? 1);
+    $autoSave = !empty($_POST['auto_save']);
+
+    $questions = MathAI::generateAssessmentQuestions($topic, $grade, $count, $diff);
+
+    $savedQuestionIds = [];
+    if ($autoSave) {
+        $teacherId = (int)Auth::id();
+        $schoolId = !empty($teacher['school_id']) ? (int)$teacher['school_id'] : null;
+
+        foreach ($questions as $q) {
+            $insertedId = \App\QuestionBank::create([
+                'subject_id' => $subjectId,
+                'class_level' => $grade,
+                'question_text' => $q['question_text'],
+                'question_type' => $q['question_type'],
+                'options' => $q['options'] ?? [],
+                'correct_answer' => $q['correct_answer'],
+                'explanation' => $q['solution_steps'] ?? '',
+                'marks' => (float)($q['marks'] ?? 1.0),
+                'difficulty' => $diff
+            ], $teacherId, $schoolId);
+            $savedQuestionIds[] = $insertedId;
+        }
+    }
+
+    echo json_encode([
+        'success' => true,
+        'questions' => $questions,
+        'saved_ids' => $savedQuestionIds
+    ]);
+    exit;
+}
+
+// For all other actions (evaluate, batch grade, mastery analytics), assessment is required
 $assessment = AcademicAssessment::find($assessmentId);
 if (!$assessment) {
     echo json_encode(['success' => false, 'error' => 'Assessment not found.']);
@@ -32,8 +75,6 @@ if ((int)($assessment['teacher_user_id'] ?? 0) !== (int)Auth::id() && !Auth::isA
     echo json_encode(['success' => false, 'error' => 'Permission denied: You can only evaluate assessments assigned to your classes.']);
     exit;
 }
-
-$db = Database::connect();
 
 if ($action === 'evaluate_submission') {
     $stmt = $db->prepare("SELECT * FROM assessment_submissions WHERE id = ? AND assessment_id = ? LIMIT 1");
@@ -119,45 +160,6 @@ if ($action === 'batch_grade_all') {
         'success' => true,
         'message' => "Math.AI successfully batch-evaluated {$gradedCount} submissions!",
         'graded_count' => $gradedCount
-    ]);
-    exit;
-}
-
-if ($action === 'generate_questions') {
-    $topic = trim((string)($_POST['topic'] ?? 'Algebra and Linear Equations'));
-    $grade = trim((string)($_POST['grade'] ?? '8'));
-    $count = min(10, max(1, (int)($_POST['count'] ?? 5)));
-    $diff = trim((string)($_POST['difficulty'] ?? 'medium'));
-    $subjectId = (int)($_POST['subject_id'] ?? 1);
-    $autoSave = !empty($_POST['auto_save']);
-
-    $questions = MathAI::generateAssessmentQuestions($topic, $grade, $count, $diff);
-
-    $savedQuestionIds = [];
-    if ($autoSave) {
-        $teacherId = (int)Auth::id();
-        $schoolId = !empty($teacher['school_id']) ? (int)$teacher['school_id'] : null;
-
-        foreach ($questions as $q) {
-            $insertedId = \App\QuestionBank::create([
-                'subject_id' => $subjectId,
-                'class_level' => $grade,
-                'question_text' => $q['question_text'],
-                'question_type' => $q['question_type'],
-                'options' => $q['options'] ?? [],
-                'correct_answer' => $q['correct_answer'],
-                'explanation' => $q['solution_steps'] ?? '',
-                'marks' => (float)($q['marks'] ?? 1.0),
-                'difficulty' => $diff
-            ], $teacherId, $schoolId);
-            $savedQuestionIds[] = $insertedId;
-        }
-    }
-
-    echo json_encode([
-        'success' => true,
-        'questions' => $questions,
-        'saved_ids' => $savedQuestionIds
     ]);
     exit;
 }
