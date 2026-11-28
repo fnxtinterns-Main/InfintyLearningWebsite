@@ -44,10 +44,11 @@ final class MathAI
     public static function evaluateSubmission(array $assessment, array $submission): array
     {
         $questions = $assessment['questions'] ?? [];
-        $answers = !empty($submission['answers_json']) ? json_decode($submission['answers_json'], true) : [];
-        if (!is_array($answers)) {
-            $answers = [];
+        $rawJson = !empty($submission['answers_json']) ? json_decode($submission['answers_json'], true) : [];
+        if (!is_array($rawJson)) {
+            $rawJson = [];
         }
+        $answers = isset($rawJson['answers']) && is_array($rawJson['answers']) ? $rawJson['answers'] : $rawJson;
 
         $totalScore = 0.0;
         $evaluations = [];

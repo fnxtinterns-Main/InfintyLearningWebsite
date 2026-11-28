@@ -21,6 +21,37 @@ $subStmt = $db->prepare("SELECT * FROM assessment_submissions WHERE assessment_i
 $subStmt->execute([$assessmentId, $studentId]);
 $existingSub = $subStmt->fetch();
 
+// Check if student has officially submitted or is just entering the room
+$isSubmitted = $existingSub && in_array($existingSub['status'], ['submitted', 'evaluated'], true);
+
+// Record exam start timestamp if timed and not previously recorded
+if (!$isSubmitted && !empty($assessment['duration_minutes'])) {
+    if (!$existingSub) {
+        $uuid = \App\Auth::uuid();
+        $insStmt = $db->prepare("
+            INSERT INTO assessment_submissions (uuid, assessment_id, student_user_id, status, started_at)
+            VALUES (?, ?, ?, 'in_progress', NOW())
+            ON DUPLICATE KEY UPDATE started_at = COALESCE(started_at, NOW())
+        ");
+        $insStmt->execute([$uuid, $assessmentId, $studentId]);
+        $subStmt->execute([$assessmentId, $studentId]);
+        $existingSub = $subStmt->fetch();
+    } elseif (empty($existingSub['started_at'])) {
+        $db->prepare("UPDATE assessment_submissions SET started_at = NOW() WHERE id = ?")->execute([$existingSub['id']]);
+        $existingSub['started_at'] = date('Y-m-d H:i:s');
+    }
+}
+
+// Calculate remaining server-side seconds
+$remainingSeconds = 0;
+if (!$isSubmitted && !empty($assessment['duration_minutes']) && !empty($existingSub['started_at'])) {
+    $elapsed = time() - strtotime($existingSub['started_at']);
+    $totalAllowed = ((int)$assessment['duration_minutes']) * 60;
+    $remainingSeconds = max(0, $totalAllowed - $elapsed);
+} elseif (!empty($assessment['duration_minutes'])) {
+    $remainingSeconds = ((int)$assessment['duration_minutes']) * 60;
+}
+
 $pageTitle = Helper::e($assessment['title']) . ' — Examination Room';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -37,14 +68,14 @@ require VIEW_PATH . '/layouts/header.php';
                 </div>
             </div>
 
-            <?php if (!empty($assessment['duration_minutes']) && !$existingSub): ?>
+            <?php if (!empty($assessment['duration_minutes']) && !$isSubmitted): ?>
                 <div style="background:#1E293B; color:#fff; padding:10px 18px; border-radius:12px; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;">
                     ⏱️ <span id="assessmentCountdown">--:--</span>
                 </div>
             <?php endif; ?>
         </div>
 
-        <?php if ($existingSub): ?>
+        <?php if ($isSubmitted): ?>
             <div class="card" style="padding:32px; text-align:center;">
                 <div style="font-size:42px; margin-bottom:8px;">✅</div>
                 <h2>You have already submitted this assessment</h2>
@@ -80,7 +111,7 @@ require VIEW_PATH . '/layouts/header.php';
                 </div>
             <?php endif; ?>
 
-            <form method="post" action="/student/assessment-submit-handler.php" id="assessmentForm">
+            <form method="post" action="/student/assessment-submit-handler.php" id="assessmentForm" enctype="multipart/form-data">
                 <input type="hidden" name="assessment_id" value="<?= (int)$assessment['id'] ?>">
                 <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
 
@@ -146,7 +177,21 @@ require VIEW_PATH . '/layouts/header.php';
                                         <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', ' / ')">a/b</button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary" style="padding:2px 8px; font-size:12px;" onclick="insertMathSymbol('ans_<?= $qId ?>', 'Step: ')">+ Step</button>
                                     </div>
-                                    <textarea id="ans_<?= $qId ?>" name="answers[<?= $qId ?>]" class="form-control" rows="4" placeholder="Type your step-by-step answer or calculation here..."></textarea>
+                                    <textarea id="ans_<?= $qId ?>" name="answers[<?= $qId ?>]" class="form-control ans-input" rows="4" placeholder="Type your step-by-step answer or calculation here..." oninput="updateKatexPreview('<?= $qId ?>')"></textarea>
+                                    
+                                    <!-- Live Math Preview Box -->
+                                    <div id="preview_wrap_<?= $qId ?>" style="margin-top:8px; display:none; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:8px; padding:10px 14px;">
+                                        <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase; margin-bottom:4px;">📐 Live Rendered Math Preview:</div>
+                                        <div id="preview_<?= $qId ?>" style="font-size:15px; color:#1E293B;"></div>
+                                    </div>
+
+                                    <!-- Optional Paper / Scratch Sheet Upload -->
+                                    <div style="margin-top:10px; padding:10px 14px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:8px;">
+                                        <label style="display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:600; color:#166534; margin:0; cursor:pointer;">
+                                            <span>📷 Upload Photo of Handwritten Working / Scratch Sheet (Optional)</span>
+                                            <input type="file" name="working_photos[<?= $qId ?>]" accept="image/*,.pdf" style="font-size:12px; font-weight:normal;">
+                                        </label>
+                                    </div>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -154,17 +199,109 @@ require VIEW_PATH . '/layouts/header.php';
                 </div>
 
                 <div style="margin-top:24px; display:flex; justify-content:space-between; align-items:center; background:#fff; padding:18px 24px; border-radius:14px; border:1px solid var(--il-border);">
-                    <div class="muted" style="font-size:13px;">Double check your responses before finalizing.</div>
-                    <button type="submit" class="btn btn-primary" onclick="return confirm('Are you ready to submit your assessment?');">
+                    <div class="muted" style="font-size:13px;">
+                        <span>🔒 Answers auto-saved locally in browser. Double-check before submitting.</span>
+                    </div>
+                    <button type="submit" id="submitBtn" class="btn btn-primary">
                         Submit Final Answers 📤
                     </button>
                 </div>
             </form>
 
+            <script>
+            // 1. Auto-save & LocalStorage Recovery
+            const storageKey = 'exam_draft_<?= (int)$assessment['id'] ?>_<?= (int)$studentId ?>';
+            const assessmentForm = document.getElementById('assessmentForm');
+            const submitBtn = document.getElementById('submitBtn');
+
+            function saveDraft() {
+                const formData = new FormData(assessmentForm);
+                const draft = {};
+                for (let [k, v] of formData.entries()) {
+                    if (k.startsWith('answers[')) {
+                        draft[k] = v;
+                    }
+                }
+                localStorage.setItem(storageKey, JSON.stringify(draft));
+            }
+
+            function loadDraft() {
+                try {
+                    const raw = localStorage.getItem(storageKey);
+                    if (!raw) return;
+                    const draft = JSON.parse(raw);
+                    for (let [k, v] of Object.entries(draft)) {
+                        const inputs = document.getElementsByName(k);
+                        if (inputs.length) {
+                            if (inputs[0].type === 'radio') {
+                                for (let r of inputs) {
+                                    if (r.value === v) r.checked = true;
+                                }
+                            } else {
+                                inputs[0].value = v;
+                                const match = k.match(/\[(.*?)\]/);
+                                if (match && match[1]) {
+                                    updateKatexPreview(match[1]);
+                                }
+                            }
+                        }
+                    }
+                } catch(e) {}
+            }
+
+            // Restore draft on load
+            loadDraft();
+
+            // Auto-save on input changes
+            assessmentForm.addEventListener('input', saveDraft);
+
+            // Double submission lock
+            assessmentForm.addEventListener('submit', function(e) {
+                if (submitBtn.disabled) {
+                    e.preventDefault();
+                    return false;
+                }
+                if (!confirm('Are you ready to submit your assessment? Once submitted, you cannot change your answers.')) {
+                    e.preventDefault();
+                    return false;
+                }
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = 'Submitting answers... ⏳';
+                localStorage.removeItem(storageKey);
+            });
+
+            // 2. KaTeX Live Equation Preview
+            function updateKatexPreview(qId) {
+                const textarea = document.getElementById('ans_' + qId);
+                const wrap = document.getElementById('preview_wrap_' + qId);
+                const prev = document.getElementById('preview_' + qId);
+                if (!textarea || !wrap || !prev) return;
+
+                const val = textarea.value.trim();
+                if (!val) {
+                    wrap.style.display = 'none';
+                    return;
+                }
+
+                wrap.style.display = 'block';
+                if (window.renderMathInElement) {
+                    prev.textContent = val;
+                    renderMathInElement(prev, {
+                        delimiters: [
+                            {left: '$$', right: '$$', display: true},
+                            {left: '$', right: '$', display: false},
+                            {left: '\\(', right: '\\)', display: false},
+                            {left: '\\[', right: '\\]', display: true}
+                        ],
+                        throwOnError: false
+                    });
+                } else {
+                    prev.textContent = val;
+                }
+            }
+
             <?php if (!empty($assessment['duration_minutes'])): ?>
-                <script>
-                const durationMinutes = <?= (int)$assessment['duration_minutes'] ?>;
-                let timeLeft = durationMinutes * 60;
+                let timeLeft = <?= (int)$remainingSeconds ?>;
                 const timerEl = document.getElementById('assessmentCountdown');
 
                 const timerInterval = setInterval(() => {
@@ -172,19 +309,23 @@ require VIEW_PATH . '/layouts/header.php';
                     if (timeLeft <= 0) {
                         clearInterval(timerInterval);
                         alert('Time is up! Your answers will now be submitted automatically.');
+                        localStorage.removeItem(storageKey);
+                        if (submitBtn) submitBtn.disabled = true;
                         document.getElementById('assessmentForm').submit();
                         return;
                     }
 
                     const mins = Math.floor(timeLeft / 60);
                     const secs = timeLeft % 60;
-                    timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                    if (timeLeft < 300) {
-                        timerEl.style.color = '#EF4444';
+                    if (timerEl) {
+                        timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                        if (timeLeft < 300) {
+                            timerEl.style.color = '#EF4444';
+                        }
                     }
                 }, 1000);
-                </script>
             <?php endif; ?>
+            </script>
         <?php endif; ?>
     </div>
 </section>

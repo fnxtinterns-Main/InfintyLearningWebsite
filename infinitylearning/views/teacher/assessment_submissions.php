@@ -15,6 +15,28 @@ if (!$assessment) {
 
 $submissions = AcademicAssessment::getSubmissions($assessmentId);
 
+// Handle CSV Gradebook Export
+if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename=Gradebook_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $assessment['title']) . '.csv');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['Student Name', 'Email', 'Class', 'Score Obtained', 'Total Marks', 'Status', 'Submitted At', 'Teacher Feedback']);
+    foreach ($submissions as $s) {
+        fputcsv($out, [
+            $s['student_name'] ?: 'Student',
+            $s['student_email'] ?? '',
+            $s['current_class'] ?? '',
+            $s['score_obtained'] !== null ? $s['score_obtained'] : 'N/A',
+            $assessment['total_marks'],
+            $s['status'] ?? ($s['is_evaluated'] ? 'evaluated' : 'submitted'),
+            $s['submitted_at'] ?? '',
+            $s['teacher_feedback'] ?? ''
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
 // Handle manual evaluation submission if posted
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'grade_submission') {
     $submissionId = (int)($_POST['submission_id'] ?? 0);
@@ -53,6 +75,9 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
             <?php if (!empty($submissions)): ?>
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <a href="/teacher/assessment/submissions?id=<?= (int)$assessmentId ?>&export=csv" class="btn btn-sm btn-outline-secondary" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                        <span>📥</span> Export CSV Gradebook
+                    </a>
                     <button type="button" class="btn btn-sm btn-outline-primary" onclick="showClassMastery(<?= (int)$assessmentId ?>)" style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
                         <span>📊</span> Math.AI Class Insights
                     </button>
@@ -89,7 +114,9 @@ require VIEW_PATH . '/layouts/header.php';
         <?php else: ?>
             <div style="display:flex; flex-direction:column; gap:20px;">
                 <?php foreach ($submissions as $idx => $sub):
-                    $answers = !empty($sub['answers_json']) ? json_decode($sub['answers_json'], true) : [];
+                    $rawJson = !empty($sub['answers_json']) ? json_decode($sub['answers_json'], true) : [];
+                    $answers = isset($rawJson['answers']) && is_array($rawJson['answers']) ? $rawJson['answers'] : (is_array($rawJson) ? $rawJson : []);
+                    $attachments = isset($rawJson['attachments']) && is_array($rawJson['attachments']) ? $rawJson['attachments'] : [];
                     $questions = $assessment['questions'] ?? [];
                 ?>
                     <div class="card" style="padding:24px; border-left: 4px solid <?= $sub['is_evaluated'] ? '#10b981' : '#f59e0b' ?>;">
@@ -134,6 +161,14 @@ require VIEW_PATH . '/layouts/header.php';
                                         <div style="font-size:13px; color:var(--text); background:var(--surface-2); padding:8px 12px; border-radius:6px; margin-top:4px;">
                                             <strong>Student Response:</strong> <?= nl2br(Helper::e((string)$ans)) ?>
                                         </div>
+                                        <?php if (!empty($attachments[$qId])): ?>
+                                            <div style="margin-top:6px; padding:6px 10px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:6px; font-size:12.5px;">
+                                                📷 <strong>Attached Paper Working:</strong>
+                                                <a href="<?= Helper::e($attachments[$qId]) ?>" target="_blank" style="color:#166534; font-weight:700; text-decoration:underline; margin-left:4px;">
+                                                    View Uploaded Working Sheet ↗
+                                                </a>
+                                            </div>
+                                        <?php endif; ?>
                                         <?php if (!empty($q['correct_answer'])): ?>
                                             <div class="muted" style="font-size:12px; margin-top:4px;">
                                                 <em>Model Answer / Key:</em> <?= Helper::e($q['correct_answer']) ?>

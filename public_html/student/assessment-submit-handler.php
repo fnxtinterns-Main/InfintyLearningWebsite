@@ -9,7 +9,7 @@ define('APP_ROOT', $appRoot);
 require_once APP_ROOT . '/config/constants.php';
 require_once APP_ROOT . '/src/autoload.php';
 
-use App\{Session, Auth, AcademicAssessment, Helper};
+use App\{Session, Auth, AcademicAssessment, Helper, Uploader};
 
 Session::start();
 Auth::requireRole('student');
@@ -28,16 +28,42 @@ $studentId = (int)$user['id'];
 $assessmentId = (int)($_POST['assessment_id'] ?? 0);
 $answers = $_POST['answers'] ?? [];
 
+// Process optional handwritten working photo uploads
+$attachments = [];
+if (!empty($_FILES['working_photos']['name']) && is_array($_FILES['working_photos']['name'])) {
+    foreach ($_FILES['working_photos']['name'] as $qId => $name) {
+        if (!empty($name) && ($_FILES['working_photos']['error'][$qId] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $singleFile = [
+                'name'     => $_FILES['working_photos']['name'][$qId],
+                'type'     => $_FILES['working_photos']['type'][$qId],
+                'tmp_name' => $_FILES['working_photos']['tmp_name'][$qId],
+                'error'    => $_FILES['working_photos']['error'][$qId],
+                'size'     => $_FILES['working_photos']['size'][$qId],
+            ];
+            try {
+                $doc = Uploader::document($singleFile, 'assessments');
+                if (!empty($doc['path'])) {
+                    $attachments[(string)$qId] = $doc['path'];
+                }
+            } catch (\Throwable $e) {
+                error_log("Upload working photo failed for question {$qId}: " . $e->getMessage());
+            }
+        }
+    }
+}
+
 try {
-    $res = AcademicAssessment::submitAssessment($assessmentId, $studentId, $answers);
-    if ($res['is_evaluated']) {
+    $res = AcademicAssessment::submitAssessment($assessmentId, $studentId, $answers, $attachments);
+    if (!empty($res['is_late'])) {
+        Session::flash('error', 'Your assessment was submitted after the allotted duration expired and has been flagged as Late.');
+    } elseif ($res['is_evaluated']) {
         Session::flash('success', "Assessment submitted and evaluated! Your score: {$res['score']}");
     } else {
-        Session::flash('success', 'Assessment submitted successfully! Teacher will grade your descriptive answers soon.');
+        Session::flash('success', 'Assessment submitted successfully! Teacher will grade your descriptive answers and handwritten working.');
     }
 } catch (\Throwable $e) {
     error_log('Assessment submit error: ' . $e->getMessage());
-    Session::flash('error', 'Error submitting assessment: ' . $e->getMessage());
+    Session::flash('error', $e->getMessage());
 }
 
 Helper::redirect('/student/assessment/take?id=' . $assessmentId);
