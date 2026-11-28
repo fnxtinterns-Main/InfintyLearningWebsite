@@ -203,7 +203,14 @@ require __DIR__ . '/layouts/header.php';
 
             <!-- KYC Documents -->
             <div class="fnx-card" style="margin-bottom:24px;">
-                <h3 style="margin:0 0 16px; font-size:16px; font-weight:800; color:#111827 !important;">Verified Identification</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h3 style="margin:0; font-size:16px; font-weight:800; color:#111827 !important;">Verified Identification</h3>
+                    <?php if (Auth::isAdminOrExec()): ?>
+                        <button type="button" onclick="fnxOpenModal('editProfileModal')" class="fnx-btn fnx-btn-outline" style="font-size:12px; padding:4px 12px;">
+                            ✏️ Edit
+                        </button>
+                    <?php endif; ?>
+                </div>
                 <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid var(--fnx-border);">
                         <div>
@@ -441,7 +448,7 @@ require __DIR__ . '/layouts/header.php';
 
                 <!-- Section 5: Identification (KYC) -->
                 <div style="font-size:13px; font-weight:800; color:var(--fnx-orange); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:12px;">
-                    5. Identification (Aadhaar &amp; PAN)
+                    5. Identification (Aadhaar, PAN &amp; Documents)
                 </div>
                 <div class="fnx-grid-2" style="margin-bottom:14px; row-gap:12px;">
                     <div>
@@ -451,6 +458,21 @@ require __DIR__ . '/layouts/header.php';
                     <div>
                         <label class="fnx-form-label">PAN Card Number (10 chars)</label>
                         <input type="text" name="pan_number" class="fnx-input" value="<?= htmlspecialchars($me['pan_number'] ?? $me['pan_no'] ?? '') ?>" placeholder="ABCDE1234F" style="text-transform:uppercase;">
+                    </div>
+                    <div>
+                        <label class="fnx-form-label">Upload Aadhaar Document (PDF / Image)</label>
+                        <input type="file" name="aadhar_doc" class="fnx-input" accept=".pdf,.jpg,.jpeg,.png,.webp">
+                        <small style="color:#6B7280; font-size:11px;">Allowed: PDF, JPG, PNG, WEBP (Max 5MB)</small>
+                    </div>
+                    <div>
+                        <label class="fnx-form-label">Upload PAN Card Document (PDF / Image)</label>
+                        <input type="file" name="pan_doc" class="fnx-input" accept=".pdf,.jpg,.jpeg,.png,.webp">
+                        <small style="color:#6B7280; font-size:11px;">Allowed: PDF, JPG, PNG, WEBP (Max 5MB)</small>
+                    </div>
+                    <div style="grid-column: span 2;">
+                        <label class="fnx-form-label">Upload Updated Resume / CV (PDF / DOCX)</label>
+                        <input type="file" name="resume_doc" class="fnx-input" accept=".pdf,.docx,.doc">
+                        <small style="color:#6B7280; font-size:11px;">Allowed: PDF, DOCX (Max 5MB)</small>
                     </div>
                 </div>
             </div>
