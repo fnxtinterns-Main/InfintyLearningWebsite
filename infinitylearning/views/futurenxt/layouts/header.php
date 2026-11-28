@@ -91,7 +91,8 @@ $activePage = $activePage ?? 'dashboard';
             box-sizing: border-box;
         }
 
-        html, body {
+        html {
+            font-size: 16px;
             overflow-x: hidden !important;
             max-width: 100vw !important;
             width: 100%;
@@ -113,40 +114,44 @@ $activePage = $activePage ?? 'dashboard';
         /* Top Navigation Header */
         .fnx-header {
             background: rgba(255, 255, 255, 0.98) !important;
-            border-bottom: 1.5px solid var(--fnx-border) !important;
+            border-bottom: 1px solid var(--fnx-border) !important;
             position: sticky;
             top: 0;
             z-index: 100;
             box-shadow: 0 1px 4px rgba(43, 27, 18, 0.06);
+            width: 100vw;
         }
         .fnx-nav-container {
-            max-width: 1380px;
+            width: 94%;
+            max-width: 1400px;
             margin: 0 auto;
-            padding: 0 20px;
-            height: 70px;
+            padding: 0;
+            height: 4.25rem;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 1rem;
         }
 
         /* Top Left Logo */
         .fnx-brand {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 0.75rem;
             text-decoration: none;
             color: inherit;
+            flex-shrink: 0;
         }
         .fnx-brand-img {
-            height: 42px;
+            height: 2.6rem;
             width: auto;
             object-fit: contain;
             display: block;
         }
         .fnx-brand-tag {
-            font-size: 11px;
+            font-size: 0.7rem;
             font-weight: 800;
-            padding: 4px 10px;
+            padding: 0.25rem 0.65rem;
             border-radius: 999px;
             background: var(--fnx-orange-soft);
             color: var(--fnx-orange) !important;
@@ -154,26 +159,29 @@ $activePage = $activePage ?? 'dashboard';
             text-transform: uppercase;
         }
 
-        /* Navigation Links - Crisp Black, Active Orange */
+        /* Navigation Links - Centered, Responsive Pill Tabs */
         .fnx-nav-links {
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            gap: 0.35rem;
             list-style: none;
             margin: 0;
             padding: 0;
+            flex: 1;
         }
         .fnx-nav-links a {
             display: flex;
             align-items: center;
-            gap: 7px;
-            padding: 8px 16px;
+            gap: 0.45rem;
+            padding: 0.5rem 1rem;
             border-radius: 999px;
-            font-size: 13.5px;
+            font-size: 0.85rem;
             font-weight: 700 !important;
             color: #111827 !important;
             text-decoration: none;
             transition: all 0.2s ease;
+            white-space: nowrap;
         }
         .fnx-nav-links a:hover {
             color: var(--fnx-orange) !important;
@@ -188,14 +196,15 @@ $activePage = $activePage ?? 'dashboard';
         /* Top Right User Profile Trigger */
         .fnx-user-menu {
             position: relative;
+            flex-shrink: 0;
         }
         .fnx-user-btn {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 0.6rem;
             background: #FFFFFF !important;
-            border: 1.5px solid var(--fnx-border) !important;
-            padding: 5px 14px 5px 6px;
+            border: 1px solid var(--fnx-border) !important;
+            padding: 0.3rem 0.85rem 0.3rem 0.35rem;
             border-radius: 999px;
             cursor: pointer;
             transition: all 0.2s;
@@ -207,8 +216,8 @@ $activePage = $activePage ?? 'dashboard';
             background: #FFFDFB !important;
         }
         .fnx-avatar {
-            width: 36px;
-            height: 36px;
+            width: 2.25rem;
+            height: 2.25rem;
             border-radius: 50%;
             object-fit: cover;
             border: 2px solid var(--fnx-orange);
@@ -221,12 +230,16 @@ $activePage = $activePage ?? 'dashboard';
             line-height: 1.2;
         }
         .fnx-user-name {
-            font-size: 13px;
+            font-size: 0.82rem;
             font-weight: 800;
             color: #111827 !important;
+            max-width: 140px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .fnx-user-badge {
-            font-size: 11px;
+            font-size: 0.7rem;
             font-family: 'JetBrains Mono', monospace;
             font-weight: 700;
             color: var(--fnx-orange) !important;
@@ -235,12 +248,12 @@ $activePage = $activePage ?? 'dashboard';
         /* Dropdown Menu */
         .fnx-dropdown {
             position: absolute;
-            top: calc(100% + 10px);
+            top: calc(100% + 0.5rem);
             right: 0;
-            width: 280px;
+            width: 17.5rem;
             background: #FFFFFF !important;
-            border: 1.5px solid var(--fnx-border) !important;
-            border-radius: 16px;
+            border: 1px solid var(--fnx-border) !important;
+            border-radius: 1rem;
             box-shadow: 0 12px 32px rgba(43,27,18,0.12);
             display: none;
             flex-direction: column;
@@ -308,11 +321,11 @@ $activePage = $activePage ?? 'dashboard';
 
         /* Corporate Layout */
         .fnx-container {
-            max-width: 1380px;
-            margin: 24px auto 40px;
-            padding: 0 20px;
+            width: 94%;
+            max-width: 1400px;
+            margin: 1.5rem auto 2.5rem;
+            padding: 0;
             flex: 1;
-            width: 100%;
             min-width: 0;
             box-sizing: border-box;
             overflow-x: hidden;
@@ -321,13 +334,14 @@ $activePage = $activePage ?? 'dashboard';
         /* Unified Component Card System */
         .fnx-card {
             background: #FFFFFF !important;
-            border: 1.5px solid var(--fnx-border) !important;
-            border-radius: 16px;
-            padding: 24px;
+            border: 1px solid var(--fnx-border) !important;
+            border-radius: 1rem;
+            padding: 1.5rem;
             box-shadow: 0 1px 3px rgba(43,27,18,0.06);
             position: relative;
             color: #111827 !important;
             min-width: 0;
+            width: 100%;
             max-width: 100%;
             box-sizing: border-box;
             word-wrap: break-word;
@@ -339,7 +353,7 @@ $activePage = $activePage ?? 'dashboard';
         .fnx-grid-4 {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 20px;
+            gap: 1.25rem;
             min-width: 0;
             width: 100%;
         }
@@ -347,7 +361,7 @@ $activePage = $activePage ?? 'dashboard';
         .fnx-grid-3 {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 20px;
+            gap: 1.25rem;
             min-width: 0;
             width: 100%;
         }
@@ -355,7 +369,7 @@ $activePage = $activePage ?? 'dashboard';
         .fnx-grid-2 {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 20px;
+            gap: 1.25rem;
             min-width: 0;
             width: 100%;
         }
@@ -364,7 +378,7 @@ $activePage = $activePage ?? 'dashboard';
         .fnx-main-columns {
             display: grid;
             grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-            gap: 24px;
+            gap: 1.5rem;
             min-width: 0;
             width: 100%;
         }
@@ -377,6 +391,18 @@ $activePage = $activePage ?? 'dashboard';
         .fnx-btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.55rem 1.1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            transition: all 0.18s ease;
+            font-family: inherit;
+        }
             justify-content: center;
             gap: 8px;
             padding: 9px 18px;
@@ -759,20 +785,21 @@ $activePage = $activePage ?? 'dashboard';
         @media (max-width: 991px) {
             .fnx-nav-container {
                 height: auto !important;
-                min-height: 56px;
-                padding: 10px 14px 6px !important;
+                min-height: 3.5rem;
+                padding: 0.6rem 3% 0.4rem !important;
                 flex-wrap: wrap !important;
-                gap: 8px !important;
+                gap: 0.5rem !important;
                 justify-content: space-between !important;
+                width: 100% !important;
             }
             .fnx-brand-tag {
                 display: none !important;
             }
             .fnx-brand-img {
-                height: 32px !important;
+                height: 2rem !important;
             }
             .fnx-user-btn {
-                padding: 4px 10px 4px 4px !important;
+                padding: 0.25rem 0.6rem 0.25rem 0.25rem !important;
             }
             .fnx-user-name {
                 display: none !important;
@@ -780,72 +807,73 @@ $activePage = $activePage ?? 'dashboard';
             .fnx-nav-links {
                 order: 3;
                 width: 100%;
-                margin-top: 4px;
+                margin-top: 0.25rem;
                 display: flex !important;
                 flex-wrap: nowrap !important;
                 overflow-x: auto !important;
                 -webkit-overflow-scrolling: touch;
-                gap: 6px !important;
-                padding: 4px 2px 8px !important;
+                gap: 0.35rem !important;
+                padding: 0.25rem 0 0.5rem !important;
                 scrollbar-width: none;
+                justify-content: flex-start !important;
             }
             .fnx-nav-links::-webkit-scrollbar {
                 display: none;
             }
             .fnx-nav-links a {
-                padding: 6px 12px !important;
-                font-size: 12.5px !important;
+                padding: 0.4rem 0.75rem !important;
+                font-size: 0.78rem !important;
                 white-space: nowrap !important;
                 flex-shrink: 0 !important;
             }
             .fnx-container {
-                margin: 14px auto 32px !important;
-                padding: 0 12px !important;
-                width: 100% !important;
-                max-width: 100% !important;
+                margin: 1rem auto 2rem !important;
+                padding: 0 !important;
+                width: 94% !important;
+                max-width: 94% !important;
                 overflow-x: hidden !important;
             }
             .fnx-main-columns {
                 grid-template-columns: minmax(0, 1fr) !important;
-                gap: 16px !important;
+                gap: 1rem !important;
             }
             .fnx-welcome-banner {
-                padding: 18px 16px !important;
-                gap: 14px !important;
+                padding: 1.1rem 1rem !important;
+                gap: 0.85rem !important;
             }
             .fnx-welcome-banner h1 {
-                font-size: 20px !important;
+                font-size: 1.25rem !important;
                 line-height: 1.25 !important;
             }
             .fnx-welcome-actions {
                 width: 100% !important;
                 display: grid !important;
                 grid-template-columns: 1fr 1fr !important;
-                gap: 8px !important;
+                gap: 0.5rem !important;
             }
             .fnx-welcome-actions .fnx-btn {
                 width: 100% !important;
                 box-sizing: border-box !important;
                 justify-content: center !important;
-                font-size: 12px !important;
-                padding: 8px 10px !important;
+                font-size: 0.75rem !important;
+                padding: 0.5rem 0.65rem !important;
                 text-align: center;
             }
             .fnx-grid-4 {
                 grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-                gap: 12px !important;
+                gap: 0.75rem !important;
             }
             .fnx-grid-3, .fnx-grid-2 {
                 grid-template-columns: minmax(0, 1fr) !important;
-                gap: 14px !important;
+                gap: 0.85rem !important;
             }
             .fnx-card {
-                padding: 16px 14px !important;
-                border-radius: 12px !important;
+                padding: 1rem 0.85rem !important;
+                border-radius: 0.75rem !important;
             }
             .fnx-card-head-flex {
                 flex-wrap: wrap !important;
-                gap: 10px !important;
+                gap: 0.6rem !important;
             }
             .fnx-card-head-flex .fnx-btn {
                 width: 100% !important;
@@ -861,7 +889,7 @@ $activePage = $activePage ?? 'dashboard';
             .fnx-filter-form {
                 flex-direction: column !important;
                 align-items: stretch !important;
-                gap: 10px !important;
+                gap: 0.6rem !important;
             }
             .fnx-filter-form > div, .fnx-filter-item, .fnx-filter-search {
                 width: 100% !important;
@@ -871,7 +899,7 @@ $activePage = $activePage ?? 'dashboard';
                 width: 100% !important;
                 display: grid !important;
                 grid-template-columns: 1fr 1fr !important;
-                gap: 8px !important;
+                gap: 0.5rem !important;
             }
             .fnx-filter-actions .fnx-btn {
                 width: 100% !important;
@@ -882,8 +910,8 @@ $activePage = $activePage ?? 'dashboard';
                 flex-wrap: nowrap !important;
                 overflow-x: auto !important;
                 -webkit-overflow-scrolling: touch;
-                gap: 6px !important;
-                padding-bottom: 6px !important;
+                gap: 0.35rem !important;
+                padding-bottom: 0.35rem !important;
                 width: 100% !important;
                 scrollbar-width: none;
             }
@@ -893,8 +921,8 @@ $activePage = $activePage ?? 'dashboard';
             .fnx-chip-bar .fnx-btn {
                 white-space: nowrap !important;
                 flex-shrink: 0 !important;
-                padding: 6px 12px !important;
-                font-size: 12px !important;
+                padding: 0.35rem 0.75rem !important;
+                font-size: 0.75rem !important;
             }
         }
 
@@ -902,10 +930,10 @@ $activePage = $activePage ?? 'dashboard';
             .fnx-page-header {
                 flex-direction: column !important;
                 align-items: stretch !important;
-                gap: 12px !important;
+                gap: 0.75rem !important;
             }
             .fnx-page-header h1 {
-                font-size: 20px !important;
+                font-size: 1.25rem !important;
             }
             .fnx-page-header-actions {
                 width: 100% !important;
@@ -919,21 +947,19 @@ $activePage = $activePage ?? 'dashboard';
             }
             .fnx-grid-4 {
                 grid-template-columns: minmax(0, 1fr) !important;
-                gap: 10px !important;
-            }
-            .fnx-notices-btn-text {
-                display: none !important;
+                gap: 0.6rem !important;
             }
             .fnx-modal-backdrop {
-                padding: 8px !important;
+                padding: 0.5rem !important;
             }
             .fnx-modal-dialog {
-                border-radius: 14px !important;
-                max-height: calc(100vh - 16px) !important;
+                border-radius: 0.85rem !important;
+                max-height: calc(100vh - 1rem) !important;
+                width: 96% !important;
             }
             .fnx-modal-header, .fnx-modal-body, .fnx-modal-footer {
-                padding-left: 14px !important;
-                padding-right: 14px !important;
+                padding-left: 0.85rem !important;
+                padding-right: 0.85rem !important;
             }
         }
     </style>
@@ -959,12 +985,8 @@ $activePage = $activePage ?? 'dashboard';
             <li><a href="/futurenxt/wfh" class="<?= $activePage === 'wfh' ? 'active' : '' ?>">🏠 WFA</a></li>
         </ul>
 
-        <!-- Top Right: Notifications & Partner Photo Menu -->
-        <div style="display:flex; align-items:center; gap:10px;">
-            <a href="/futurenxt/notices" class="fnx-btn fnx-btn-outline" style="padding:6px 12px; font-size:13.5px; background:#FFFFFF; border-color:var(--fnx-border); display:inline-flex; align-items:center; gap:6px; font-weight:700; color:#111827 !important;" title="Company Notices & Announcements">
-                <span>🔔</span> <span style="font-size:12px;" class="fnx-notices-btn-text">Notices</span>
-            </a>
-
+        <!-- Top Right: Partner Photo Menu -->
+        <div style="display:flex; align-items:center; gap:0.6rem;">
             <div class="fnx-user-menu">
             <div class="fnx-user-btn" id="fnxProfileTrigger">
                 <img src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($fullName) ?>" class="fnx-avatar" onerror="this.onerror=null; this.src='/assets/img/avatar-default.png';">
@@ -972,7 +994,7 @@ $activePage = $activePage ?? 'dashboard';
                     <span class="fnx-user-name"><?= htmlspecialchars($fullName) ?></span>
                     <span class="fnx-user-badge"><?= htmlspecialchars($empCode) ?></span>
                 </div>
-                <span style="font-size: 10px; color:#4B5563;">▼</span>
+                <span style="font-size:0.65rem; color:#4B5563;">▼</span>
             </div>
 
             <!-- Dropdown Menu -->
