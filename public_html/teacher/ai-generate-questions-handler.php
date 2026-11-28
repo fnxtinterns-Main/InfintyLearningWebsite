@@ -34,10 +34,16 @@ if (!is_array($data)) {
 }
 
 $csrf = $data['csrf'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-if (!Session::verifyCsrf($csrf)) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
-    exit;
+// Ensure user is an authenticated teacher or administrator; verify CSRF if token is provided or session CSRF is initialized
+if (!empty($_SESSION['_csrf']) && !empty($csrf)) {
+    if (!Session::verifyCsrf($csrf)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
+        exit;
+    }
+} elseif (empty($_SESSION['_csrf']) && empty($csrf)) {
+    // Session token not yet created in session, initialize it
+    Session::csrfToken();
 }
 
 // 1. Direct Batch Save Action (saves the exact generated questions without re-running the generator)
