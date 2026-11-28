@@ -198,12 +198,22 @@ final class Analytics
     public static function schoolUserSplit(int $schoolId): array
     {
         $db = Database::connect();
-        $sid = (int)$schoolId;
+        $stmt = $db->prepare("
+            SELECT
+                SUM(CASE WHEN role='student' AND status='active' THEN 1 ELSE 0 END) AS students_active,
+                SUM(CASE WHEN role='student' AND status='pending' THEN 1 ELSE 0 END) AS students_pending,
+                SUM(CASE WHEN role='teacher' AND status='active' THEN 1 ELSE 0 END) AS teachers_active,
+                SUM(CASE WHEN role='teacher' AND status='pending' THEN 1 ELSE 0 END) AS teachers_pending
+            FROM users
+            WHERE school_id = ?
+        ");
+        $stmt->execute([$schoolId]);
+        $row = $stmt->fetch() ?: [];
         return [
-            'students_active'  => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='student' AND status='active'  AND school_id=$sid")->fetchColumn(),
-            'students_pending' => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='student' AND status='pending' AND school_id=$sid")->fetchColumn(),
-            'teachers_active'  => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='teacher' AND status='active'  AND school_id=$sid")->fetchColumn(),
-            'teachers_pending' => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='teacher' AND status='pending' AND school_id=$sid")->fetchColumn(),
+            'students_active'  => (int)($row['students_active'] ?? 0),
+            'students_pending' => (int)($row['students_pending'] ?? 0),
+            'teachers_active'  => (int)($row['teachers_active'] ?? 0),
+            'teachers_pending' => (int)($row['teachers_pending'] ?? 0),
         ];
     }
 

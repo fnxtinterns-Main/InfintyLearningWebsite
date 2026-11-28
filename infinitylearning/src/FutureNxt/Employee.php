@@ -673,6 +673,26 @@ final class Employee
             return null;
         }
 
+        // Validate real file MIME type using finfo to prevent spoofed file extensions
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime  = finfo_file($finfo, $file['tmp_name']) ?: '';
+        finfo_close($finfo);
+
+        $allowedMimes = [
+            'jpg'  => ['image/jpeg', 'image/pjpeg'],
+            'jpeg' => ['image/jpeg', 'image/pjpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+            'pdf'  => ['application/pdf'],
+            'doc'  => ['application/msword'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        ];
+
+        $validMimesForExt = $allowedMimes[$ext] ?? [];
+        if (!in_array($mime, $validMimesForExt, true)) {
+            return null;
+        }
+
         $baseDir = dirname(__DIR__, 3) . '/public_html/uploads/futurenxt/' . $subfolder;
         if (!is_dir($baseDir)) {
             @mkdir($baseDir, 0775, true);

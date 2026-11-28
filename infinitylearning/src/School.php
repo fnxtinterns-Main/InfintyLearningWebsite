@@ -5,6 +5,7 @@ namespace App;
 
 final class School
 {
+    private static bool $bootstrapped = false;
     // =========================================================
     // READ
     // =========================================================
@@ -177,6 +178,10 @@ final class School
 
     public static function ensureSchema(): void
     {
+        if (self::$bootstrapped) {
+            return;
+        }
+        self::$bootstrapped = true;
         try {
             $db = Database::connect();
             // 1. schools table columns
@@ -521,13 +526,28 @@ final class School
     public static function stats(int $schoolId): array
     {
         $db = Database::connect();
-        $sid = (int)$schoolId;
+        $stmt = $db->prepare("
+            SELECT
+                SUM(CASE WHEN role='student' THEN 1 ELSE 0 END) AS students,
+                SUM(CASE WHEN role='teacher' THEN 1 ELSE 0 END) AS teachers,
+                SUM(CASE WHEN status='pending' AND role IN ('student','teacher') THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN status='suspended' THEN 1 ELSE 0 END) AS suspended
+            FROM users
+            WHERE school_id = ?
+        ");
+        $stmt->execute([$schoolId]);
+        $row = $stmt->fetch() ?: [];
+
+        $bStmt = $db->prepare("SELECT COUNT(*) FROM batches WHERE school_id = ? AND status = 'active'");
+        $bStmt->execute([$schoolId]);
+        $batchCount = (int)$bStmt->fetchColumn();
+
         return [
-            'students' => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='student' AND school_id=$sid")->fetchColumn(),
-            'teachers' => (int)$db->query("SELECT COUNT(*) FROM users WHERE role='teacher' AND school_id=$sid")->fetchColumn(),
-            'pending'  => (int)$db->query("SELECT COUNT(*) FROM users WHERE status='pending' AND school_id=$sid AND role IN ('student','teacher')")->fetchColumn(),
-            'batches'  => (int)$db->query("SELECT COUNT(*) FROM batches WHERE school_id=$sid AND status='active'")->fetchColumn(),
-            'suspended'=> (int)$db->query("SELECT COUNT(*) FROM users WHERE status='suspended' AND school_id=$sid")->fetchColumn(),
+            'students'  => (int)($row['students'] ?? 0),
+            'teachers'  => (int)($row['teachers'] ?? 0),
+            'pending'   => (int)($row['pending'] ?? 0),
+            'batches'   => $batchCount,
+            'suspended' => (int)($row['suspended'] ?? 0),
         ];
     }
 
