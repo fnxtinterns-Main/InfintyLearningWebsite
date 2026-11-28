@@ -746,7 +746,8 @@ select option {
 $crumbs = [];
 $cleanUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $rawSegments = array_values(array_filter(explode('/', trim($cleanUri, '/'))));
-if (!empty($rawSegments) && $cleanUri !== '/') {
+$isAuthPage = in_array($cleanUri, ['/login', '/register', '/forgot', '/reset', '/otp'], true);
+if (!$isAuthPage && !empty($rawSegments) && $cleanUri !== '/') {
     $crumbs[] = ['title' => '🏠 Home', 'url' => '/'];
     $segLabels = [
         'teacher'        => 'Teacher Hub',
