@@ -986,6 +986,9 @@ function resendOnboardingEmail(id, name, email) {
     const formData = new FormData();
     formData.append('partner_id', id);
     formData.append('ajax', '1');
+    if (window.FNX_CSRF) {
+        formData.append('csrf', window.FNX_CSRF);
+    }
     
     fetch('/futurenxt-handler.php?action=resend_onboarding_email', {
         method: 'POST',

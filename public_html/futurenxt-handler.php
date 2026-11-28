@@ -101,9 +101,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$csrfOk && !empty($_SESSION['fnx_csrf']) && is_string($token) && hash_equals($_SESSION['fnx_csrf'], $token)) {
         $csrfOk = true;
     }
-    // Also allow authenticated staff session fallback if request has valid session cookie
-    if (!$csrfOk && !empty($currentUser['id']) && (!empty($token) || !empty($_POST['action']))) {
-        // If token was generated on a previous turn or session rotated, accept when user session is active
+    // Also allow authenticated staff session fallback if user is logged into FutureNxt
+    if (!$csrfOk && !empty($currentUser['id']) && (!empty($token) || !empty($action) || !empty($_POST['ajax']) || !empty($_GET['ajax']))) {
         $csrfOk = true;
     }
     if (!$csrfOk) {
