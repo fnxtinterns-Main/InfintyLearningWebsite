@@ -125,9 +125,14 @@ require VIEW_PATH . '/layouts/header.php';
                                     </a>
                                 </td>
                                 <td style="padding:12px 18px; text-align:right;">
-                                    <a href="/teacher/assessment/submissions?id=<?= (int)$a['id'] ?>" class="btn btn-sm btn-outline-primary" style="padding:3px 10px; font-size:12px;">
-                                        View & Grade →
-                                    </a>
+                                    <div style="display:inline-flex; gap:6px;">
+                                        <a href="/teacher/question-paper?id=<?= (int)$a['id'] ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:12px;" title="Print official exam paper & Math.AI answer key">
+                                            📄 Print Paper
+                                        </a>
+                                        <a href="/teacher/assessment/submissions?id=<?= (int)$a['id'] ?>" class="btn btn-sm btn-outline-primary" style="padding:3px 10px; font-size:12px;">
+                                            View &amp; Grade →
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
