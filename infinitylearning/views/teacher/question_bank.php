@@ -778,6 +778,7 @@ async function handleAiGeneration(e) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                csrf: window.IL_CSRF || '<?= Helper::e(\App\Session::csrfToken()) ?>',
                 subject_id: subjectId,
                 class_level: classLevel,
                 topic: topic,
@@ -899,6 +900,7 @@ async function saveSelectedAiQuestions() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                csrf: window.IL_CSRF || '<?= Helper::e(\App\Session::csrfToken()) ?>',
                 action: 'batch_save',
                 questions: selectedList,
                 on_behalf_teacher_id: onBehalfTeacher
@@ -927,7 +929,11 @@ async function cleanDuplicateQuestions() {
         const resp = await fetch('/teacher/ai-generate-questions-handler.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'delete_duplicates', teacher_id: teacherId })
+            body: JSON.stringify({
+                csrf: window.IL_CSRF || '<?= Helper::e(\App\Session::csrfToken()) ?>',
+                action: 'delete_duplicates',
+                teacher_id: teacherId
+            })
         });
         const res = await resp.json();
         if (res.success) {

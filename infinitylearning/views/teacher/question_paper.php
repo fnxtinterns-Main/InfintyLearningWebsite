@@ -854,6 +854,7 @@ async function handleAiPaperGeneration(e) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                csrf: window.IL_CSRF || '<?= Helper::e(\App\Session::csrfToken()) ?>',
                 subject_id: subjectId,
                 class_level: targetClass,
                 topic: topic,

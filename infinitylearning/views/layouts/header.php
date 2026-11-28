@@ -55,6 +55,7 @@ if ($user && !empty($user['school_id'])) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= Helper::e($pageTitle ?? 'Infinity Learning — Learn. Grow. Achieve.') ?></title>
 <meta name="description" content="Infinity Learning — unified platform for academics, AI learning, activities, competitions and achievements.">
+<meta name="csrf-token" content="<?= Helper::e(Session::csrfToken()) ?>">
 <meta name="google-site-verification" content="google5ab7b0c55382f117">
 <link rel="icon" href="/assets/img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -77,6 +78,7 @@ if ($user && !empty($user['school_id'])) {
 </style>
 <?php endif; ?>
 <script>
+window.IL_CSRF = <?= json_encode(Session::csrfToken()) ?>;
 (function() {
     try {
         const saved = localStorage.getItem('il-theme');
@@ -86,6 +88,26 @@ if ($user && !empty($user['school_id'])) {
             document.documentElement.setAttribute('data-theme', 'light');
         }
     } catch(e) {}
+
+    // Auto-inject CSRF token into all same-origin Fetch requests
+    const originalFetch = window.fetch;
+    window.fetch = function(url, options = {}) {
+        if (options && options.method && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(options.method.toUpperCase())) {
+            options.headers = options.headers || {};
+            if (options.headers instanceof Headers) {
+                if (!options.headers.has('X-CSRF-Token')) {
+                    options.headers.set('X-CSRF-Token', window.IL_CSRF);
+                }
+            } else if (Array.isArray(options.headers)) {
+                options.headers.push(['X-CSRF-Token', window.IL_CSRF]);
+            } else {
+                if (!options.headers['X-CSRF-Token']) {
+                    options.headers['X-CSRF-Token'] = window.IL_CSRF;
+                }
+            }
+        }
+        return originalFetch.call(this, url, options);
+    };
 })();
 </script>
 <style>
