@@ -51,6 +51,13 @@ require VIEW_PATH . '/layouts/header.php';
                     Type: <strong style="text-transform:capitalize;"><?= Helper::e(str_replace('_', ' ', $assessment['type'])) ?></strong> · Total Marks: <strong><?= (float)$assessment['total_marks'] ?></strong> · <?= count($submissions) ?> Submissions
                 </p>
             </div>
+            <?php if (!empty($submissions)): ?>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="batchGradeWithMathAI(<?= (int)$assessmentId ?>)" id="btnBatchMathAI" style="background:linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border:none; display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-weight:700;">
+                        <span>🤖</span> Grade All with Math.AI
+                    </button>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?php if (!empty($_GET['saved'])): ?>
@@ -124,23 +131,28 @@ require VIEW_PATH . '/layouts/header.php';
                         </details>
 
                         <!-- Grading / Feedback Form -->
-                        <form method="POST" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;">
+                        <form method="POST" id="formSub_<?= (int)$sub['id'] ?>" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;">
                             <input type="hidden" name="action" value="grade_submission">
                             <input type="hidden" name="submission_id" value="<?= (int)$sub['id'] ?>">
 
                             <div class="form-group" style="width:140px;">
                                 <label class="form-label" style="font-weight:600; font-size:12px; display:block; margin-bottom:4px;">Score (Max <?= (float)$assessment['total_marks'] ?>)</label>
-                                <input type="number" step="0.5" min="0" max="<?= (float)$assessment['total_marks'] ?>" name="score_obtained" class="input" value="<?= $sub['score_obtained'] !== null ? (float)$sub['score_obtained'] : '' ?>" required>
+                                <input type="number" step="0.5" min="0" max="<?= (float)$assessment['total_marks'] ?>" id="score_<?= (int)$sub['id'] ?>" name="score_obtained" class="input" value="<?= $sub['score_obtained'] !== null ? (float)$sub['score_obtained'] : '' ?>" required>
                             </div>
 
                             <div class="form-group" style="flex:1; min-width:240px;">
                                 <label class="form-label" style="font-weight:600; font-size:12px; display:block; margin-bottom:4px;">Teacher Feedback / Remarks</label>
-                                <input type="text" name="teacher_feedback" class="input" placeholder="e.g. Good derivation in section B. Pay attention to unit conversions." value="<?= Helper::e($sub['teacher_feedback'] ?? '') ?>">
+                                <input type="text" name="teacher_feedback" id="feedback_<?= (int)$sub['id'] ?>" class="input" placeholder="e.g. Good derivation in section B. Pay attention to unit conversions." value="<?= Helper::e($sub['teacher_feedback'] ?? '') ?>">
                             </div>
 
-                            <button type="submit" class="btn btn-primary btn-sm" style="padding:10px 18px; font-weight:600;">
-                                💾 Save Grade
-                            </button>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="btn btn-sm" onclick="runSingleMathAI(<?= (int)$assessmentId ?>, <?= (int)$sub['id'] ?>)" id="btnMathAI_<?= (int)$sub['id'] ?>" style="background:#EEF2FF; color:#4338CA; border:1px solid #C7D2FE; font-weight:700; padding:9px 14px;" title="Evaluate multi-step mathematical workings">
+                                    🤖 Auto-Grade (Math.AI)
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-sm" style="padding:10px 18px; font-weight:600;">
+                                    💾 Save Grade
+                                </button>
+                            </div>
                         </form>
                     </div>
                 <?php endforeach; ?>
@@ -148,4 +160,78 @@ require VIEW_PATH . '/layouts/header.php';
         <?php endif; ?>
     </main>
 </div>
+
+<script>
+function runSingleMathAI(assessmentId, submissionId) {
+    const btn = document.getElementById('btnMathAI_' + submissionId);
+    const oldText = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = '⏳ Math.AI Evaluating...';
+
+    const formData = new FormData();
+    formData.append('action', 'evaluate_submission');
+    formData.append('assessment_id', assessmentId);
+    formData.append('submission_id', submissionId);
+
+    fetch('/teacher/math-ai-grade-handler.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        if (data.success && data.evaluation) {
+            const ev = data.evaluation;
+            const scoreInput = document.getElementById('score_' + submissionId);
+            const feedbackInput = document.getElementById('feedback_' + submissionId);
+            if (scoreInput) scoreInput.value = ev.total_score;
+            if (feedbackInput) feedbackInput.value = '🤖 Math.AI: ' + ev.summary_feedback;
+            alert('✓ Math.AI evaluated steps! Awarded ' + ev.total_score + ' / ' + ev.max_total + ' marks.\nReview the proposed score and click "Save Grade".');
+        } else {
+            alert('❌ Evaluation failed: ' + (data.error || 'Server error.'));
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        alert('Network or server error communicating with Math.AI.');
+    });
+}
+
+function batchGradeWithMathAI(assessmentId) {
+    if (!confirm('Run Math.AI across all pending student submissions for this assessment?')) {
+        return;
+    }
+    const btn = document.getElementById('btnBatchMathAI');
+    const oldText = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = '⏳ Math.AI Batch Grading...';
+
+    const formData = new FormData();
+    formData.append('action', 'batch_grade_all');
+    formData.append('assessment_id', assessmentId);
+
+    fetch('/teacher/math-ai-grade-handler.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        if (data.success) {
+            alert('✓ ' + data.message);
+            location.reload();
+        } else {
+            alert('❌ ' + (data.error || 'Failed to complete batch evaluation.'));
+        }
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerText = oldText;
+        alert('Network error while batch grading.');
+    });
+}
+</script>
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

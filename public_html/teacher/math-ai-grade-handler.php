@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../infinitylearning/bootstrap.php';
+
+use App\Auth;
+use App\AcademicAssessment;
+use App\MathAI;
+use App\Database;
+
+header('Content-Type: application/json; charset=utf-8');
+
+try {
+    $teacher = Auth::requireTeacher();
+} catch (\Throwable $e) {
+    echo json_encode(['success' => false, 'error' => 'Authentication required: Teacher portal session expired.']);
+    exit;
+}
+
+$action = trim((string)($_POST['action'] ?? $_GET['action'] ?? 'evaluate_submission'));
+$assessmentId = (int)($_POST['assessment_id'] ?? $_GET['assessment_id'] ?? 0);
+$submissionId = (int)($_POST['submission_id'] ?? $_GET['submission_id'] ?? 0);
+
+$assessment = AcademicAssessment::find($assessmentId);
+if (!$assessment) {
+    echo json_encode(['success' => false, 'error' => 'Assessment not found.']);
+    exit;
+}
+
+$db = Database::connect();
+
+if ($action === 'evaluate_submission') {
+    $stmt = $db->prepare("SELECT * FROM assessment_submissions WHERE id = ? AND assessment_id = ? LIMIT 1");
+    $stmt->execute([$submissionId, $assessmentId]);
+    $submission = $stmt->fetch();
+
+    if (!$submission) {
+        echo json_encode(['success' => false, 'error' => 'Submission not found.']);
+        exit;
+    }
+
+    $evaluation = MathAI::evaluateSubmission($assessment, $submission);
+    echo json_encode([
+        'success' => true,
+        'evaluation' => $evaluation
+    ]);
+    exit;
+}
+
+if ($action === 'apply_math_ai_grade') {
+    $stmt = $db->prepare("SELECT * FROM assessment_submissions WHERE id = ? AND assessment_id = ? LIMIT 1");
+    $stmt->execute([$submissionId, $assessmentId]);
+    $submission = $stmt->fetch();
+
+    if (!$submission) {
+        echo json_encode(['success' => false, 'error' => 'Submission not found.']);
+        exit;
+    }
+
+    $evaluation = MathAI::evaluateSubmission($assessment, $submission);
+    $finalScore = $evaluation['total_score'];
+    $feedback = "🤖 Math.AI Evaluated: " . $evaluation['summary_feedback'];
+
+    $updateStmt = $db->prepare("
+        UPDATE assessment_submissions
+        SET score_obtained = ?,
+            teacher_feedback = ?,
+            is_evaluated = 1,
+            evaluated_by = ?,
+            evaluated_at = NOW(),
+            status = 'evaluated'
+        WHERE id = ? AND assessment_id = ?
+    ");
+    $updateStmt->execute([$finalScore, $feedback, (int)Auth::id(), $submissionId, $assessmentId]);
+
+    echo json_encode([
+        'success' => true,
+        'message' => "Math.AI graded submission successfully with score {$finalScore} / {$assessment['total_marks']}",
+        'score' => $finalScore,
+        'feedback' => $feedback
+    ]);
+    exit;
+}
+
+if ($action === 'batch_grade_all') {
+    $submissions = AcademicAssessment::getSubmissions($assessmentId);
+    $gradedCount = 0;
+
+    foreach ($submissions as $sub) {
+        if (!empty($sub['is_evaluated'])) {
+            continue; // Skip already graded
+        }
+
+        $evaluation = MathAI::evaluateSubmission($assessment, $sub);
+        $finalScore = $evaluation['total_score'];
+        $feedback = "🤖 Math.AI Evaluated: " . $evaluation['summary_feedback'];
+
+        $updateStmt = $db->prepare("
+            UPDATE assessment_submissions
+            SET score_obtained = ?,
+                teacher_feedback = ?,
+                is_evaluated = 1,
+                evaluated_by = ?,
+                evaluated_at = NOW(),
+                status = 'evaluated'
+            WHERE id = ? AND assessment_id = ?
+        ");
+        $updateStmt->execute([$finalScore, $feedback, (int)Auth::id(), (int)$sub['id'], $assessmentId]);
+        $gradedCount++;
+    }
+
+    echo json_encode([
+        'success' => true,
+        'message' => "Math.AI successfully batch-evaluated {$gradedCount} submissions!",
+        'graded_count' => $gradedCount
+    ]);
+    exit;
+}
+
+echo json_encode(['success' => false, 'error' => 'Invalid action.']);

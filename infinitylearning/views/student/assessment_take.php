@@ -51,14 +51,17 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted">Submitted on <?= date('d M Y, H:i', strtotime($existingSub['submitted_at'])) ?></p>
 
                 <?php if ($existingSub['is_evaluated']): ?>
-                    <div style="margin:20px 0; background:var(--surface-0); padding:20px; border-radius:14px; display:inline-block;">
-                        <div style="font-size:12px; text-transform:uppercase; color:var(--il-muted);">Your Score</div>
-                        <div style="font-size:36px; font-weight:800; font-family:'JetBrains Mono', monospace; color:var(--il-primary);">
-                            <?= (float)$existingSub['score_obtained'] ?> / <?= (float)$assessment['total_marks'] ?>
+                    <div style="margin:20px 0; background:var(--surface-0); padding:20px; border-radius:14px; display:inline-block; max-width:600px; width:100%; text-align:left;">
+                        <div style="text-align:center; margin-bottom:12px;">
+                            <div style="font-size:12px; text-transform:uppercase; color:var(--il-muted); font-weight:700;">Final Score Awarded</div>
+                            <div style="font-size:36px; font-weight:800; font-family:'JetBrains Mono', monospace; color:var(--il-primary);">
+                                <?= (float)$existingSub['score_obtained'] ?> / <?= (float)$assessment['total_marks'] ?>
+                            </div>
                         </div>
                         <?php if (!empty($existingSub['teacher_feedback'])): ?>
-                            <div style="margin-top:10px; font-size:14px; color:var(--il-text);">
-                                <strong>Teacher Feedback:</strong> <?= Helper::e($existingSub['teacher_feedback']) ?>
+                            <div style="margin-top:14px; padding:12px 16px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; font-size:13.5px; line-height:1.6; color:#1E293B;">
+                                <strong style="color:#0F172A; display:block; margin-bottom:4px;">Evaluation &amp; Step Analysis:</strong>
+                                <?= nl2br(Helper::e($existingSub['teacher_feedback'])) ?>
                             </div>
                         <?php endif; ?>
                     </div>
