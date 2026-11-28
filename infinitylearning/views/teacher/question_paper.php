@@ -345,8 +345,8 @@ body {
 </div>
 
 <!-- AI PAPER GENERATOR MODAL -->
-<div id="aiPaperModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:#fff; width:100%; max-width:680px; max-height:92vh; overflow-y:auto; border-radius:16px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.3); font-family:'Plus Jakarta Sans',sans-serif;">
+<div id="aiPaperModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#fff; width:100%; max-width:680px; max-height:92vh; overflow-y:auto; overscroll-behavior:contain; border-radius:16px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.3); font-family:'Plus Jakarta Sans',sans-serif;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #eee; padding-bottom:10px;">
             <div>
                 <h3 style="margin:0; font-size:18px; font-weight:800; color:#111;">✨ AI Question Paper Generator</h3>
@@ -728,11 +728,15 @@ window.addEventListener('DOMContentLoaded', () => {
 // AI Paper Generation Modal Controls
 function openAiPaperModal() {
     document.getElementById('aiPaperModal').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     const curClass = document.getElementById('classDisplayField').innerText.trim();
     if (curClass) document.getElementById('aiPaperClass').value = curClass;
 }
 function closeAiPaperModal() {
     document.getElementById('aiPaperModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 
 // Global target question element for image attachments

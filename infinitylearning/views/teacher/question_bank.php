@@ -326,8 +326,8 @@ html[data-theme="light"] .kicker,
 </div>
 
 <!-- MODAL TO ADD NEW QUESTION (WITH IMAGE UPLOAD & AI OCR EXTRACTOR) -->
-<div id="newQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:flex-start; justify-content:center; padding:40px 16px; overflow-y:auto; backdrop-filter:blur(6px);">
-    <div class="card" style="background:var(--surface-1); color:var(--il-text); border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; margin:auto; padding:26px 30px; box-shadow:0 24px 60px rgba(0,0,0,0.4);">
+<div id="newQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:20px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
+    <div class="card" style="background:var(--surface-1); color:var(--il-text); border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; max-height:90vh; overflow-y:auto; margin:auto; padding:26px 30px; box-shadow:0 24px 60px rgba(0,0,0,0.4); overscroll-behavior:contain;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid var(--il-border); padding-bottom:14px;">
             <div>
                 <h3 style="margin:0; font-size:20px; color:var(--il-text);">➕ Add Question to Bank</h3>
@@ -464,19 +464,20 @@ html[data-theme="light"] .kicker,
 </div>
 
 <!-- MODAL TO GENERATE QUESTIONS WITH AI (ENHANCED PREMISE & COGNITIVE CONTROLS) -->
-<div id="aiQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:50px 16px; overflow-y:auto; backdrop-filter:blur(6px);">
-    <div class="card" style="width:100%; max-width:780px; max-height:calc(100vh - 100px); overflow-y:auto; padding:26px 30px; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.4); border:1px solid var(--il-border); margin:0 auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid var(--il-border); padding-bottom:12px;">
+<div id="aiQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:center; justify-content:center; padding:20px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
+    <div class="card" style="width:100%; max-width:760px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.4); border:1px solid var(--il-border); margin:auto; overscroll-behavior:contain; background:#ffffff;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--il-border); padding:18px 24px; background:#fafafa; flex-shrink:0;">
             <div>
-                <h3 style="margin:0; font-size:19px; display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:22px;">✨</span> AI Question & Exam Generator
+                <h3 style="margin:0; font-size:18px; display:flex; align-items:center; gap:8px; color:#1e293b;">
+                    <span style="font-size:20px;">✨</span> AI Question &amp; Exam Generator
                 </h3>
                 <p class="muted" style="font-size:12.5px; margin:2px 0 0;">Provide detailed premises, board instructions, equations, and diagrams.</p>
             </div>
-            <button type="button" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--il-muted);" onclick="closeAiQuestionModal()">&times;</button>
+            <button type="button" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--il-muted); line-height:1;" onclick="closeAiQuestionModal()">&times;</button>
         </div>
 
-        <form id="aiGenForm" onsubmit="handleAiGeneration(event)">
+        <form id="aiGenForm" onsubmit="handleAiGeneration(event)" style="display:flex; flex-direction:column; flex:1; min-height:0; margin:0;">
+            <div style="flex:1; overflow-y:auto; padding:22px 26px; overscroll-behavior:contain;">
             <?php if ($isAdmin && !empty($teachersList)): ?>
                 <div style="margin-bottom:14px; background:var(--surface-2); padding:10px 14px; border-radius:10px; border:1px solid var(--il-border);">
                     <label class="form-label" style="font-weight:700; font-size:12.5px; display:block; margin-bottom:4px; color:var(--il-text);">
@@ -610,19 +611,20 @@ html[data-theme="light"] .kicker,
                     🚀 Generate Questions
                 </button>
             </div>
-        </form>
 
-        <!-- PREVIEW CONTAINER -->
-        <div id="aiPreviewBox" style="display:none; margin-top:16px; border-top:1px solid var(--il-border); padding-top:16px;">
-            <div id="aiStatusMsg" style="margin-bottom:12px;"></div>
-            <div id="aiCardsContainer" style="display:flex; flex-direction:column; gap:14px;"></div>
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
-                <button type="button" class="btn btn-secondary" onclick="closeAiQuestionModal()">Done / Close</button>
-                <button type="button" id="btnSaveSelected" class="btn btn-primary" onclick="saveSelectedAiQuestions()" style="display:none;">
-                    💾 Save Selected to Bank
-                </button>
+            <!-- PREVIEW CONTAINER -->
+            <div id="aiPreviewBox" style="display:none; margin-top:16px; border-top:1px solid var(--il-border); padding-top:16px;">
+                <div id="aiStatusMsg" style="margin-bottom:12px;"></div>
+                <div id="aiCardsContainer" style="display:flex; flex-direction:column; gap:14px;"></div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeAiQuestionModal()">Done / Close</button>
+                    <button type="button" id="btnSaveSelected" class="btn btn-primary" onclick="saveSelectedAiQuestions()" style="display:none;">
+                        💾 Save Selected to Bank
+                    </button>
+                </div>
             </div>
-        </div>
+            </div> <!-- End scrollable body -->
+        </form>
     </div>
 </div>
 
@@ -630,10 +632,12 @@ html[data-theme="light"] .kicker,
 function openNewQuestionModal() {
     document.getElementById('newQuestionModal').style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 }
 function closeNewQuestionModal() {
     document.getElementById('newQuestionModal').style.display = 'none';
     document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 function toggleOptionFields(type) {
     const group = document.getElementById('mcqOptionsGroup');
@@ -647,10 +651,12 @@ function toggleOptionFields(type) {
 function openAiQuestionModal() {
     document.getElementById('aiQuestionModal').style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 }
 function closeAiQuestionModal() {
     document.getElementById('aiQuestionModal').style.display = 'none';
     document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 
 function handleImageSelected(input) {
