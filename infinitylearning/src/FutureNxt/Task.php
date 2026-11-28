@@ -314,6 +314,16 @@ final class Task
             return ['success' => false, 'error' => 'Documentation must be uploaded in PDF format (.pdf) only. Received: .' . $ext];
         }
 
+        // Deep MIME inspection via finfo to prevent disguised executable or script upload
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = finfo_file($finfo, $file['tmp_name']);
+            finfo_close($finfo);
+            if ($mime !== 'application/pdf') {
+                return ['success' => false, 'error' => 'Invalid file content: Expected a valid PDF document, detected: ' . htmlspecialchars((string)$mime)];
+            }
+        }
+
         $baseDir = (defined('UPLOAD_PATH') ? UPLOAD_PATH : dirname(__DIR__, 3) . '/public_html/uploads') . '/futurenxt/tasks';
         if (!is_dir($baseDir)) {
             @mkdir($baseDir, 0777, true);

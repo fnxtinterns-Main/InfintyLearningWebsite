@@ -126,7 +126,7 @@ final class Cache
         $prefix = $config['redis']['prefix'] ?? 'il:';
         $restVal = self::restCommand('get', [$prefix . $key]);
         if ($restVal !== null) {
-            $unserialized = @unserialize($restVal);
+            $unserialized = @unserialize($restVal, ['allowed_classes' => false]);
             return $unserialized !== false ? $unserialized : $restVal;
         }
 
