@@ -338,9 +338,9 @@
                 <div class="footer-powered" style="margin-top:14px; padding-top:10px; border-top:none;">
                     <span class="footer-powered-label">Design by</span>
                     <div class="footer-powered-logos">
-                        <a href="https://technxtai.com/" target="_blank" rel="noopener" class="footer-partner-badge" style="text-decoration:none; background:#0B132B; border:1px solid #1C2541; padding:5px 12px; gap:8px;" title="TechnxtAI — AI-Native Engineering">
-                            <span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:5px; background:linear-gradient(135deg, #10B981, #06B6D4); color:#fff; font-size:12px; font-weight:800; font-family:'JetBrains Mono', monospace;">⚡</span>
-                            <span style="font-size:.82rem; font-weight:700; color:#E0E7FF; letter-spacing:.02em;">TechnxtAI</span>
+                        <a href="https://technxtai.com/" target="_blank" rel="noopener" class="footer-partner-badge" style="text-decoration:none; background:#0A0E1A; border:1px solid #1E293B; padding:4px 12px 4px 6px; border-radius:10px; display:inline-flex; align-items:center; gap:10px; box-shadow:0 2px 8px rgba(0,0,0,0.3); transition:transform 0.2s, border-color 0.2s;" title="TechNxtAi — AI • Web • Cloud • Digital" onmouseover="this.style.transform='translateY(-1px)';this.style.borderColor='#10B981';" onmouseout="this.style.transform='none';this.style.borderColor='#1E293B';">
+                            <img src="/assets/img/technxtai-logo.jpg" alt="TechNxtAi — AI • Web • Cloud • Digital" style="height:26px; width:auto; border-radius:4px; display:block; object-fit:contain;">
+                            <span style="font-size:.82rem; font-weight:700; color:#F8FAFC; letter-spacing:.02em;">TechNxtAi</span>
                         </a>
                     </div>
                 </div>
@@ -377,7 +377,7 @@
         </div>
 
         <div class="footer-bottom">
-            <p>© <?= date('Y') ?> Infinity Learning · Powered by <strong>Agents Of Change</strong> &amp; <strong>FutureNXT</strong> · Design by <a href="https://technxtai.com/" target="_blank" rel="noopener" style="color:inherit; font-weight:700; text-decoration:underline;">TechnxtAI</a>. All rights reserved.</p>
+            <p>© <?= date('Y') ?> Infinity Learning · Powered by <strong>Agents Of Change</strong> &amp; <strong>FutureNXT</strong> · Design by <a href="https://technxtai.com/" target="_blank" rel="noopener" style="color:inherit; font-weight:700; text-decoration:underline;">TechNxtAi</a>. All rights reserved.</p>
             <p class="footer-bottom-links">
                 <a href="/privacy">Privacy</a>
                 <span class="footer-dot">·</span>
