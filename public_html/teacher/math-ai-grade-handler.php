@@ -27,6 +27,12 @@ if (!$assessment) {
     exit;
 }
 
+// Strict ownership / authorization check: only teacher who authored or admin
+if ((int)($assessment['teacher_user_id'] ?? 0) !== (int)Auth::id() && !Auth::isAdmin()) {
+    echo json_encode(['success' => false, 'error' => 'Permission denied: You can only evaluate assessments assigned to your classes.']);
+    exit;
+}
+
 $db = Database::connect();
 
 if ($action === 'evaluate_submission') {
