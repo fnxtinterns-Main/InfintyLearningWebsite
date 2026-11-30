@@ -49,16 +49,18 @@ try {
         'amount'    => $amount
     ]);
 
-    $receiptNumber = $result['receipt_number'] ?? 'REC-RZP-' . substr($paymentId, -8);
-    $redirectUrl = ($courseId > 0) ? '/student/fees' : '/student/fees';
+    $receiptNumber = $result['receipt_number'] ?? ('REC-RZP-' . substr($paymentId, -8));
+    $finalAmount   = (float)($result['amount'] ?? $amount);
+    $redirectUrl   = ($courseId > 0) ? '/student/fees' : '/student/fees';
 
-    Session::flash('success', "Payment of ₹" . number_format($amount, 2) . " successful via Razorpay! Receipt issued: " . $receiptNumber);
+    Session::flash('success', "Payment of ₹" . number_format($finalAmount, 2) . " successful via Razorpay! Receipt issued: " . $receiptNumber);
 
     echo json_encode([
         'success'        => true,
         'receipt_number' => $receiptNumber,
         'order_id'       => $orderId,
         'payment_id'     => $paymentId,
+        'amount'         => $finalAmount,
         'redirect_url'   => $redirectUrl
     ]);
 } catch (\Throwable $e) {

@@ -51,9 +51,9 @@ final class AcademicAssessment
               `score_obtained` decimal(5,1) DEFAULT NULL,
               `is_evaluated` tinyint(1) NOT NULL DEFAULT 0,
               `teacher_feedback` text DEFAULT NULL,
-              `status` enum('submitted','evaluated','late') NOT NULL DEFAULT 'submitted',
+              `status` enum('in_progress','submitted','evaluated','late') NOT NULL DEFAULT 'in_progress',
               `started_at` datetime DEFAULT NULL,
-              `submitted_at` datetime DEFAULT current_timestamp(),
+              `submitted_at` datetime DEFAULT NULL,
               `evaluated_at` datetime DEFAULT NULL,
               PRIMARY KEY (`id`),
               UNIQUE KEY `uk_as_uuid` (`uuid`),
@@ -64,6 +64,9 @@ final class AcademicAssessment
         ");
         try {
             $db->exec("ALTER TABLE `academic_assessments` MODIFY COLUMN `assessment_type` VARCHAR(50) NOT NULL DEFAULT 'unit_test'");
+        } catch (\Throwable $e) {}
+        try {
+            $db->exec("ALTER TABLE `assessment_submissions` MODIFY COLUMN `status` ENUM('in_progress','submitted','evaluated','late') NOT NULL DEFAULT 'in_progress'");
         } catch (\Throwable $e) {}
         try {
             $db->exec("ALTER TABLE `assessment_submissions` ADD COLUMN `started_at` DATETIME DEFAULT NULL AFTER `status`");
@@ -216,94 +219,105 @@ final class AcademicAssessment
         $db = Database::connect();
         $uuid = Auth::uuid();
 
-        // 1. Double-submission and Timer Enforcement Check
-        $checkStmt = $db->prepare("
-            SELECT id, status, is_evaluated, submitted_at, started_at
-            FROM assessment_submissions
-            WHERE assessment_id = ? AND student_user_id = ?
-            LIMIT 1
-        ");
-        $checkStmt->execute([$assessmentId, $studentId]);
-        $existing = $checkStmt->fetch();
+        // 1. Double-submission and Timer Enforcement Check with row lock
+        $db->beginTransaction();
+        try {
+            $checkStmt = $db->prepare("
+                SELECT id, status, is_evaluated, submitted_at, started_at
+                FROM assessment_submissions
+                WHERE assessment_id = ? AND student_user_id = ?
+                FOR UPDATE
+            ");
+            $checkStmt->execute([$assessmentId, $studentId]);
+            $existing = $checkStmt->fetch();
 
-        if ($existing && !empty($existing['status']) && in_array($existing['status'], ['submitted', 'evaluated'], true)) {
-            throw new \RuntimeException("You have already submitted this assessment.");
-        }
-
-        // Server-side chronometric enforcement
-        $isLate = false;
-        $durationMinutes = (int)($assessment['duration_minutes'] ?? 0);
-        if ($durationMinutes > 0 && !empty($existing['started_at'])) {
-            $startedTime = strtotime($existing['started_at']);
-            $allowedTime = $startedTime + ($durationMinutes * 60) + 120; // 2-minute grace period for latency
-            if (time() > $allowedTime) {
-                $isLate = true;
+            if ($existing && !empty($existing['status']) && in_array($existing['status'], ['submitted', 'evaluated'], true)) {
+                $db->rollBack();
+                throw new \RuntimeException("You have already submitted this assessment.");
             }
-        }
 
-        // Auto-grade MCQs
-        $score = 0.0;
-        $totalAutoMarks = 0.0;
-        $questions = $assessment['questions'] ?? [];
-
-        foreach ($questions as $q) {
-            $qId = (string)($q['id'] ?? '');
-            $qType = $q['question_type'] ?? 'mcq';
-            $marks = (float)($q['marks'] ?? 1.0);
-            $userAns = trim((string)($answers[$qId] ?? ''));
-
-            if ($qType === 'mcq' || $qType === 'true_false') {
-                $totalAutoMarks += $marks;
-                $correctAns = trim((string)($q['correct_answer'] ?? ''));
-                if (strcasecmp($userAns, $correctAns) === 0) {
-                    $score += $marks;
-                } elseif ($userAns !== '' && !empty($q['negative_marks']) && (float)$q['negative_marks'] > 0) {
-                    $score = max(0.0, $score - (float)$q['negative_marks']);
+            // Server-side chronometric enforcement
+            $isLate = false;
+            $durationMinutes = (int)($assessment['duration_minutes'] ?? 0);
+            if ($durationMinutes > 0 && !empty($existing['started_at'])) {
+                $startedTime = strtotime($existing['started_at']);
+                $allowedTime = $startedTime + ($durationMinutes * 60) + 120; // 2-minute grace period for latency
+                if (time() > $allowedTime) {
+                    $isLate = true;
                 }
             }
-        }
 
-        // Check if there are descriptive questions or uploaded attachments
-        $hasManualGrading = !empty($attachments);
-        if (!$hasManualGrading) {
+            // Auto-grade MCQs
+            $score = 0.0;
+            $totalAutoMarks = 0.0;
+            $questions = $assessment['questions'] ?? [];
+
             foreach ($questions as $q) {
-                if (in_array($q['question_type'] ?? '', ['short_answer', 'descriptive', 'numerical'])) {
-                    $hasManualGrading = true;
-                    break;
+                $qId = (string)($q['id'] ?? '');
+                $qType = $q['question_type'] ?? 'mcq';
+                $marks = (float)($q['marks'] ?? 1.0);
+                $userAns = trim((string)($answers[$qId] ?? ''));
+
+                if ($qType === 'mcq' || $qType === 'true_false') {
+                    $totalAutoMarks += $marks;
+                    $correctAns = trim((string)($q['correct_answer'] ?? ''));
+                    if (strcasecmp($userAns, $correctAns) === 0) {
+                        $score += $marks;
+                    } elseif ($userAns !== '' && !empty($q['negative_marks']) && (float)$q['negative_marks'] > 0) {
+                        $score = max(0.0, $score - (float)$q['negative_marks']);
+                    }
                 }
             }
+
+            // Check if there are descriptive questions or uploaded attachments
+            $hasManualGrading = !empty($attachments);
+            if (!$hasManualGrading) {
+                foreach ($questions as $q) {
+                    if (in_array($q['question_type'] ?? '', ['short_answer', 'descriptive', 'numerical'])) {
+                        $hasManualGrading = true;
+                        break;
+                    }
+                }
+            }
+
+            $isEvaluated = $hasManualGrading ? 0 : 1;
+            $finalScore = $hasManualGrading ? null : $score;
+            $subStatus = $isLate ? 'late' : 'submitted';
+
+            $payload = [
+                'answers' => $answers,
+                'attachments' => $attachments
+            ];
+
+            $stmt = $db->prepare("
+                INSERT INTO assessment_submissions
+                (uuid, assessment_id, student_user_id, answers_json, score_obtained, is_evaluated, status, submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+                ON DUPLICATE KEY UPDATE
+                    answers_json = VALUES(answers_json),
+                    score_obtained = VALUES(score_obtained),
+                    is_evaluated = VALUES(is_evaluated),
+                    status = VALUES(status),
+                    submitted_at = NOW()
+            ");
+
+            $stmt->execute([
+                $uuid,
+                $assessmentId,
+                $studentId,
+                json_encode($payload),
+                $finalScore,
+                $isEvaluated,
+                $subStatus
+            ]);
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
         }
-
-        $isEvaluated = $hasManualGrading ? 0 : 1;
-        $finalScore = $hasManualGrading ? null : $score;
-        $subStatus = $isLate ? 'late' : 'submitted';
-
-        $payload = [
-            'answers' => $answers,
-            'attachments' => $attachments
-        ];
-
-        $stmt = $db->prepare("
-            INSERT INTO assessment_submissions
-            (uuid, assessment_id, student_user_id, answers_json, score_obtained, is_evaluated, status, submitted_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
-            ON DUPLICATE KEY UPDATE
-                answers_json = VALUES(answers_json),
-                score_obtained = VALUES(score_obtained),
-                is_evaluated = VALUES(is_evaluated),
-                status = VALUES(status),
-                submitted_at = NOW()
-        ");
-
-        $stmt->execute([
-            $uuid,
-            $assessmentId,
-            $studentId,
-            json_encode($payload),
-            $finalScore,
-            $isEvaluated,
-            $subStatus
-        ]);
 
         return [
             'success' => true,

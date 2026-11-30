@@ -154,6 +154,7 @@ $routes = [
     // Razorpay Payments Gateway
     '/payment/create-order'      => '/views/payment/razorpay_create_order.php',
     '/payment/verify'            => '/views/payment/razorpay_verify.php',
+    '/payment/webhook'           => '/views/payment/razorpay_webhook.php',
 
     // Quiz-Wiz Table Importer
     '/teacher/quizwiz/import'    => '/views/teacher/quizwiz_import_handler.php',

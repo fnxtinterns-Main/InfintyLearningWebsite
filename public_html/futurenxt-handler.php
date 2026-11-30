@@ -101,10 +101,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$csrfOk && !empty($_SESSION['fnx_csrf']) && is_string($token) && hash_equals($_SESSION['fnx_csrf'], $token)) {
         $csrfOk = true;
     }
-    // Also allow authenticated staff session fallback if user is logged into FutureNxt
-    if (!$csrfOk && !empty($currentUser['id']) && (!empty($token) || !empty($action) || !empty($_POST['ajax']) || !empty($_GET['ajax']))) {
-        $csrfOk = true;
-    }
     if (!$csrfOk) {
         sendResponse(false, 'Invalid or expired security token. Please refresh the page.');
     }

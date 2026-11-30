@@ -95,7 +95,10 @@ final class Env
     {
         self::load();
 
-        $val = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
+        $val = getenv($key);
+        if ($val === false || $val === null || $val === '') {
+            $val = $_ENV[$key] ?? $_SERVER[$key] ?? null;
+        }
         if ($val === false || $val === null || $val === '') {
             return $default;
         }
