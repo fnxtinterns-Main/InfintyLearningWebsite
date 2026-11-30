@@ -323,6 +323,9 @@ body {
     </div>
 
     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" onclick="openNov6PaperModal()" class="btn" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; font-weight:700; box-shadow:0 3px 10px rgba(245,158,11,0.25);" title="Import Nov 6th format document and generate ready-to-print Question Paper">
+            ⚡ Import Nov 6 Format &amp; Build Paper
+        </button>
         <button type="button" onclick="openAiPaperModal()" class="btn" style="background:linear-gradient(135deg, #6366f1, #8b5cf6); color:#fff; font-weight:700; box-shadow:0 3px 10px rgba(99,102,241,0.25);" title="Generate 10 questions including Equations & Diagrams using AI">
             ✨ AI Generate Paper (10 Qs)
         </button>
@@ -474,6 +477,98 @@ body {
                 <button type="button" onclick="closeAiPaperModal()" class="btn btn-secondary">Cancel</button>
                 <button type="submit" id="btnGenPaperSubmit" class="btn" style="background:linear-gradient(135deg, #6366f1, #8b5cf6); color:#fff; font-weight:700; padding:10px 20px;">
                     🚀 Generate & Populate Paper
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- NOV 6TH FORMAT QUESTION PAPER BUILDER MODAL -->
+<div id="nov6PaperModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#fff; width:100%; max-width:680px; max-height:92vh; overflow-y:auto; overscroll-behavior:contain; border-radius:16px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.3); font-family:'Plus Jakarta Sans',sans-serif;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #eee; padding-bottom:10px;">
+            <div>
+                <h3 style="margin:0; font-size:18px; font-weight:800; color:#111; display:flex; align-items:center; gap:8px;">
+                    <span>⚡</span> Import Nov 6th Format &amp; Build Question Paper
+                </h3>
+                <p style="margin:3px 0 0; font-size:12px; color:#666;">Upload Word (.docx), CSV, or paste tabular questions to instantly generate an authentic examination paper.</p>
+            </div>
+            <button type="button" onclick="closeNov6PaperModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:#888;">✕</button>
+        </div>
+
+        <!-- SAMPLE TEMPLATE DOWNLOAD BAR -->
+        <div style="background:#FEF3C7; border:1px solid #FDE68A; border-radius:10px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+                <strong style="color:#92400E; font-size:12.5px; display:block;">📥 Standard Nov 6th Question Templates</strong>
+                <span style="font-size:11px; color:#78350F;">All bulk question uploads use this exact format with options, answers, marks &amp; diagrams.</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <a href="/downloads/Nov6_QuizWiz_Format_Template.docx" download class="btn" style="background:#fff; color:#92400E; border:1px solid #D97706; font-weight:700; text-decoration:none; padding:4px 10px; font-size:11px; border-radius:6px;">
+                    📄 Word (.docx)
+                </a>
+                <a href="/downloads/Nov6_QuizWiz_Format_Template.csv" download class="btn" style="background:#fff; color:#92400E; border:1px solid #D97706; font-weight:700; text-decoration:none; padding:4px 10px; font-size:11px; border-radius:6px;">
+                    📊 Excel (.csv)
+                </a>
+            </div>
+        </div>
+
+        <form id="nov6PaperForm" onsubmit="handleNov6PaperUpload(event)">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Subject *</label>
+                    <select id="nov6PaperSubject" class="form-control" required style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #ccc; font-weight:600;">
+                        <?php foreach ($subjects as $s): ?>
+                            <option value="<?= (int)$s['id'] ?>"><?= htmlspecialchars($s['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Target Class *</label>
+                    <select id="nov6PaperClass" class="form-control" required style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #ccc; font-weight:600;">
+                        <option value="Class VI">Class VI</option>
+                        <option value="Class VII">Class VII</option>
+                        <option value="Class VIII" selected>Class VIII</option>
+                        <option value="Class IX">Class IX</option>
+                        <option value="Class X">Class X</option>
+                        <option value="Class XI">Class XI</option>
+                        <option value="Class XII">Class XII</option>
+                        <option value="General Knowledge">General Knowledge</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Question Paper Title</label>
+                <input type="text" id="nov6CustomTitle" placeholder="e.g. Summative Exam — General Knowledge & Science 2026–2027" style="width:100%; padding:8px 12px; border-radius:8px; border:1px solid #ccc; font-size:13px;">
+            </div>
+
+            <!-- MODE TOGGLE -->
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+                <button type="button" id="tabNov6Docx" class="btn btn-primary" onclick="setNov6PaperMode('docx')" style="font-size:11.5px; padding:6px 12px;">📄 Upload Document (.docx / .csv)</button>
+                <button type="button" id="tabNov6Text" class="btn btn-secondary" onclick="setNov6PaperMode('text')" style="font-size:11.5px; padding:6px 12px;">📋 Paste Tabular Text</button>
+            </div>
+
+            <!-- DOCX PANE -->
+            <div id="nov6DocxPane" style="margin-bottom:14px;">
+                <div style="border:2px dashed #F59E0B; border-radius:10px; padding:20px; text-align:center; background:#FFFBEB;">
+                    <span style="font-size:32px; display:block; margin-bottom:4px;">📑</span>
+                    <strong style="color:#92400E; display:block; margin-bottom:2px; font-size:13px;">Upload Question Document in Nov 6th Format</strong>
+                    <p style="font-size:11px; color:#78350F; margin:0 0 10px;">Accepts .docx (with embedded images) or .csv spreadsheet.</p>
+                    <input type="file" id="nov6FileInput" accept=".docx,.csv" style="font-size:12px; max-width:280px; margin:0 auto; display:block;">
+                </div>
+            </div>
+
+            <!-- TEXT PANE -->
+            <div id="nov6TextPane" style="display:none; margin-bottom:14px;">
+                <textarea id="nov6TextInput" rows="6" placeholder="Question | Which animal has 3 hearts?&#10;Type | multiple_choice&#10;Option | Shark | incorrect&#10;Option | Octopus | correct&#10;Marks | 5 | 1" style="width:100%; padding:8px; border-radius:8px; border:1px solid #ccc; font-family:monospace; font-size:12px;"></textarea>
+            </div>
+
+            <div id="nov6StatusMsg" style="margin-bottom:12px; font-size:12.5px;"></div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button" onclick="closeNov6PaperModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" id="btnSubmitNov6Paper" class="btn btn-primary" style="background:#F59E0B; border-color:#D97706;">
+                    ⚡ Convert &amp; Build Question Paper
                 </button>
             </div>
         </form>
@@ -666,6 +761,96 @@ body {
 // 1-Click Class Switcher
 function changeClass(val) {
     document.getElementById('classDisplayField').textContent = val;
+}
+
+let nov6PaperMode = 'docx';
+function openNov6PaperModal() {
+    document.getElementById('nov6PaperModal').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+function closeNov6PaperModal() {
+    document.getElementById('nov6PaperModal').style.display = 'none';
+    document.body.style.overflow = '';
+}
+function setNov6PaperMode(mode) {
+    nov6PaperMode = mode;
+    const docxPane = document.getElementById('nov6DocxPane');
+    const textPane = document.getElementById('nov6TextPane');
+    const tabDocx  = document.getElementById('tabNov6Docx');
+    const tabText  = document.getElementById('tabNov6Text');
+
+    if (mode === 'docx') {
+        docxPane.style.display = 'block';
+        textPane.style.display = 'none';
+        tabDocx.className = 'btn btn-primary';
+        tabText.className = 'btn btn-secondary';
+    } else {
+        docxPane.style.display = 'none';
+        textPane.style.display = 'block';
+        tabDocx.className = 'btn btn-secondary';
+        tabText.className = 'btn btn-primary';
+    }
+}
+async function handleNov6PaperUpload(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmitNov6Paper');
+    const msg = document.getElementById('nov6StatusMsg');
+    const origText = btn.innerHTML;
+
+    const subjectId  = document.getElementById('nov6PaperSubject').value;
+    const classLevel = document.getElementById('nov6PaperClass').value;
+    const paperTitle = document.getElementById('nov6CustomTitle').value.trim();
+
+    const formData = new FormData();
+    formData.append('subject_id', subjectId);
+    formData.append('class_level', classLevel);
+    formData.append('build_paper', 1);
+    formData.append('paper_title', paperTitle);
+
+    if (nov6PaperMode === 'docx') {
+        const fileInput = document.getElementById('nov6FileInput');
+        if (!fileInput.files || !fileInput.files[0]) {
+            alert('Please select a .docx or .csv file to upload.');
+            return;
+        }
+        formData.append('quizwiz_file', fileInput.files[0]);
+    } else {
+        const textVal = document.getElementById('nov6TextInput').value.trim();
+        if (!textVal) {
+            alert('Please enter or paste tabular Quiz-Wiz questions.');
+            return;
+        }
+        formData.append('table_text', textVal);
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Converting & Generating Paper...';
+    msg.innerHTML = '<span style="color:#d97706; font-weight:600;">Parsing Nov 6th table structure and building examination question paper...</span>';
+
+    try {
+        const res = await fetch('/teacher/quizwiz/import', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success && data.question_paper_url) {
+            msg.innerHTML = '<span style="color:#16a34a; font-weight:700;">✅ ' + data.message + ' Redirecting to Question Paper...</span>';
+            setTimeout(() => {
+                window.location.href = data.question_paper_url;
+            }, 800);
+        } else if (data.success) {
+            msg.innerHTML = '<span style="color:#16a34a; font-weight:700;">✅ ' + data.message + '</span>';
+            setTimeout(() => { window.location.reload(); }, 1000);
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = origText;
+            msg.innerHTML = '<span style="color:#dc2626; font-weight:700;">❌ ' + (data.error || 'Conversion failed.') + '</span>';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+        msg.innerHTML = '<span style="color:#dc2626; font-weight:700;">❌ Network error: ' + err.message + '</span>';
+    }
 }
 
 // Live Inline Edit Mode Toggle
@@ -1058,6 +1243,131 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
+
+function renderQuestionsToPaper(questions, meta = {}) {
+    if (!questions || !questions.length) return;
+
+    if (meta.subject) document.getElementById('subjectField').innerText = meta.subject.toUpperCase();
+    if (meta.class) {
+        document.getElementById('classDisplayField').innerText = meta.class;
+        const sw = document.getElementById('classSwitcher');
+        if (sw) sw.value = meta.class;
+    }
+
+    let qNum = 1;
+    let html = '';
+    let totalMarks = 0;
+
+    const mcqs = [];
+    const others = [];
+
+    questions.forEach(q => {
+        if (typeof q.options_json === 'string' && !q.options) {
+            try { q.options = JSON.parse(q.options_json); } catch(e){}
+        }
+        const t = q.question_type;
+        if ((t === 'mcq' || t === 'multiple_choice') && q.options && q.options.length) {
+            mcqs.push(q);
+        } else {
+            others.push(q);
+        }
+    });
+
+    function renderQuestionImgHtml(imgUrl) {
+        if (!imgUrl) return '';
+        return `
+        <div class="paper-q-img-wrap">
+            <div class="paper-q-img-container">
+                <img src="${escapeHtml(imgUrl)}" class="paper-q-img" alt="Question Diagram">
+                <button type="button" class="remove-q-img-btn" onclick="this.closest('.paper-q-img-wrap').remove()" title="Remove Diagram">✕</button>
+            </div>
+        </div>`;
+    }
+
+    if (mcqs.length > 0) {
+        const sampleM = mcqs[0].marks || 1;
+        html += `<div class="section-heading">SECTION A — OBJECTIVE & MULTIPLE CHOICE (${sampleM} Mark${sampleM > 1 ? 's' : ''} Each)</div>`;
+        mcqs.forEach(q => {
+            const m = parseFloat(q.marks || 1);
+            totalMarks += m;
+            const neg = parseFloat(q.negative_marks || 0);
+            let negBadge = neg > 0 ? `<span style="font-size:11px; color:#B91C1C; margin-left:6px; font-weight:700;">(-${neg} Penalty)</span>` : '';
+            let optsHtml = '';
+            if (q.options && q.options.length) {
+                optsHtml = `<div class="mcq-grid">${q.options.map((opt, oi) => {
+                    const letter = String.fromCharCode(97 + oi);
+                    const optClean = String(opt).replace(/^\([a-d]\)\s*/i, '');
+                    return `<div>(${letter}) <span class="editable-field">${escapeHtml(optClean)}</span></div>`;
+                }).join('')}</div>`;
+            }
+
+            html += `
+            <div class="q-item">
+                <div class="q-title-row">
+                    <div><span class="q-num">${qNum}.</span> <span class="editable-field">${formatQuestionText(q.question_text)}</span></div>
+                    <div class="q-marks">[${m} Mark${m > 1 ? 's' : ''}${negBadge}]</div>
+                </div>
+                ${renderQuestionImgHtml(q.image_url)}
+                ${optsHtml}
+                <div class="q-paper-tools">
+                    <button type="button" class="btn-attach-img" onclick="triggerQuestionImageUpload(this.closest('.q-item'))">📷 Attach / Change Diagram</button>
+                </div>
+            </div>`;
+            qNum++;
+        });
+    }
+
+    if (others.length > 0) {
+        html += `<div class="section-heading">SECTION B — SHORT & DESCRIPTIVE PROBLEMS</div>`;
+        others.forEach(q => {
+            const m = parseFloat(q.marks || 3);
+            totalMarks += m;
+            html += `
+            <div class="q-item">
+                <div class="q-title-row">
+                    <div><span class="q-num">${qNum}.</span> <span class="editable-field">${formatQuestionText(q.question_text)}</span></div>
+                    <div class="q-marks">[${m} Marks]</div>
+                </div>
+                ${renderQuestionImgHtml(q.image_url)}
+                <div class="q-paper-tools">
+                    <button type="button" class="btn-attach-img" onclick="triggerQuestionImageUpload(this.closest('.q-item'))">📷 Attach / Change Diagram</button>
+                </div>
+            </div>`;
+            qNum++;
+        });
+    }
+
+    document.getElementById('paperSectionsContainer').innerHTML = html;
+    document.getElementById('marksField').innerText = totalMarks + ' MARKS';
+
+    if (isEditing) {
+        document.querySelectorAll('#paperSectionsContainer .editable-field').forEach(f => {
+            f.contentEditable = 'true';
+            f.classList.add('editable-active');
+        });
+    }
+}
+
+// Initial server assessment load
+document.addEventListener('DOMContentLoaded', function() {
+    const serverAssessment = <?= json_encode($assessment ?: null) ?>;
+    const initialQuestions = <?= json_encode($questions ?: []) ?>;
+
+    if (serverAssessment) {
+        if (serverAssessment.title) document.getElementById('examTitleField').innerText = serverAssessment.title;
+        if (serverAssessment.class_level) {
+            document.getElementById('classDisplayField').innerText = serverAssessment.class_level;
+            const sw = document.getElementById('classSwitcher');
+            if (sw) sw.value = serverAssessment.class_level;
+        }
+        if (serverAssessment.total_marks) document.getElementById('marksField').innerText = serverAssessment.total_marks + ' MARKS';
+        if (serverAssessment.instructions) document.getElementById('instructionsField').innerHTML = '<strong>General Instructions:</strong><br>' + escapeHtml(serverAssessment.instructions).replace(/\n/g, '<br>');
+    }
+
+    if (initialQuestions && initialQuestions.length > 0) {
+        renderQuestionsToPaper(initialQuestions);
+    }
+});
 </script>
 
 </body>

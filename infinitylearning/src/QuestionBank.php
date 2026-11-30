@@ -48,6 +48,7 @@ final class QuestionBank
     }
 
     private static bool $imageColChecked = false;
+    private static bool $negColChecked = false;
 
     public static function ensureImageColumn(): void
     {
@@ -64,12 +65,28 @@ final class QuestionBank
         }
     }
 
+    public static function ensureNegativeMarksColumn(): void
+    {
+        if (self::$negColChecked) return;
+        self::$negColChecked = true;
+        try {
+            $db = Database::connect();
+            $db->query("SELECT negative_marks FROM question_bank LIMIT 0");
+        } catch (\Throwable $e) {
+            try {
+                $db = Database::connect();
+                $db->exec("ALTER TABLE question_bank ADD COLUMN `negative_marks` decimal(4,1) NOT NULL DEFAULT 0.0 AFTER `marks`");
+            } catch (\Throwable $ex) {}
+        }
+    }
+
     public static function create(array $d, int $teacherId, ?int $schoolId = null): int
     {
         $db = Database::connect();
         $uuid = Auth::uuid();
 
         self::ensureImageColumn();
+        self::ensureNegativeMarksColumn();
 
         $optionsJson = null;
         if (!empty($d['options']) && is_array($d['options'])) {
@@ -84,8 +101,8 @@ final class QuestionBank
             INSERT INTO question_bank
             (uuid, teacher_user_id, school_id, subject_id, chapter_id, topic_id,
              class_level, question_text, question_type, options_json, image_url, correct_answer,
-             explanation, marks, difficulty)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             explanation, marks, negative_marks, difficulty)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
@@ -103,6 +120,7 @@ final class QuestionBank
             trim($d['correct_answer'] ?? ''),
             trim($d['explanation'] ?? ''),
             (float)($d['marks'] ?? 1.0),
+            (float)($d['negative_marks'] ?? 0.0),
             $d['difficulty'] ?? 'medium'
         ]);
 
@@ -114,6 +132,7 @@ final class QuestionBank
         $db = Database::connect();
 
         self::ensureImageColumn();
+        self::ensureNegativeMarksColumn();
 
         $optionsJson = null;
         if (!empty($d['options']) && is_array($d['options'])) {
@@ -140,6 +159,7 @@ final class QuestionBank
                 correct_answer = ?,
                 explanation = ?,
                 marks = ?,
+                negative_marks = ?,
                 difficulty = ?
             WHERE id = ? AND (teacher_user_id = ? OR (? > 0 AND school_id = ?) OR ? = 1)
         ");
@@ -156,6 +176,7 @@ final class QuestionBank
             trim($d['correct_answer'] ?? ''),
             trim($d['explanation'] ?? ''),
             (float)($d['marks'] ?? 1.0),
+            (float)($d['negative_marks'] ?? 0.0),
             $d['difficulty'] ?? 'medium',
             $id,
             $teacherId,

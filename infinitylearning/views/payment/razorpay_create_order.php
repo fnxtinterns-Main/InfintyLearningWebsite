@@ -1,0 +1,115 @@
+<?php
+declare(strict_types=1);
+
+use App\Auth;
+use App\Database;
+use App\FeeManagement;
+use App\Razorpay;
+use App\Session;
+
+header('Content-Type: application/json');
+
+if (!Auth::check()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Please log in to initiate payment.']);
+    exit;
+}
+
+$user = Auth::user();
+$userId = (int)$user['id'];
+
+$raw = file_get_contents('php://input');
+$data = json_decode($raw, true) ?: $_POST;
+
+$feeId = !empty($data['fee_id']) ? (int)$data['fee_id'] : 0;
+$courseId = !empty($data['course_id']) ? (int)$data['course_id'] : 0;
+$customAmount = !empty($data['amount']) ? (float)$data['amount'] : 0.0;
+
+$amountToPay = 0.0;
+$description = 'Infinity Learning Payment';
+$receiptTag = 'rcpt_' . $userId . '_' . time();
+
+$db = Database::connect();
+
+if ($feeId > 0) {
+    FeeManagement::ensureTable();
+    $stmt = $db->prepare("SELECT * FROM student_fees WHERE id = ? LIMIT 1");
+    $stmt->execute([$feeId]);
+    $fee = $stmt->fetch();
+
+    if (!$fee) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Fee invoice not found.']);
+        exit;
+    }
+
+    // Authorization check: student can only pay their own fee, teachers/admins can pay for any
+    if ($user['role'] === 'student' && (int)$fee['student_user_id'] !== $userId) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized fee invoice access.']);
+        exit;
+    }
+
+    $pending = max(0.0, (float)$fee['amount_due'] - (float)$fee['amount_paid']);
+    $amountToPay = ($customAmount > 0 && $customAmount <= $pending) ? $customAmount : $pending;
+    $description = 'Fee: ' . ($fee['notes'] ?: ($fee['fee_month'] . ' ' . $fee['fee_type']));
+    $receiptTag = 'fee_' . $feeId . '_' . time();
+} elseif ($courseId > 0) {
+    $stmt = $db->prepare("SELECT * FROM aiverse_courses WHERE id = ? LIMIT 1");
+    $stmt->execute([$courseId]);
+    $course = $stmt->fetch();
+
+    if (!$course) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Course program not found.']);
+        exit;
+    }
+
+    $amountToPay = (float)($course['price'] ?? 0.0);
+    $description = 'Course: ' . $course['title'];
+    $receiptTag = 'crs_' . $courseId . '_' . time();
+} elseif ($customAmount > 0) {
+    $amountToPay = $customAmount;
+    $description = trim($data['description'] ?? 'Portal Tuition Payment');
+    $receiptTag = 'gen_' . $userId . '_' . time();
+}
+
+if ($amountToPay <= 0) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'No outstanding balance or valid payment amount specified.']);
+    exit;
+}
+
+try {
+    $notes = [
+        'user_id' => (string)$userId,
+        'user_email' => (string)($user['email'] ?? ''),
+        'fee_id' => (string)$feeId,
+        'course_id' => (string)$courseId,
+        'description' => substr($description, 0, 100),
+    ];
+
+    $order = Razorpay::createOrder($amountToPay, $receiptTag, $notes, $userId);
+    $cfg = Razorpay::getConfig();
+
+    echo json_encode([
+        'success'      => true,
+        'order_id'     => $order['id'],
+        'amount'       => $order['amount'], // in paise
+        'amount_inr'   => $amountToPay,
+        'currency'     => $order['currency'] ?? 'INR',
+        'key_id'       => $order['key_id'] ?? $cfg['key_id'],
+        'company_name' => $cfg['company_name'],
+        'theme_color'  => $cfg['theme_color'],
+        'description'  => $description,
+        'is_demo'      => !empty($order['is_demo']),
+        'prefill'      => [
+            'name'    => $user['name'] ?? ($user['email'] ?? 'Student'),
+            'email'   => $user['email'] ?? '',
+            'contact' => $user['phone'] ?? '',
+        ]
+    ]);
+} catch (\Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+}

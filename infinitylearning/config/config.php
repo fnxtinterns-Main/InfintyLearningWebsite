@@ -71,6 +71,14 @@ return [
         'from'      => Env::get('FNX_SMTP_FROM', 'fnxt.admin@gmail.com'),
         'from_name' => Env::get('FNX_SMTP_FROM_NAME', 'FutureNxt Operations'),
     ],
+    // Razorpay Payment Gateway Configuration
+    'razorpay' => [
+        'key_id'       => Env::get('RAZORPAY_KEY_ID', ''),
+        'key_secret'   => Env::get('RAZORPAY_KEY_SECRET', ''),
+        'currency'     => Env::get('RAZORPAY_CURRENCY', 'INR'),
+        'company_name' => Env::get('RAZORPAY_COMPANY_NAME', 'Infinity Learning'),
+        'theme_color'  => Env::get('RAZORPAY_THEME_COLOR', '#F37021'),
+    ],
     // AI agent endpoint for smart questions & tutoring
     'ai_agent' => [
         'url'     => Env::get('AI_AGENT_URL', ''),

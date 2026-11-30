@@ -143,6 +143,7 @@ html[data-theme="light"] .kicker,
                 </p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn" onclick="openQuizWizModal()" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; border:none; font-weight:700; box-shadow:0 4px 12px rgba(245,158,11,0.3);">⚡ Quiz-Wiz Table Import</button>
                 <button type="button" class="btn" onclick="openAiQuestionModal()" style="background:linear-gradient(135deg, #6366f1, #8b5cf6); color:#fff; border:none; font-weight:700; box-shadow:0 4px 12px rgba(99,102,241,0.3);">✨ AI Question Generator</button>
                 <button type="button" class="btn btn-primary" onclick="openNewQuestionModal()">+ Add New Question</button>
                 <a href="/teacher/question-paper" class="btn btn-secondary">📄 Question Paper Builder</a>
@@ -252,6 +253,11 @@ html[data-theme="light"] .kicker,
                                     <span class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">
                                         <?= (float)$q['marks'] ?> Mark<?= (float)$q['marks'] > 1 ? 's' : '' ?>
                                     </span>
+                                    <?php if (!empty($q['negative_marks']) && (float)$q['negative_marks'] > 0): ?>
+                                        <span class="badge" style="background:#FEE2E2; color:#B91C1C; font-weight:700;" title="Penalty for incorrect answer">
+                                            -<?= (float)$q['negative_marks'] ?> Neg
+                                        </span>
+                                    <?php endif; ?>
                                     <span class="muted" style="font-size:11px; text-transform:uppercase;">
                                         Type: <?= Helper::e($q['question_type']) ?>
                                     </span>
@@ -628,6 +634,111 @@ html[data-theme="light"] .kicker,
     </div>
 </div>
 
+<!-- MODAL TO IMPORT QUIZ-WIZ TABULAR QUESTIONS -->
+<div id="quizWizModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:center; justify-content:center; padding:20px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
+    <div class="card" style="width:100%; max-width:740px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.4); border:1px solid var(--il-border); margin:auto; overscroll-behavior:contain; background:#ffffff;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--il-border); padding:18px 24px; background:#fafafa; flex-shrink:0;">
+            <div>
+                <h3 style="margin:0; font-size:18px; display:flex; align-items:center; gap:8px; color:#1e293b;">
+                    <span style="font-size:20px;">⚡</span> Quiz-Wiz Table Importer
+                </h3>
+                <p class="muted" style="font-size:12.5px; margin:2px 0 0;">Upload Quiz-Wiz Word (.docx) or paste tabular questions with positive/negative marks.</p>
+            </div>
+            <button type="button" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--il-muted); line-height:1;" onclick="closeQuizWizModal()">&times;</button>
+        </div>
+
+        <form id="quizWizForm" onsubmit="handleQuizWizImport(event)" style="display:flex; flex-direction:column; flex:1; min-height:0; margin:0;">
+            <div style="flex:1; overflow-y:auto; padding:22px 26px; overscroll-behavior:contain;">
+                <div class="grid grid-2" style="gap:14px; margin-bottom:16px;">
+                    <div>
+                        <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Subject / Category *</label>
+                        <select id="qwSubject" class="form-control" required style="width:100%;">
+                            <?php foreach ($subjects as $s): ?>
+                                <option value="<?= (int)$s['id'] ?>" <?= $selectedSubjectId === (int)$s['id'] ? 'selected' : '' ?>>
+                                    <?= Helper::e($s['icon'] ?? '📚') ?> <?= Helper::e($s['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Grade *</label>
+                        <select id="qwClassLevel" class="form-control" required style="width:100%;">
+                            <?php 
+                            $classes = ['Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
+                            foreach ($classes as $c): ?>
+                                <option value="<?= $c ?>" <?= $c === 'Class VIII' ? 'selected' : '' ?>><?= $c ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- SAMPLE TEMPLATE DOWNLOAD BAR -->
+                <div style="background:#FEF3C7; border:1px solid #FDE68A; border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <strong style="color:#92400E; font-size:13px; display:block;">📥 Download Sample Question Templates (Nov 6th Standard)</strong>
+                        <span style="font-size:11.5px; color:#78350F;">All bulk questions follow this tabular format with options, correct flags, solutions, +/- marks &amp; diagrams.</span>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <a href="/downloads/Nov6_QuizWiz_Format_Template.docx" download class="btn btn-xs" style="background:#fff; color:#92400E; border:1px solid #D97706; font-weight:700; text-decoration:none; padding:5px 12px; font-size:11.5px; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+                            📄 Word Template (.docx)
+                        </a>
+                        <a href="/downloads/Nov6_QuizWiz_Format_Template.csv" download class="btn btn-xs" style="background:#fff; color:#92400E; border:1px solid #D97706; font-weight:700; text-decoration:none; padding:5px 12px; font-size:11.5px; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+                            📊 Excel / CSV
+                        </a>
+                    </div>
+                </div>
+
+                <!-- IMPORT MODE TOGGLE -->
+                <div style="display:flex; gap:10px; margin-bottom:16px;">
+                    <button type="button" id="tabQwDocx" class="btn btn-sm btn-primary" onclick="setQwMode('docx')" style="font-weight:700;">📄 Upload Word (.docx) / CSV</button>
+                    <button type="button" id="tabQwText" class="btn btn-sm btn-secondary" onclick="setQwMode('text')" style="font-weight:700;">📋 Paste Table Text</button>
+                </div>
+
+                <!-- DOCX UPLOAD PANE -->
+                <div id="qwDocxPane" style="margin-bottom:16px;">
+                    <div style="border:2px dashed #F59E0B; border-radius:12px; padding:24px; text-align:center; background:#FFFBEB;">
+                        <span style="font-size:36px; display:block; margin-bottom:6px;">📑</span>
+                        <strong style="color:#92400E; display:block; margin-bottom:4px; font-size:14px;">Select or Drop Nov 6th Formatted Document (.docx / .csv)</strong>
+                        <p class="muted" style="font-size:12px; margin:0 0 12px;">Auto-extracts questions, diagrams/figures, options, correct tags, and marking rules.</p>
+                        <input type="file" id="qwFileInput" accept=".docx,.csv" class="form-control" style="max-width:320px; margin:0 auto; font-size:12px;">
+                    </div>
+                </div>
+
+                <!-- TEXT PASTE PANE -->
+                <div id="qwTextPane" style="display:none; margin-bottom:16px;">
+                    <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">
+                        Paste Tabular Quiz-Wiz Format
+                    </label>
+                    <textarea id="qwTextInput" class="form-control" rows="7" placeholder="Question | Which animal has 3 hearts?&#10;Type | multiple_choice&#10;Option | Shark | incorrect&#10;Option | Snake | incorrect&#10;Option | Octopus | correct&#10;Option | Elephant | incorrect&#10;Solution | Octopus has 3 hearts, 2 pump to gills, 1 to body.&#10;Marks | 5 | 1" style="width:100%; font-family:monospace; font-size:12.5px;"></textarea>
+                    <div class="muted" style="font-size:11.5px; margin-top:4px;">
+                        💡 Columns: <code>Question | Question text</code>, <code>Option | Option text | correct/incorrect</code>, <code>Solution | Solution</code>, <code>Marks | +Marks | -Penalty</code>.
+                    </div>
+                </div>
+
+                <!-- CONVERT TO QUESTION PAPER OPTION -->
+                <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:10px; padding:12px 16px; margin-bottom:14px;">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#1E293B; cursor:pointer;">
+                        <input type="checkbox" id="qwBuildPaper" checked onchange="document.getElementById('qwPaperTitleWrap').style.display = this.checked ? 'block' : 'none';">
+                        📄 Automatically convert these questions into an Examination Question Paper
+                    </label>
+                    <div id="qwPaperTitleWrap" style="margin-top:8px;">
+                        <input type="text" id="qwPaperTitle" class="form-control" placeholder="Exam Title (e.g. Unit Test - General Science & Knowledge)" style="font-size:12px; width:100%;">
+                    </div>
+                </div>
+
+                <div id="qwStatusMsg" style="margin-top:12px; font-size:13px;"></div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; padding:16px 24px; border-top:1px solid var(--il-border); background:#fafafa; flex-shrink:0;">
+                <button type="button" class="btn btn-secondary" onclick="closeQuizWizModal()">Cancel</button>
+                <button type="submit" id="btnSubmitQw" class="btn btn-primary" style="background:#F59E0B; border-color:#D97706; font-weight:700; padding:9px 24px;">
+                    ⚡ Start Quiz-Wiz Import
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 function openNewQuestionModal() {
     document.getElementById('newQuestionModal').style.display = 'flex';
@@ -657,6 +768,101 @@ function closeAiQuestionModal() {
     document.getElementById('aiQuestionModal').style.display = 'none';
     document.body.style.overflow = '';
     document.documentElement.style.overflow = '';
+}
+
+let qwCurrentMode = 'docx';
+function openQuizWizModal() {
+    document.getElementById('quizWizModal').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+}
+function closeQuizWizModal() {
+    document.getElementById('quizWizModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
+}
+function setQwMode(mode) {
+    qwCurrentMode = mode;
+    const docxPane = document.getElementById('qwDocxPane');
+    const textPane = document.getElementById('qwTextPane');
+    const tabDocx  = document.getElementById('tabQwDocx');
+    const tabText  = document.getElementById('tabQwText');
+
+    if (mode === 'docx') {
+        docxPane.style.display = 'block';
+        textPane.style.display = 'none';
+        tabDocx.className = 'btn btn-sm btn-primary';
+        tabText.className = 'btn btn-sm btn-secondary';
+    } else {
+        docxPane.style.display = 'none';
+        textPane.style.display = 'block';
+        tabDocx.className = 'btn btn-sm btn-secondary';
+        tabText.className = 'btn btn-sm btn-primary';
+    }
+}
+
+async function handleQuizWizImport(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmitQw');
+    const msg = document.getElementById('qwStatusMsg');
+    const origText = btn.innerHTML;
+
+    const subjectId  = document.getElementById('qwSubject').value;
+    const classLevel = document.getElementById('qwClassLevel').value;
+    const buildPaper = document.getElementById('qwBuildPaper')?.checked ? 1 : 0;
+    const paperTitle = document.getElementById('qwPaperTitle')?.value.trim() || '';
+
+    const formData = new FormData();
+    formData.append('subject_id', subjectId);
+    formData.append('class_level', classLevel);
+    formData.append('build_paper', buildPaper);
+    formData.append('paper_title', paperTitle);
+
+    if (qwCurrentMode === 'docx') {
+        const fileInput = document.getElementById('qwFileInput');
+        if (!fileInput.files || !fileInput.files[0]) {
+            alert('Please select a .docx or .csv file to upload.');
+            return;
+        }
+        formData.append('quizwiz_file', fileInput.files[0]);
+    } else {
+        const textVal = document.getElementById('qwTextInput').value.trim();
+        if (!textVal) {
+            alert('Please enter or paste tabular Quiz-Wiz questions.');
+            return;
+        }
+        formData.append('table_text', textVal);
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Importing & Converting...';
+    msg.innerHTML = '<span style="color:#d97706;">Parsing Nov 6th table structure and generating question paper...</span>';
+
+    try {
+        const res = await fetch('/teacher/quizwiz/import', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+            msg.innerHTML = '<span style="color:#16a34a; font-weight:700;">✅ ' + (data.message || 'Imported successfully!') + '</span>';
+            setTimeout(() => {
+                if (data.question_paper_url) {
+                    window.location.href = data.question_paper_url;
+                } else {
+                    window.location.reload();
+                }
+            }, 1000);
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = origText;
+            msg.innerHTML = '<span style="color:#dc2626; font-weight:700;">❌ ' + (data.error || 'Import failed.') + '</span>';
+        }
+    } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+        msg.innerHTML = '<span style="color:#dc2626; font-weight:700;">❌ Network error: ' + err.message + '</span>';
+    }
 }
 
 function handleImageSelected(input) {

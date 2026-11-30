@@ -63,7 +63,7 @@ final class MathAI
             if ($qType === 'mcq' || $qType === 'true_false') {
                 $correctAns = trim((string)($q['correct_answer'] ?? ''));
                 $isCorrect = (strcasecmp($userAns, $correctAns) === 0);
-                $qScore = $isCorrect ? $marks : 0.0;
+                $qScore = $isCorrect ? $marks : (($userAns !== '' && !empty($q['negative_marks']) && (float)$q['negative_marks'] > 0) ? -((float)$q['negative_marks']) : 0.0);
                 $totalScore += $qScore;
                 $evaluations[$qId] = [
                     'score' => $qScore,

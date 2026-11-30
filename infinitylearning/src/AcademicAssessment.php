@@ -257,6 +257,8 @@ final class AcademicAssessment
                 $correctAns = trim((string)($q['correct_answer'] ?? ''));
                 if (strcasecmp($userAns, $correctAns) === 0) {
                     $score += $marks;
+                } elseif ($userAns !== '' && !empty($q['negative_marks']) && (float)$q['negative_marks'] > 0) {
+                    $score = max(0.0, $score - (float)$q['negative_marks']);
                 }
             }
         }

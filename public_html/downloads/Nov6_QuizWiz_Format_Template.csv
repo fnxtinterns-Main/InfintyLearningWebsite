@@ -1,0 +1,45 @@
+Field,Content,Details
+Question,Which animal has 3 hearts?,
+Type,multiple_choice,
+Option,Shark,incorrect
+Option,Snake,incorrect
+Option,Octopus,correct
+Option,Elephant,incorrect
+Solution,"Octopus has 3 hearts, 2 pump to gills, 1 to body.",
+Marks,5,1
+
+Question,Which is the only country flag that is NOT rectangle?,
+Type,multiple_choice
+Option,Nepal,correct
+Option,Bhutan,incorrect
+Option,India,incorrect
+Option,Japan,incorrect
+Solution,Nepal flag only non-quadrilateral triangle shape.,
+Marks,5,1
+
+Question,First person to reach South Pole 1911?,
+Type,multiple_choice,
+Option,Edmund Hillary,incorrect
+Option,Roald Amundsen Norway,correct
+Option,Shackleton,incorrect
+Option,Robert Scott,incorrect
+Solution,Amundsen Norway 14 Dec 1911 first South Pole.,
+Marks,5,1
+
+Question,Only mammal that can fly?,
+Type,multiple_choice,
+Option,Bird not mammal,incorrect
+Option,Sugar Glider,incorrect
+Option,Flying Squirrel glides only,incorrect
+Option,Bat,correct
+Solution,Bat only true flying mammal.,
+Marks,5,1
+
+Question,Which continent has no reptiles?,
+Type,multiple_choice,
+Option,Africa,incorrect
+Option,Asia,incorrect
+Option,Antarctica,correct
+Option,Australia,incorrect
+Solution,Antarctica no reptiles due to extreme cold.,
+Marks,5,1

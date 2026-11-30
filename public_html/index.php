@@ -151,6 +151,13 @@ $routes = [
     '/aiverse/enroll-bundle'     => '/views/aiverse/enroll_bundle_handler.php',
     '/aiverse/unenroll'          => '/views/aiverse/unenroll_handler.php',
 
+    // Razorpay Payments Gateway
+    '/payment/create-order'      => '/views/payment/razorpay_create_order.php',
+    '/payment/verify'            => '/views/payment/razorpay_verify.php',
+
+    // Quiz-Wiz Table Importer
+    '/teacher/quizwiz/import'    => '/views/teacher/quizwiz_import_handler.php',
+
     // Teacher
     '/teacher'                      => '/views/teacher/dashboard.php',
     '/teacher/dashboard'            => '/views/teacher/dashboard.php',
