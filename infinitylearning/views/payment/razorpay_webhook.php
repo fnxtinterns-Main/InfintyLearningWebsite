@@ -30,7 +30,7 @@ if (!is_array($data)) {
 }
 
 $event = $data['event'] ?? '';
-$webhookSecret = Env::get('RAZORPAY_WEBHOOK_SECRET', '');
+$webhookSecret = Razorpay::getWebhookSecret();
 
 // 1. Verify webhook signature if secret configured
 if (!empty($webhookSecret) && !empty($signature)) {

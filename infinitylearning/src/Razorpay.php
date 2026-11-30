@@ -57,11 +57,12 @@ final class Razorpay
         }
 
         return [
-            'key_id'       => $cfg['key_id'] ?? Env::get('RAZORPAY_KEY_ID', ''),
-            'key_secret'   => $cfg['key_secret'] ?? Env::get('RAZORPAY_KEY_SECRET', ''),
-            'currency'     => $cfg['currency'] ?? Env::get('RAZORPAY_CURRENCY', 'INR'),
-            'company_name' => $cfg['company_name'] ?? Env::get('RAZORPAY_COMPANY_NAME', 'Infinity Learning'),
-            'theme_color'  => $cfg['theme_color'] ?? Env::get('RAZORPAY_THEME_COLOR', '#F37021'),
+            'key_id'         => $cfg['key_id'] ?? Env::get('RAZORPAY_KEY_ID', ''),
+            'key_secret'     => $cfg['key_secret'] ?? Env::get('RAZORPAY_KEY_SECRET', ''),
+            'webhook_secret' => $cfg['webhook_secret'] ?? Env::get('RAZORPAY_WEBHOOK_SECRET', ''),
+            'currency'       => $cfg['currency'] ?? Env::get('RAZORPAY_CURRENCY', 'INR'),
+            'company_name'   => $cfg['company_name'] ?? Env::get('RAZORPAY_COMPANY_NAME', 'Infinity Learning'),
+            'theme_color'    => $cfg['theme_color'] ?? Env::get('RAZORPAY_THEME_COLOR', '#F37021'),
         ];
     }
 
@@ -75,6 +76,12 @@ final class Razorpay
     {
         $cfg = self::getConfig();
         return trim((string)($cfg['key_secret'] ?? ''));
+    }
+
+    public static function getWebhookSecret(): string
+    {
+        $cfg = self::getConfig();
+        return trim((string)($cfg['webhook_secret'] ?? ''));
     }
 
     public static function isConfigured(): bool
