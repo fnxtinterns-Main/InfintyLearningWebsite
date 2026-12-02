@@ -5,7 +5,15 @@ use App\Helper;
 $questions = [];
 try {
     $db = Database::connect();
-    $st = $db->query("SELECT id, question_text, options_json, correct_answer, explanation FROM question_bank WHERE question_type = 'mcq' ORDER BY id DESC LIMIT 5");
+    $st = $db->query("
+        SELECT q.id, q.question_text, q.options_json, q.correct_answer, q.explanation
+        FROM question_bank q
+        LEFT JOIN schools s ON s.id = q.school_id
+        WHERE q.question_type = 'mcq'
+          AND (q.school_id IS NULL OR UPPER(s.name) LIKE '%QUIZWIZ%' OR UPPER(s.code) = 'QUIZWIZ')
+        ORDER BY q.id DESC
+        LIMIT 5
+    ");
     foreach ($st->fetchAll() as $row) {
         $opts = json_decode((string)$row['options_json'], true) ?: [];
         if (count($opts) >= 2) {

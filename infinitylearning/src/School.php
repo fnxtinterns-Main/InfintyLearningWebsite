@@ -286,6 +286,17 @@ final class School
         return $name === 'AIVERSE' || $code === 'AIVERSE' || str_contains($name, 'AIVERSE');
     }
 
+    /** Check if a school is the QuizWiz platform. */
+    public static function isQuizWiz(?int $schoolId): bool
+    {
+        if (!$schoolId || $schoolId <= 0) return false;
+        $school = self::find($schoolId);
+        if (!$school) return false;
+        $name = strtoupper(trim($school['name'] ?? ''));
+        $code = strtoupper(trim($school['code'] ?? ''));
+        return $name === 'QUIZWIZ' || $code === 'QUIZWIZ' || str_contains($name, 'QUIZWIZ');
+    }
+
     public static function getOrCreateAiverse(): array
     {
         self::ensureSchema();
