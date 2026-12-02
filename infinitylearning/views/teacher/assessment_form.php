@@ -82,6 +82,10 @@ require VIEW_PATH . '/layouts/header.php';
                             <label class="form-label">Duration (Minutes, 0 = Untimed)</label>
                             <input type="number" name="duration_minutes" class="form-control" value="45" min="0">
                         </div>
+                        <div>
+                            <label class="form-label">Per-Question Timer (Seconds, 0 = Off)</label>
+                            <input type="number" name="per_question_seconds" class="form-control" value="0" min="0" placeholder="e.g. 30 or 60">
+                        </div>
                     </div>
 
                     <div class="grid grid-2" style="margin-bottom:14px;">

@@ -27,6 +27,7 @@ final class AcademicAssessment
               `total_marks` decimal(5,1) NOT NULL DEFAULT 20.0,
               `passing_marks` decimal(5,1) NOT NULL DEFAULT 8.0,
               `duration_minutes` int(10) UNSIGNED DEFAULT 0,
+              `per_question_seconds` int(10) UNSIGNED DEFAULT 0,
               `instructions` text DEFAULT NULL,
               `questions_json` longtext NOT NULL,
               `start_date` datetime DEFAULT NULL,
@@ -66,6 +67,9 @@ final class AcademicAssessment
             $db->exec("ALTER TABLE `academic_assessments` MODIFY COLUMN `assessment_type` VARCHAR(50) NOT NULL DEFAULT 'unit_test'");
         } catch (\Throwable $e) {}
         try {
+            $db->exec("ALTER TABLE `academic_assessments` ADD COLUMN `per_question_seconds` INT(10) UNSIGNED DEFAULT 0 AFTER `duration_minutes`");
+        } catch (\Throwable $e) {}
+        try {
             $db->exec("ALTER TABLE `assessment_submissions` MODIFY COLUMN `status` ENUM('in_progress','submitted','evaluated','late') NOT NULL DEFAULT 'in_progress'");
         } catch (\Throwable $e) {}
         try {
@@ -90,9 +94,9 @@ final class AcademicAssessment
         $stmt = $db->prepare("
             INSERT INTO academic_assessments
             (uuid, teacher_user_id, school_id, batch_id, class_level, subject_id,
-             title, assessment_type, total_marks, passing_marks, duration_minutes,
+             title, assessment_type, total_marks, passing_marks, duration_minutes, per_question_seconds,
              instructions, questions_json, start_date, due_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
@@ -107,6 +111,7 @@ final class AcademicAssessment
             (float)($d['total_marks'] ?? 20.0),
             (float)($d['passing_marks'] ?? 8.0),
             (int)($d['duration_minutes'] ?? 0),
+            (int)($d['per_question_seconds'] ?? 0),
             trim($d['instructions'] ?? ''),
             $questionsJson,
             !empty($d['start_date']) ? $d['start_date'] : null,

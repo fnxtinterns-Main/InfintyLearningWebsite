@@ -86,6 +86,10 @@ $routes = [
     '/activity'   => '/views/activities/show.php',
     '/lessons'    => '/views/lessons/index.php',
     '/lesson'     => '/views/lessons/show.php',
+    '/courses'    => '/views/courses/store.php',
+    '/store'      => '/views/courses/store.php',
+    '/daily-quiz' => '/views/quizwiz/daily_quiz.php',
+    '/puzzles'    => '/views/quizwiz/puzzles.php',
     '/counseling'         => '/views/counseling/landing.php',
     '/counseling/apply'   => '/views/counseling/apply.php',
 

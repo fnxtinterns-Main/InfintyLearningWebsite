@@ -325,6 +325,56 @@ require VIEW_PATH . '/layouts/header.php';
                     }
                 }, 1000);
             <?php endif; ?>
+
+            <?php $perQSec = (int)($assessment['per_question_seconds'] ?? 0); if ($perQSec > 0): ?>
+                // Per-question timer mode (Classplus-style timed sprint)
+                const qCards = Array.from(document.querySelectorAll('#assessmentForm .card'));
+                if (qCards.length > 0) {
+                    let qIdx = 0;
+                    let qSec = <?= $perQSec ?>;
+                    const qBar = document.createElement('div');
+                    qBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#FEF3C7;border:1px solid #F59E0B;padding:10px 16px;border-radius:10px;margin-bottom:14px;font-weight:700;color:#92400E;';
+                    qBar.innerHTML = '<span id="qStepLabel">Question 1 of ' + qCards.length + '</span><span id="qSecLabel">⏱ ' + qSec + 's</span>';
+                    const formEl = document.getElementById('assessmentForm');
+                    formEl.insertBefore(qBar, formEl.firstChild);
+
+                    const nextBtn = document.createElement('button');
+                    nextBtn.type = 'button';
+                    nextBtn.className = 'btn btn-outline-primary';
+                    nextBtn.textContent = 'Next Question →';
+                    nextBtn.onclick = () => advanceQuestion();
+                    if (submitBtn && submitBtn.parentNode) {
+                        submitBtn.parentNode.insertBefore(nextBtn, submitBtn);
+                    }
+
+                    function showQuestion(idx) {
+                        qCards.forEach((c, i) => { c.style.display = (i === idx) ? 'block' : 'none'; });
+                        document.getElementById('qStepLabel').textContent = 'Question ' + (idx + 1) + ' of ' + qCards.length;
+                        qSec = <?= $perQSec ?>;
+                        document.getElementById('qSecLabel').textContent = '⏱ ' + qSec + 's';
+                        nextBtn.style.display = (idx < qCards.length - 1) ? 'inline-block' : 'none';
+                    }
+
+                    function advanceQuestion() {
+                        if (qIdx < qCards.length - 1) {
+                            qIdx++;
+                            showQuestion(qIdx);
+                        } else {
+                            localStorage.removeItem(storageKey);
+                            if (submitBtn) submitBtn.disabled = true;
+                            formEl.submit();
+                        }
+                    }
+
+                    showQuestion(0);
+                    setInterval(() => {
+                        qSec--;
+                        const lbl = document.getElementById('qSecLabel');
+                        if (lbl) lbl.textContent = '⏱ ' + Math.max(0, qSec) + 's';
+                        if (qSec <= 0) advanceQuestion();
+                    }, 1000);
+                }
+            <?php endif; ?>
             </script>
         <?php endif; ?>
     </div>
