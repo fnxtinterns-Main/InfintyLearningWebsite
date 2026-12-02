@@ -9,6 +9,7 @@ use App\QuestionBank;
 Auth::requireLogin();
 $user = Auth::user();
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+$isQuizWiz = \App\School::isQuizWiz($schoolId);
 $userRole = $user['role'] ?? '';
 $isAdmin = in_array($userRole, ['admin', 'super_admin', 'school_admin'], true);
 
@@ -323,8 +324,8 @@ body {
     </div>
 
     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <button type="button" onclick="openNov6PaperModal()" class="btn" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; font-weight:700; box-shadow:0 3px 10px rgba(245,158,11,0.25);" title="Import Nov 6th format document and generate ready-to-print Question Paper">
-            ⚡ Import Nov 6 Format &amp; Build Paper
+        <button type="button" onclick="openNov6PaperModal()" class="btn" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; font-weight:700; box-shadow:0 3px 10px rgba(245,158,11,0.25);" title="Import Template document and generate ready-to-print Question Paper">
+            ⚡ Import Template &amp; Build Paper
         </button>
         <button type="button" onclick="openAiPaperModal()" class="btn" style="background:linear-gradient(135deg, #6366f1, #8b5cf6); color:#fff; font-weight:700; box-shadow:0 3px 10px rgba(99,102,241,0.25);" title="Generate 10 questions including Equations & Diagrams using AI">
             ✨ AI Generate Paper (10 Qs)
@@ -483,13 +484,13 @@ body {
     </div>
 </div>
 
-<!-- NOV 6TH FORMAT QUESTION PAPER BUILDER MODAL -->
-<div id="nov6PaperModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px; overscroll-behavior:contain; backdrop-filter:blur(4px);">
-    <div style="background:#fff; width:100%; max-width:680px; max-height:92vh; overflow-y:auto; overscroll-behavior:contain; border-radius:16px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.3); font-family:'Plus Jakarta Sans',sans-serif;">
+<!-- TEMPLATE FORMAT QUESTION PAPER BUILDER MODAL -->
+<div id="nov6PaperModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#fff; width:100%; max-width:680px; max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; border-radius:16px; padding:24px; box-shadow:0 25px 60px rgba(0,0,0,0.3); font-family:'Plus Jakarta Sans',sans-serif; margin:0 auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #eee; padding-bottom:10px;">
             <div>
                 <h3 style="margin:0; font-size:18px; font-weight:800; color:#111; display:flex; align-items:center; gap:8px;">
-                    <span>⚡</span> Import Nov 6th Format &amp; Build Question Paper
+                    <span>⚡</span> Import Template &amp; Build Question Paper
                 </h3>
                 <p style="margin:3px 0 0; font-size:12px; color:#666;">Upload Word (.docx), CSV, or paste tabular questions to instantly generate an authentic examination paper.</p>
             </div>
@@ -499,7 +500,7 @@ body {
         <!-- SAMPLE TEMPLATE DOWNLOAD BAR -->
         <div style="background:#FEF3C7; border:1px solid #FDE68A; border-radius:10px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
-                <strong style="color:#92400E; font-size:12.5px; display:block;">📥 Standard Nov 6th Question Templates</strong>
+                <strong style="color:#92400E; font-size:12.5px; display:block;">📥 Standard Question Templates (Template)</strong>
                 <span style="font-size:11px; color:#78350F;">All bulk question uploads use this exact format with options, answers, marks &amp; diagrams.</span>
             </div>
             <div style="display:flex; gap:6px;">
@@ -513,6 +514,10 @@ body {
         </div>
 
         <form id="nov6PaperForm" onsubmit="handleNov6PaperUpload(event)">
+            <?php if ($isQuizWiz): ?>
+                <input type="hidden" id="nov6PaperSubject" value="<?= (int)($subjects[0]['id'] ?? 1) ?>">
+                <input type="hidden" id="nov6PaperClass" value="Universal">
+            <?php else: ?>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
                 <div>
                     <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Subject *</label>
@@ -525,9 +530,10 @@ body {
                 <div>
                     <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Target Class *</label>
                     <select id="nov6PaperClass" class="form-control" required style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #ccc; font-weight:600;">
+                        <option value="Universal" selected>Universal</option>
                         <option value="Class VI">Class VI</option>
                         <option value="Class VII">Class VII</option>
-                        <option value="Class VIII" selected>Class VIII</option>
+                        <option value="Class VIII">Class VIII</option>
                         <option value="Class IX">Class IX</option>
                         <option value="Class X">Class X</option>
                         <option value="Class XI">Class XI</option>
@@ -536,6 +542,7 @@ body {
                     </select>
                 </div>
             </div>
+            <?php endif; ?>
 
             <div style="margin-bottom:12px;">
                 <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Question Paper Title</label>
@@ -552,7 +559,7 @@ body {
             <div id="nov6DocxPane" style="margin-bottom:14px;">
                 <div style="border:2px dashed #F59E0B; border-radius:10px; padding:20px; text-align:center; background:#FFFBEB;">
                     <span style="font-size:32px; display:block; margin-bottom:4px;">📑</span>
-                    <strong style="color:#92400E; display:block; margin-bottom:2px; font-size:13px;">Upload Question Document in Nov 6th Format</strong>
+                    <strong style="color:#92400E; display:block; margin-bottom:2px; font-size:13px;">Upload Question Document in Template Format</strong>
                     <p style="font-size:11px; color:#78350F; margin:0 0 10px;">Accepts .docx (with embedded images) or .csv spreadsheet.</p>
                     <input type="file" id="nov6FileInput" accept=".docx,.csv" style="font-size:12px; max-width:280px; margin:0 auto; display:block;">
                 </div>
@@ -765,7 +772,9 @@ function changeClass(val) {
 
 let nov6PaperMode = 'docx';
 function openNov6PaperModal() {
-    document.getElementById('nov6PaperModal').style.display = 'flex';
+    const m = document.getElementById('nov6PaperModal');
+    if (m.parentElement !== document.body) document.body.appendChild(m);
+    m.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
 function closeNov6PaperModal() {
@@ -825,7 +834,7 @@ async function handleNov6PaperUpload(e) {
 
     btn.disabled = true;
     btn.innerHTML = '⏳ Converting & Generating Paper...';
-    msg.innerHTML = '<span style="color:#d97706; font-weight:600;">Parsing Nov 6th table structure and building examination question paper...</span>';
+    msg.innerHTML = '<span style="color:#d97706; font-weight:600;">Parsing template table structure and building examination question paper...</span>';
 
     try {
         const res = await fetch('/teacher/quizwiz/import', {

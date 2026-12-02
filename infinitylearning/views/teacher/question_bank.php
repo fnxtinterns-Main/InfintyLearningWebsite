@@ -9,6 +9,7 @@ $user = Auth::user();
 $isAdmin = in_array($user['role'] ?? '', ['admin'], true);
 $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+$isQuizWiz = \App\School::isQuizWiz($schoolId);
 
 $db = Database::connect();
 $subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
@@ -635,8 +636,8 @@ html[data-theme="light"] .kicker,
 </div>
 
 <!-- MODAL TO IMPORT QUIZ-WIZ TABULAR QUESTIONS -->
-<div id="quizWizModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:center; justify-content:center; padding:20px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
-    <div class="card" style="width:100%; max-width:740px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.4); border:1px solid var(--il-border); margin:auto; overscroll-behavior:contain; background:#ffffff;">
+<div id="quizWizModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 20px 24px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
+    <div class="card" style="width:100%; max-width:740px; max-height:calc(100vh - 104px); display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.4); border:1px solid var(--il-border); margin:0 auto; overscroll-behavior:contain; background:#ffffff;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--il-border); padding:18px 24px; background:#fafafa; flex-shrink:0;">
             <div>
                 <h3 style="margin:0; font-size:18px; display:flex; align-items:center; gap:8px; color:#1e293b;">
@@ -649,6 +650,13 @@ html[data-theme="light"] .kicker,
 
         <form id="quizWizForm" onsubmit="handleQuizWizImport(event)" style="display:flex; flex-direction:column; flex:1; min-height:0; margin:0;">
             <div style="flex:1; overflow-y:auto; padding:22px 26px; overscroll-behavior:contain;">
+                <?php if ($isQuizWiz): ?>
+                    <input type="hidden" id="qwSubject" value="<?= (int)($subjects[0]['id'] ?? 1) ?>">
+                    <input type="hidden" id="qwClassLevel" value="Universal">
+                    <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; font-weight:600; color:#1E40AF;">
+                        🌐 Universal Quiz Mode — Questions uploaded here are available across all QuizWiz tests and quizzes.
+                    </div>
+                <?php else: ?>
                 <div class="grid grid-2" style="gap:14px; margin-bottom:16px;">
                     <div>
                         <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Subject / Category *</label>
@@ -664,18 +672,19 @@ html[data-theme="light"] .kicker,
                         <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Grade *</label>
                         <select id="qwClassLevel" class="form-control" required style="width:100%;">
                             <?php 
-                            $classes = ['Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
+                            $classes = ['Universal', 'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
                             foreach ($classes as $c): ?>
-                                <option value="<?= $c ?>" <?= $c === 'Class VIII' ? 'selected' : '' ?>><?= $c ?></option>
+                                <option value="<?= $c ?>" <?= $c === 'Universal' ? 'selected' : '' ?>><?= $c ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- SAMPLE TEMPLATE DOWNLOAD BAR -->
                 <div style="background:#FEF3C7; border:1px solid #FDE68A; border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
-                        <strong style="color:#92400E; font-size:13px; display:block;">📥 Download Sample Question Templates (Nov 6th Standard)</strong>
+                        <strong style="color:#92400E; font-size:13px; display:block;">📥 Download Sample Question Templates (Template)</strong>
                         <span style="font-size:11.5px; color:#78350F;">All bulk questions follow this tabular format with options, correct flags, solutions, +/- marks &amp; diagrams.</span>
                     </div>
                     <div style="display:flex; gap:8px;">
@@ -698,7 +707,7 @@ html[data-theme="light"] .kicker,
                 <div id="qwDocxPane" style="margin-bottom:16px;">
                     <div style="border:2px dashed #F59E0B; border-radius:12px; padding:24px; text-align:center; background:#FFFBEB;">
                         <span style="font-size:36px; display:block; margin-bottom:6px;">📑</span>
-                        <strong style="color:#92400E; display:block; margin-bottom:4px; font-size:14px;">Select or Drop Nov 6th Formatted Document (.docx / .csv)</strong>
+                        <strong style="color:#92400E; display:block; margin-bottom:4px; font-size:14px;">Select or Drop Template Document (.docx / .csv)</strong>
                         <p class="muted" style="font-size:12px; margin:0 0 12px;">Auto-extracts questions, diagrams/figures, options, correct tags, and marking rules.</p>
                         <input type="file" id="qwFileInput" accept=".docx,.csv" class="form-control" style="max-width:320px; margin:0 auto; font-size:12px;">
                     </div>
@@ -772,7 +781,9 @@ function closeAiQuestionModal() {
 
 let qwCurrentMode = 'docx';
 function openQuizWizModal() {
-    document.getElementById('quizWizModal').style.display = 'flex';
+    const m = document.getElementById('quizWizModal');
+    if (m.parentElement !== document.body) document.body.appendChild(m);
+    m.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
 }
@@ -836,7 +847,7 @@ async function handleQuizWizImport(e) {
 
     btn.disabled = true;
     btn.innerHTML = '⏳ Importing & Converting...';
-    msg.innerHTML = '<span style="color:#d97706;">Parsing Nov 6th table structure and generating question paper...</span>';
+    msg.innerHTML = '<span style="color:#d97706;">Parsing template table structure and generating question paper...</span>';
 
     try {
         const res = await fetch('/teacher/quizwiz/import', {
