@@ -235,6 +235,8 @@ $routes = [
     '/admin/certificates'           => '/views/admin/certificates.php',
     '/admin/questions'              => '/views/teacher/question_bank.php',
     '/school/questions'             => '/views/teacher/question_bank.php',
+    '/school/assessments'           => '/views/teacher/assessments.php',
+    '/school/assessment/new'        => '/views/teacher/assessment_form.php',
     '/admin/question-paper'         => '/views/teacher/question_paper.php',
 
     // FutureNxt Enterprise Portal

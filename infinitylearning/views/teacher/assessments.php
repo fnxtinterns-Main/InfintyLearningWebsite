@@ -5,7 +5,7 @@ use App\AcademicAssessment;
 use App\Batch;
 use App\Database;
 
-Auth::requireRole('teacher');
+Auth::requireRole('teacher', 'admin');
 $user = Auth::user();
 $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;

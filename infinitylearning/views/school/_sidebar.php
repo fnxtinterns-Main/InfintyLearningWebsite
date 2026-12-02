@@ -11,10 +11,24 @@ if (!$schoolId && isset($school) && !empty($school['id'])) {
     $schoolId = (int)$school['id'];
 }
 $isAiverseSidebar = !empty($isAiverse) || School::isAiverse($schoolId) || str_contains($path, '/courses') || str_contains($path, '/bundles') || str_contains($path, '/banners');
+$isQuizWizSidebar = School::isQuizWiz($schoolId);
 ?>
 <aside class="admin-side">
     <a href="/school"<?= $active('/school') ?>><span class="ico">📊</span> Dashboard</a>
-    <?php if ($isAiverseSidebar): ?>
+    <?php if ($isQuizWizSidebar): ?>
+        <a href="/school/questions"<?= $active('/school/questions') ?>><span class="ico">❓</span> Upload Quiz / Q-Bank</a>
+        <a href="/school/question-paper"<?= $active('/school/question-paper') ?>><span class="ico">📄</span> Question Papers</a>
+        <a href="/school/assessments"<?= $active('/school/assessments') ?>><span class="ico">⏱️</span> Timed Tests</a>
+        <a href="/school/courses"<?= $active('/school/courses') ?>><span class="ico">📚</span> Manage Courses</a>
+        <a href="/quizwiz/courses"<?= $active('/quizwiz/courses') ?>><span class="ico">🛒</span> QuizWiz Store</a>
+        <a href="/quizwiz/daily-quiz"<?= $active('/quizwiz/daily-quiz') ?>><span class="ico">⚡</span> Daily Quiz</a>
+        <a href="/quizwiz/puzzles"<?= $active('/quizwiz/puzzles') ?>><span class="ico">🧩</span> Brain Puzzles</a>
+        <a href="/school/fees"<?= $active('/school/fees') ?>><span class="ico">💳</span> Payments &amp; Fees</a>
+        <a href="/school/results"<?= $active('/school/results') ?>><span class="ico">🏆</span> Results &amp; Analytics</a>
+        <a href="/school/students"<?= $active('/school/students') ?>><span class="ico">👩‍🎓</span> Students</a>
+        <a href="/school/teachers"<?= $active('/school/teachers') ?>><span class="ico">👩‍🏫</span> Teachers</a>
+        <a href="/school/branding"<?= $active('/school/branding') ?>><span class="ico">🎨</span> Branding</a>
+    <?php elseif ($isAiverseSidebar): ?>
         <a href="/school/courses"<?= $active('/school/courses') ?>><span class="ico">🤖</span> AI Courses &amp; Curriculum</a>
         <a href="/school/bundles"<?= $active('/school/bundles') ?>><span class="ico">📦</span> Bundles &amp; Offers</a>
         <a href="/school/banners"<?= $active('/school/banners') ?>><span class="ico">📢</span> Promo Banners</a>
@@ -28,6 +42,9 @@ $isAiverseSidebar = !empty($isAiverse) || School::isAiverse($schoolId) || str_co
         <a href="/school/results"<?= $active('/school/results') ?>><span class="ico">🏆</span> Results &amp; Analytics</a>
         <a href="/school/branding"<?= $active('/school/branding') ?>><span class="ico">🎨</span> School Branding</a>
         <a href="/school/teachers"<?= $active('/school/teachers') ?>><span class="ico">👩‍🏫</span> Teachers</a>
+        <a href="/school/questions"<?= $active('/school/questions') ?>><span class="ico">❓</span> Question Bank / Quiz</a>
+        <a href="/school/question-paper"<?= $active('/school/question-paper') ?>><span class="ico">📄</span> Question Papers</a>
+        <a href="/school/assessments"<?= $active('/school/assessments') ?>><span class="ico">⏱️</span> Timed Tests</a>
         <a href="/school/teacher-notes"<?= $active('/school/teacher-notes') ?>><span class="ico">📝</span> Teacher Notes</a>
         <a href="/school/students"<?= $active('/school/students') ?>><span class="ico">👩‍🎓</span> Students</a>
         <a href="/school/batches"<?= $active('/school/batches') ?>><span class="ico">🎓</span> Batches</a>
