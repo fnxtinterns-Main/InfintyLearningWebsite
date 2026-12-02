@@ -401,11 +401,14 @@
 <?php require __DIR__ . '/cookie_banner.php'; ?>
 <script src="/assets/js/app.js?v=3.0"></script>
 <?php
-// Infinity.ai Agentic AI Chat Widget (Infinity Learning website only, strictly excluded on FutureNxt portal)
+// Infinity.ai Agentic AI Chat Widget (commented out per user request)
+/*
 $isFnx = str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/futurenxt');
 if (!$isFnx): ?>
     <script src="https://app.aiautoagent.in/chat-widget-embed.js" data-widget-uid="34ee2fbf8172a5089f19b0d3" data-api-url="https://myappzbackend.com/functions/v1/chat-widget-public"></script>
-<?php endif; ?>
+<?php endif;
+*/
+?>
 </body>
 </html>
 <?php \App\Helper::clearOld(); ?>
