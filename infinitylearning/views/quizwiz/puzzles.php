@@ -1,4 +1,17 @@
 <?php
+use App\Auth;
+use App\Helper;
+use App\School;
+use App\Session;
+
+Auth::requireLogin();
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
+    Session::flash('error', 'Brain Puzzles are only available inside the QuizWiz portal.');
+    Helper::redirect('/dashboard');
+}
+
 $puzzles = [
     [
         'tag' => 'Math Logic • Senior Division',

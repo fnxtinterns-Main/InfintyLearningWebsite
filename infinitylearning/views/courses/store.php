@@ -4,19 +4,25 @@ use App\Helper;
 use App\Aiverse;
 use App\Database;
 use App\Session;
+use App\School;
+
+Auth::requireLogin();
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
+    Session::flash('error', 'Course Store is only available inside the QuizWiz portal.');
+    Helper::redirect('/dashboard');
+}
 
 $courses = Aiverse::getCourses('published');
-$user = Auth::check() ? Auth::user() : null;
 $enrolledIds = [];
 
-if ($user) {
-    try {
-        $db = Database::connect();
-        $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
-        $st->execute([(int)$user['id']]);
-        $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
-    } catch (\Throwable $e) {}
-}
+try {
+    $db = Database::connect();
+    $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
+    $st->execute([(int)$user['id']]);
+    $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+} catch (\Throwable $e) {}
 
 $pageTitle = 'Course Store — Infinity Learning';
 require VIEW_PATH . '/layouts/header.php';
@@ -30,8 +36,8 @@ require VIEW_PATH . '/layouts/header.php';
                 <p style="margin:8px 0 0; color:#CBD5E1; font-size:15px;">Instant enrollment with Razorpay. Access timed tests, study notes, and live classes in one dashboard.</p>
             </div>
             <div style="display:flex; gap:10px;">
-                <a href="/daily-quiz" class="btn btn-outline-light">⚡ Today's Daily Quiz</a>
-                <a href="/puzzles" class="btn btn-outline-light">🧩 Brain Puzzles</a>
+                <a href="/quizwiz/daily-quiz" class="btn btn-outline-light">⚡ Today's Daily Quiz</a>
+                <a href="/quizwiz/puzzles" class="btn btn-outline-light">🧩 Brain Puzzles</a>
             </div>
         </div>
     </div>

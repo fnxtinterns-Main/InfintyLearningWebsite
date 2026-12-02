@@ -1,6 +1,17 @@
 <?php
+use App\Auth;
 use App\Database;
 use App\Helper;
+use App\School;
+use App\Session;
+
+Auth::requireLogin();
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
+    Session::flash('error', 'Daily Quiz is only available inside the QuizWiz portal.');
+    Helper::redirect('/dashboard');
+}
 
 $questions = [];
 try {
@@ -42,7 +53,7 @@ require VIEW_PATH . '/layouts/header.php';
     <div class="container-narrow">
         <span class="badge" style="background:#FF7A18; color:#fff; font-weight:700; margin-bottom:10px;">FRESH DAILY CHALLENGE ACTIVE</span>
         <h1 style="margin:0; font-size:32px; color:#fff;">Today's Daily Quiz</h1>
-        <p style="margin:8px 0 0; color:#C7D2FE;">No login required. 45 seconds per question — test your speed &amp; accuracy.</p>
+        <p style="margin:8px 0 0; color:#C7D2FE;">QuizWiz Member Challenge. 45 seconds per question — test your speed &amp; accuracy.</p>
     </div>
 </section>
 
@@ -67,7 +78,7 @@ require VIEW_PATH . '/layouts/header.php';
             <p id="dqFinalText" style="font-size:18px; margin:0 0 20px;"></p>
             <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
                 <button class="btn btn-primary" onclick="location.reload()">Play Again</button>
-                <a href="/courses" class="btn btn-outline-primary">Explore Full Test Series →</a>
+                <a href="/quizwiz/courses" class="btn btn-outline-primary">Explore Full Test Series →</a>
             </div>
         </div>
     </div>
