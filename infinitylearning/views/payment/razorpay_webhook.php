@@ -61,6 +61,7 @@ if (in_array($event, ['payment.captured', 'order.paid'], true)) {
                     'user_id'   => !empty($notes['user_id']) ? (int)$notes['user_id'] : 0,
                     'fee_id'    => !empty($notes['fee_id']) ? (int)$notes['fee_id'] : null,
                     'course_id' => !empty($notes['course_id']) ? (int)$notes['course_id'] : null,
+                    'bundle_id' => !empty($notes['bundle_id']) ? (int)$notes['bundle_id'] : null,
                     'amount'    => !empty($paymentEntity['amount']) ? ((float)$paymentEntity['amount'] / 100.0) : 0.0,
                 ]
             );

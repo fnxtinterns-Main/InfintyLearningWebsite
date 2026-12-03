@@ -363,13 +363,9 @@ $displayName = $student['full_name'] ?? 'Scholar';
                                         ✅ You Own All Included Tracks
                                     </button>
                                 <?php else: ?>
-                                    <form method="POST" action="/aiverse/enroll-bundle" style="margin:0;" onsubmit="return confirm('Enroll in <?= Helper::e(addslashes($b['title'])) ?> for ₹<?= number_format($bPrice, 2) ?>? Your bundle discount will be applied.');">
-                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                                        <input type="hidden" name="bundle_id" value="<?= (int)$b['id'] ?>">
-                                        <button type="submit" class="btn btn-primary btn-sm btn-block" style="width:100%; font-weight:800; background:<?= $isBogo ? 'linear-gradient(135deg, #7E22CE, #9333EA)' : '' ?>; border:none; padding:10px;">
-                                            <?= $isBogo ? '🎁 Claim BOGO Bundle Offer →' : 'Enroll in Bundle & Save 10% →' ?>
-                                        </button>
-                                    </form>
+                                    <button type="button" onclick="startAiverseCheckout({ bundleId: <?= (int)$b['id'] ?>, btn: this })" class="btn btn-primary btn-sm btn-block" style="width:100%; font-weight:800; background:<?= $isBogo ? 'linear-gradient(135deg, #7E22CE, #9333EA)' : '' ?>; border:none; padding:10px;">
+                                        <?= $isBogo ? '🎁 Pay &amp; Claim BOGO Bundle →' : 'Pay &amp; Enroll in Bundle →' ?>
+                                    </button>
                                 <?php endif; ?>
                             </div>
 
@@ -601,13 +597,9 @@ $displayName = $student['full_name'] ?? 'Scholar';
             </div>
             
             <div id="mActionArea">
-                <form method="POST" action="/aiverse/enroll" style="margin:0;">
-                    <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                    <input type="hidden" name="course_id" id="mCourseIdInput" value="">
-                    <button type="submit" class="btn btn-primary" style="padding:10px 24px; font-weight:800; font-size:14px;">
-                        Confirm &amp; Enroll in Course →
-                    </button>
-                </form>
+                <button type="button" id="mPayBtn" class="btn btn-primary" style="padding:10px 24px; font-weight:800; font-size:14px;">
+                    Pay &amp; Enroll with Razorpay →
+                </button>
             </div>
         </div>
 
@@ -687,13 +679,9 @@ function openCourseDetails(course, isEnrolled, bogoData) {
         `;
     } else {
         actionArea.innerHTML = `
-            <form method="POST" action="/aiverse/enroll" style="margin:0;">
-                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                <input type="hidden" name="course_id" value="${course.id}">
-                <button type="submit" class="btn btn-primary" style="padding:10px 24px; font-weight:800; font-size:14px;">
-                    ${bogoData ? 'Confirm & Claim Course + Free Perk →' : 'Confirm &amp; Enroll in Course →'}
-                </button>
-            </form>
+            <button type="button" onclick="startAiverseCheckout({ courseId: ${course.id}, btn: this })" class="btn btn-primary" style="padding:10px 24px; font-weight:800; font-size:14px;">
+                ${bogoData ? 'Pay &amp; Claim Course + Free Perk →' : 'Pay &amp; Enroll with Razorpay →'}
+            </button>
         `;
     }
 
@@ -711,6 +699,69 @@ window.addEventListener('click', function(e) {
         closeCourseModal();
     }
 });
+
+async function startAiverseCheckout({ courseId = 0, bundleId = 0, btn }) {
+    if (typeof Razorpay === 'undefined') {
+        alert('Razorpay checkout failed to load. Please refresh and try again.');
+        return;
+    }
+    const origText = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'Opening Razorpay...'; }
+    try {
+        const res = await fetch('/payment/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ course_id: courseId, bundle_id: bundleId })
+        });
+        const order = await res.json();
+        if (!order.success) {
+            alert(order.error || 'Could not initiate payment.');
+            if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+            return;
+        }
+        const rzp = new Razorpay({
+            key: order.key_id,
+            amount: order.amount,
+            currency: order.currency,
+            name: order.company_name,
+            description: order.description,
+            order_id: order.order_id,
+            prefill: order.prefill,
+            theme: { color: order.theme_color || '#FF7A18' },
+            handler: async function (response) {
+                const vRes = await fetch('/payment/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_signature: response.razorpay_signature,
+                        course_id: courseId,
+                        bundle_id: bundleId,
+                        amount: order.amount_inr
+                    })
+                });
+                const vData = await vRes.json();
+                if (vData.success) {
+                    window.location.href = vData.redirect_url || '/dashboard';
+                } else {
+                    alert(vData.error || 'Payment verification failed.');
+                    if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+                }
+            },
+            modal: {
+                ondismiss: function () {
+                    if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+                }
+            }
+        });
+        rzp.open();
+    } catch (err) {
+        alert('Network error starting Razorpay checkout.');
+        if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+    }
+}
 </script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

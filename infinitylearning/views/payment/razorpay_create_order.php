@@ -23,6 +23,7 @@ $data = json_decode($raw, true) ?: $_POST;
 
 $feeId = !empty($data['fee_id']) ? (int)$data['fee_id'] : 0;
 $courseId = !empty($data['course_id']) ? (int)$data['course_id'] : 0;
+$bundleId = !empty($data['bundle_id']) ? (int)$data['bundle_id'] : 0;
 $customAmount = !empty($data['amount']) ? (float)$data['amount'] : 0.0;
 
 $amountToPay = 0.0;
@@ -68,6 +69,20 @@ if ($feeId > 0) {
     $amountToPay = (float)($course['fee'] ?? $course['price'] ?? 0.0);
     $description = 'Course: ' . $course['title'];
     $receiptTag = 'crs_' . $courseId . '_' . time();
+} elseif ($bundleId > 0) {
+    $stmt = $db->prepare("SELECT * FROM aiverse_bundles WHERE id = ? LIMIT 1");
+    $stmt->execute([$bundleId]);
+    $bundle = $stmt->fetch();
+
+    if (!$bundle) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Course bundle not found.']);
+        exit;
+    }
+
+    $amountToPay = (float)($bundle['bundle_price'] ?? 0.0);
+    $description = 'Bundle: ' . $bundle['title'];
+    $receiptTag = 'bnd_' . $bundleId . '_' . time();
 } elseif ($customAmount > 0) {
     $amountToPay = $customAmount;
     $description = trim($data['description'] ?? 'Portal Tuition Payment');
@@ -86,6 +101,7 @@ try {
         'user_email' => (string)($user['email'] ?? ''),
         'fee_id' => (string)$feeId,
         'course_id' => (string)$courseId,
+        'bundle_id' => (string)$bundleId,
         'description' => substr($description, 0, 100),
     ];
 
