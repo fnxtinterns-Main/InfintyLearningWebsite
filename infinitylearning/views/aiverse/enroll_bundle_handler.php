@@ -28,6 +28,16 @@ if ($bundleId <= 0) {
 }
 
 try {
+    $bundle = Aiverse::getBundle($bundleId);
+    if (!$bundle) {
+        Session::flash('error', 'Selected bundle does not exist.');
+        Helper::redirect('/dashboard');
+    }
+    if ((float)($bundle['bundle_price'] ?? 0) > 0) {
+        Session::flash('error', 'Please complete payment via Razorpay Checkout to enroll in this bundle.');
+        Helper::redirect('/dashboard');
+    }
+
     $result = Aiverse::enrollBundle($studentUserId, $bundleId, 'upi');
     $savings = (float)($result['total_savings'] ?? 0.0);
     $savingsText = $savings > 0 ? " (You saved ₹" . number_format($savings, 2) . " with your bundle discount!)" : "";

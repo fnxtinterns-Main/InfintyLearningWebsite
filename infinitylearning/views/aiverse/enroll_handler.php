@@ -34,6 +34,11 @@ try {
         Helper::redirect('/dashboard');
     }
 
+    if ((float)($course['fee'] ?? 0) > 0) {
+        Session::flash('error', 'Please complete payment via Razorpay Checkout to enroll in this course.');
+        Helper::redirect('/dashboard');
+    }
+
     if (Aiverse::isStudentEnrolled($studentId, $courseId)) {
         Session::flash('info', 'You are already enrolled in "' . $course['title'] . '".');
         Helper::redirect('/dashboard');
