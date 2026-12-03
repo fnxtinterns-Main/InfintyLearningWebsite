@@ -116,10 +116,10 @@ $v->required('full_name', $data['full_name'], 'Full name')
   ->phone('phone', $data['phone'])
   ->required('password', $data['password'], 'Password')
   ->password('password', $data['password'])
-  ->matches('password_confirm', $data['password_confirm'], $data['password'])
-  ->required('registration_number', $data['registration_number'], 'Registration number');
+  ->matches('password_confirm', $data['password_confirm'], $data['password']);
 
 if ($role === 'student') {
+    $v->required('registration_number', $data['registration_number'], 'Registration number');
     if ($isAiverse) {
         $v->required('state', $data['state'], 'State')
           ->required('district', $data['district'], 'District')

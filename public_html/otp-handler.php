@@ -202,7 +202,10 @@ if ($action === 'verify') {
             }
             if ($hasTeacherReg) {
                 $tCols[] = 'registration_number';
-                $tVals[] = $data['registration_number'] ?? null;
+                $autoRegNo = !empty($data['registration_number'])
+                    ? $data['registration_number']
+                    : ('T-REG-' . date('Y') . '-' . str_pad((string)$userId, 4, '0', STR_PAD_LEFT));
+                $tVals[] = $autoRegNo;
             }
 
             $tColList = implode(', ', $tCols);

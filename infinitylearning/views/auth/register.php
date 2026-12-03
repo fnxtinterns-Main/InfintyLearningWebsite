@@ -257,14 +257,9 @@ require VIEW_PATH . '/layouts/header.php';
                             <input type="text" name="expert_field" required value="<?= Helper::old('expert_field') ?>" placeholder="e.g. Mathematics">
                         </div>
                         <div class="form-group">
-                            <label>Registration Number *</label>
-                            <input type="text" name="registration_number" required value="<?= Helper::old('registration_number') ?>" placeholder="e.g. T-REG-1049">
+                            <label>Years of Experience</label>
+                            <input type="number" name="years_experience" min="0" max="60" value="<?= Helper::old('years_experience') ?>">
                         </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label>Years of Experience</label>
-                        <input type="number" name="years_experience" min="0" max="60" value="<?= Helper::old('years_experience') ?>">
                     </div>
 
                     <div class="form-group">
