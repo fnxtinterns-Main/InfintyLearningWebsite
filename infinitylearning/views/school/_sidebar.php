@@ -33,6 +33,7 @@ $isQuizWizSidebar = School::isQuizWiz($schoolId);
         <a href="/school/bundles"<?= $active('/school/bundles') ?>><span class="ico">📦</span> Bundles &amp; Offers</a>
         <a href="/school/banners"<?= $active('/school/banners') ?>><span class="ico">📢</span> Promo Banners</a>
         <a href="/school/fees"<?= $active('/school/fees') ?>><span class="ico">💳</span> Course Fees &amp; Payments</a>
+        <a href="/school/teachers"<?= $active('/school/teachers') ?>><span class="ico">👩‍🏫</span> Teachers</a>
         <a href="/school/students"<?= $active('/school/students') ?>><span class="ico">👩‍🎓</span> Scholars</a>
         <a href="/school/results"<?= $active('/school/results') ?>><span class="ico">🏆</span> Results &amp; Analytics</a>
         <a href="/school/branding"<?= $active('/school/branding') ?>><span class="ico">🎨</span> Platform Branding</a>
