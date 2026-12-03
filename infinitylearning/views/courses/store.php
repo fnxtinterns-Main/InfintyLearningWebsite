@@ -60,7 +60,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <?php foreach ($courses as $c): ?>
                     <?php
                         $cid = (int)$c['id'];
-                        $price = (float)($c['price'] ?? 0);
+                        $price = (float)($c['fee'] ?? $c['price'] ?? 0);
                         $mrp = (float)($c['original_price'] ?? 0);
                         $isEnrolled = in_array($cid, $enrolledIds, true);
                         $thumb = $c['thumbnail_url'] ?? $c['banner_url'] ?? '';

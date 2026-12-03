@@ -65,7 +65,7 @@ if ($feeId > 0) {
         exit;
     }
 
-    $amountToPay = (float)($course['price'] ?? 0.0);
+    $amountToPay = (float)($course['fee'] ?? $course['price'] ?? 0.0);
     $description = 'Course: ' . $course['title'];
     $receiptTag = 'crs_' . $courseId . '_' . time();
 } elseif ($customAmount > 0) {
