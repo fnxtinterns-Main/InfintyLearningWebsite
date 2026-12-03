@@ -95,6 +95,7 @@ require VIEW_PATH . '/layouts/header.php';
             <form method="get" action="/school/fees" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
                 <div style="width:160px;">
                     <select name="month" class="form-control">
+                        <option value="" <?= $selectedMonth === '' ? 'selected' : '' ?>>All Months</option>
                         <?php foreach (['January','February','March','April','May','June','July','August','September','October','November','December'] as $m): ?>
                             <option value="<?= $m ?>" <?= $selectedMonth === $m ? 'selected' : '' ?>><?= $m ?></option>
                         <?php endforeach; ?>

@@ -166,8 +166,8 @@ final class FeeManagement
         }
 
         if (!empty($filters['fee_month'])) {
-            $where[] = 'sf.fee_month = ?';
-            $params[] = $filters['fee_month'];
+            $where[] = 'sf.fee_month LIKE ?';
+            $params[] = $filters['fee_month'] . '%';
         }
 
         if (!empty($filters['status'])) {
