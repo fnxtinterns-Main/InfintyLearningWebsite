@@ -19,7 +19,29 @@ $featuredCourses = Aiverse::getCourses('published', $schoolId, true, true);
 $enrollments = Aiverse::getStudentEnrollments($studentId);
 $enrolledIds = array_map('intval', array_column($enrollments, 'course_id'));
 
+// All quizzes played by this student
+$playedStmt = $db->prepare("
+    SELECT sub.assessment_id, sub.score_obtained, sub.status, sub.submitted_at,
+           aa.title, aa.total_marks, aa.course_id, aa.folder_name, ac.title AS course_title
+    FROM assessment_submissions sub
+    JOIN academic_assessments aa ON aa.id = sub.assessment_id
+    LEFT JOIN aiverse_courses ac ON ac.id = aa.course_id
+    WHERE sub.student_user_id = ? AND sub.status IN ('submitted','evaluated','late')
+    ORDER BY sub.submitted_at DESC
+");
+$playedStmt->execute([$studentId]);
+$playedQuizzes = $playedStmt->fetchAll();
+$playedMap = [];
+foreach ($playedQuizzes as $pq) {
+    $playedMap[(int)$pq['assessment_id']] = $pq;
+}
+$quizzesAttended = count($playedQuizzes);
+
+// Enrolled course quizzes + Next Quiz + Course Leaderboards
 $courseQuizzes = [];
+$courseLeaderboards = [];
+$nextQuiz = null;
+
 if (!empty($enrolledIds)) {
     $in = implode(',', array_fill(0, count($enrolledIds), '?'));
     $qStmt = $db->prepare("
@@ -31,6 +53,29 @@ if (!empty($enrolledIds)) {
     $qStmt->execute($enrolledIds);
     foreach ($qStmt->fetchAll() as $qz) {
         $courseQuizzes[(int)$qz['course_id']][$qz['folder_name'] ?: 'General'][] = $qz;
+        if ($nextQuiz === null && !isset($playedMap[(int)$qz['id']])) {
+            $nextQuiz = $qz;
+        }
+    }
+
+    // Per-course leaderboard (Top 5 students by total score across that course's quizzes)
+    $lbStmt = $db->prepare("
+        SELECT sub.student_user_id,
+               COALESCE(st.full_name, u.email) AS student_name,
+               COUNT(DISTINCT sub.assessment_id) AS attempts,
+               ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score
+        FROM assessment_submissions sub
+        JOIN academic_assessments aa ON aa.id = sub.assessment_id
+        JOIN users u ON u.id = sub.student_user_id
+        LEFT JOIN students st ON st.user_id = sub.student_user_id
+        WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
+        GROUP BY sub.student_user_id, student_name
+        ORDER BY total_score DESC, attempts DESC
+        LIMIT 5
+    ");
+    foreach ($enrolledIds as $ecid) {
+        $lbStmt->execute([$ecid]);
+        $courseLeaderboards[$ecid] = $lbStmt->fetchAll();
     }
 }
 
@@ -39,27 +84,51 @@ require VIEW_PATH . '/layouts/header.php';
 ?>
 <section class="section-sm">
     <div class="container">
-        <div class="dashboard-header" style="margin-bottom:22px;">
+        <div class="dashboard-header" style="margin-bottom:20px;">
             <div>
                 <span class="kicker">⚡ QUIZWIZ STUDENT PORTAL</span>
                 <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($user['email']) ?></h1>
-                <p class="muted">Featured courses (FIFO), your enrolled test folders, and daily free quizzes.</p>
+                <p class="muted">Featured courses (FIFO), your quiz progress, course leaderboards, and free daily quizzes.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="/quizwiz/courses" class="btn btn-primary">🛒 Browse All Store Courses</a>
+                <a href="/quizwiz/courses" class="btn btn-primary">🛒 Browse Store</a>
                 <a href="/quizwiz/daily-quiz" class="btn btn-outline-primary">⚡ Free Daily Quiz</a>
                 <a href="/quizwiz/puzzles" class="btn btn-outline-secondary">🧩 Brain Puzzles</a>
             </div>
         </div>
 
+        <!-- STUDENT PROGRESS KPI BAR -->
+        <div class="grid grid-3" style="gap:14px; margin-bottom:24px;">
+            <div class="stat" style="border-left-color:#16A34A;">
+                <span class="ico">✅</span>
+                <span class="n"><?= $quizzesAttended ?></span>
+                <span class="l">Quizzes Attended</span>
+            </div>
+            <div class="stat" style="border-left-color:#2563EB;">
+                <span class="ico">📚</span>
+                <span class="n"><?= count($enrollments) ?></span>
+                <span class="l">Enrolled Courses</span>
+            </div>
+            <div class="stat" style="border-left-color:#FF7A18;">
+                <span class="ico">⏭️</span>
+                <?php if ($nextQuiz): ?>
+                    <span class="n" style="font-size:15px; line-height:1.25;"><?= Helper::e(mb_strimwidth($nextQuiz['title'], 0, 28, '...')) ?></span>
+                    <a href="/student/assessment/take?id=<?= (int)$nextQuiz['id'] ?>" class="btn btn-xs btn-primary" style="margin-top:6px;">Start Next Quiz →</a>
+                <?php else: ?>
+                    <span class="n" style="font-size:16px;">All Caught Up</span>
+                    <span class="l">No pending course quizzes</span>
+                <?php endif; ?>
+            </div>
+        </div>
+
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->
-        <h2 style="font-size:1.25rem; margin:0 0 12px;">⭐ Featured Courses</h2>
+        <h2 style="font-size:1.2rem; margin:0 0 12px;">⭐ Featured Courses</h2>
         <?php if (empty($featuredCourses)): ?>
-            <div class="card" style="padding:24px; margin-bottom:24px;">
+            <div class="card" style="padding:20px; margin-bottom:24px;">
                 <p class="muted" style="margin:0;">No starred courses yet. Visit the <a href="/quizwiz/courses">QuizWiz Store</a> to browse all courses.</p>
             </div>
         <?php else: ?>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; margin-bottom:28px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(275px, 1fr)); gap:16px; margin-bottom:28px;">
                 <?php foreach ($featuredCourses as $c): ?>
                     <?php
                         $cid = (int)$c['id'];
@@ -86,38 +155,114 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
         <?php endif; ?>
 
-        <!-- ENROLLED COURSES & QUIZ FOLDERS -->
+        <!-- ENROLLED COURSES, QUIZ FOLDERS & PER-COURSE LEADERBOARD -->
         <?php if (!empty($enrollments)): ?>
-            <h2 style="font-size:1.25rem; margin:0 0 12px;">📂 My Enrolled Courses &amp; Quizzes</h2>
-            <div style="display:grid; gap:16px; margin-bottom:28px;">
+            <h2 style="font-size:1.2rem; margin:0 0 12px;">📂 My Enrolled Courses &amp; Leaderboards</h2>
+            <div style="display:grid; gap:18px; margin-bottom:28px;">
                 <?php foreach ($enrollments as $en): ?>
-                    <?php $cid = (int)$en['course_id']; $folders = $courseQuizzes[$cid] ?? []; ?>
-                    <div class="card" style="padding:18px;">
-                        <h3 style="margin:0 0 10px; font-size:17px;"><?= Helper::e($en['course_title']) ?></h3>
-                        <?php if (empty($folders)): ?>
-                            <p class="muted" style="margin:0; font-size:13px;">No quizzes added to this course yet.</p>
-                        <?php else: ?>
-                            <?php foreach ($folders as $fname => $qList): ?>
-                                <div style="margin-bottom:10px;">
-                                    <div style="font-weight:700; font-size:13px; color:var(--il-primary); margin-bottom:6px;">📁 <?= Helper::e($fname) ?></div>
-                                    <div style="display:grid; gap:6px;">
-                                        <?php foreach ($qList as $q): ?>
-                                            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:8px;">
-                                                <div>
-                                                    <strong><?= Helper::e($q['title']) ?></strong>
-                                                    <span class="muted" style="font-size:12px; margin-left:8px;">⏱ <?= (int)$q['duration_minutes'] ?>m<?= !empty($q['per_question_seconds']) ? ' · ' . (int)$q['per_question_seconds'] . 's/q' : '' ?></span>
-                                                </div>
-                                                <a href="/student/assessment/take?id=<?= (int)$q['id'] ?>" class="btn btn-xs btn-primary">Start Quiz →</a>
+                    <?php
+                        $cid = (int)$en['course_id'];
+                        $folders = $courseQuizzes[$cid] ?? [];
+                        $lb = $courseLeaderboards[$cid] ?? [];
+                    ?>
+                    <div class="card" style="padding:20px;">
+                        <h3 style="margin:0 0 12px; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
+                        <div class="grid grid-2" style="gap:18px; align-items:start;">
+                            <div>
+                                <?php if (empty($folders)): ?>
+                                    <p class="muted" style="margin:0; font-size:13px;">No quizzes added to this course yet.</p>
+                                <?php else: ?>
+                                    <?php foreach ($folders as $fname => $qList): ?>
+                                        <div style="margin-bottom:12px;">
+                                            <div style="font-weight:700; font-size:13px; color:var(--il-primary); margin-bottom:6px;">📁 <?= Helper::e($fname) ?></div>
+                                            <div style="display:grid; gap:6px;">
+                                                <?php foreach ($qList as $q): ?>
+                                                    <?php $played = $playedMap[(int)$q['id']] ?? null; ?>
+                                                    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:8px; gap:8px;">
+                                                        <div>
+                                                            <strong><?= Helper::e($q['title']) ?></strong>
+                                                            <div class="muted" style="font-size:11.5px;">⏱ <?= (int)$q['duration_minutes'] ?>m<?= !empty($q['per_question_seconds']) ? ' · ' . (int)$q['per_question_seconds'] . 's/q' : '' ?></div>
+                                                        </div>
+                                                        <?php if ($played): ?>
+                                                            <span class="badge badge-success">Score: <?= (float)($played['score_obtained'] ?? 0) ?>/<?= (float)$q['total_marks'] ?></span>
+                                                        <?php else: ?>
+                                                            <a href="/student/assessment/take?id=<?= (int)$q['id'] ?>" class="btn btn-xs btn-primary">Start →</a>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endforeach; ?>
                                             </div>
-                                        <?php endforeach; ?>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- COURSE LEADERBOARD -->
+                            <div style="background:var(--surface-0); border:1px solid var(--il-border); border-radius:12px; padding:14px;">
+                                <h4 style="margin:0 0 10px; font-size:14px;">🏆 Course Leaderboard</h4>
+                                <?php if (empty($lb)): ?>
+                                    <p class="muted" style="margin:0; font-size:12.5px;">No attempts recorded in this course yet.</p>
+                                <?php else: ?>
+                                    <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+                                        <thead>
+                                            <tr style="border-bottom:1px solid var(--il-border); text-align:left; color:var(--il-muted);">
+                                                <th style="padding:5px 4px;">#</th>
+                                                <th style="padding:5px 4px;">Student</th>
+                                                <th style="padding:5px 4px; text-align:right;">Quizzes</th>
+                                                <th style="padding:5px 4px; text-align:right;">Score</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($lb as $ri => $row): ?>
+                                                <?php $isMe = ((int)$row['student_user_id'] === $studentId); ?>
+                                                <tr style="border-bottom:1px solid var(--il-border); <?= $isMe ? 'background:#FEF3C7; font-weight:700;' : '' ?>">
+                                                    <td style="padding:6px 4px;"><?= $ri + 1 ?></td>
+                                                    <td style="padding:6px 4px;"><?= Helper::e($row['student_name']) ?><?= $isMe ? ' (You)' : '' ?></td>
+                                                    <td style="padding:6px 4px; text-align:right;"><?= (int)$row['attempts'] ?></td>
+                                                    <td style="padding:6px 4px; text-align:right; font-weight:700;"><?= (float)$row['total_score'] ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
+
+        <!-- ALL QUIZZES PLAYED HISTORY -->
+        <h2 style="font-size:1.2rem; margin:0 0 12px;">📜 All Quizzes Played (<?= $quizzesAttended ?>)</h2>
+        <div class="card" style="padding:0; overflow:hidden; margin-bottom:28px;">
+            <?php if (empty($playedQuizzes)): ?>
+                <div style="padding:24px; text-align:center;" class="muted">You haven't completed any quizzes yet.</div>
+            <?php else: ?>
+                <div style="overflow-x:auto;">
+                    <table class="table" style="width:100%; border-collapse:collapse; font-size:13px; margin:0;">
+                        <thead>
+                            <tr style="background:var(--surface-0); border-bottom:1px solid var(--il-border); text-align:left; font-size:11px; text-transform:uppercase; color:var(--il-muted);">
+                                <th style="padding:10px 14px;">Quiz</th>
+                                <th style="padding:10px 14px;">Course / Folder</th>
+                                <th style="padding:10px 14px;">Score</th>
+                                <th style="padding:10px 14px;">Date Played</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($playedQuizzes as $pq): ?>
+                                <tr style="border-bottom:1px solid var(--il-border);">
+                                    <td style="padding:10px 14px;"><strong><?= Helper::e($pq['title']) ?></strong></td>
+                                    <td style="padding:10px 14px;" class="muted"><?= Helper::e(($pq['course_title'] ?: 'QuizWiz') . ($pq['folder_name'] ? ' / ' . $pq['folder_name'] : '')) ?></td>
+                                    <td style="padding:10px 14px; font-weight:700;">
+                                        <?= $pq['score_obtained'] !== null ? ((float)$pq['score_obtained'] . ' / ' . (float)$pq['total_marks']) : 'Pending' ?>
+                                    </td>
+                                    <td style="padding:10px 14px;" class="muted"><?= $pq['submitted_at'] ? date('d M Y, h:i A', strtotime($pq['submitted_at'])) : '—' ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
 
         <!-- FREE QUIZ SECTION -->
         <div class="card" style="padding:22px; background:linear-gradient(135deg,#1E1B4B,#312E81); color:#fff;">

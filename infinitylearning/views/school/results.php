@@ -38,6 +38,26 @@ $classStats = $analytics['class_stats'] ?? [];
 $subjectStats = $analytics['subject_stats'] ?? [];
 $records = $analytics['records'] ?? [];
 
+// Quiz attendance & engagement analytics (which quizzes students play most/least)
+$quizAttendance = [];
+try {
+    $rDb = \App\Database::connect();
+    $qaStmt = $rDb->prepare("
+        SELECT aa.id, aa.title, aa.folder_name, ac.title AS course_title, aa.total_marks,
+               COUNT(DISTINCT CASE WHEN sub.status IN ('submitted','evaluated','late') THEN sub.student_user_id END) AS students_attended,
+               ROUND(AVG(CASE WHEN sub.status IN ('submitted','evaluated','late') THEN sub.score_obtained END), 1) AS avg_score,
+               MAX(sub.submitted_at) AS last_attempt
+        FROM academic_assessments aa
+        LEFT JOIN aiverse_courses ac ON ac.id = aa.course_id
+        LEFT JOIN assessment_submissions sub ON sub.assessment_id = aa.id
+        WHERE (aa.school_id = ? OR (? = 1 AND aa.school_id IS NULL))
+        GROUP BY aa.id, aa.title, aa.folder_name, ac.title, aa.total_marks
+        ORDER BY students_attended DESC, aa.id DESC
+    ");
+    $qaStmt->execute([$schoolId, $schoolId === 1 ? 1 : 0]);
+    $quizAttendance = $qaStmt->fetchAll();
+} catch (\Throwable $e) {}
+
 $pageTitle = 'Academic Results & Examination Analytics — School Admin';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -83,6 +103,51 @@ require VIEW_PATH . '/layouts/header.php';
                 <span class="n"><?= count($classStats) ?> Classes / <?= count($subjectStats) ?> Subjects</span>
                 <span class="l">Active Academic Disciplines</span>
             </div>
+        </div>
+
+        <!-- QUIZ ATTENDANCE & ENGAGEMENT ANALYTICS -->
+        <div class="card mt-3" style="border-radius:16px;">
+            <div class="flex between" style="align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h3 style="margin:0;">📊 Quiz Attendance &amp; Engagement</h3>
+                    <p class="muted" style="margin:2px 0 0; font-size:13px;">Sorted by most played — see which quizzes students attend most and which have low participation.</p>
+                </div>
+                <span class="badge badge-primary"><?= count($quizAttendance) ?> Quizzes</span>
+            </div>
+            <div class="divider"></div>
+            <?php if (empty($quizAttendance)): ?>
+                <p class="muted" style="margin:0; font-size:13px;">No quizzes created yet.</p>
+            <?php else: ?>
+                <div style="overflow-x:auto;">
+                    <table class="table" style="width:100%; border-collapse:collapse; font-size:13px; margin:0;">
+                        <thead>
+                            <tr style="background:var(--surface-0); border-bottom:1px solid var(--il-border); text-align:left; font-size:11px; text-transform:uppercase; color:var(--il-muted);">
+                                <th style="padding:10px 12px;">Quiz Title</th>
+                                <th style="padding:10px 12px;">Course / Folder</th>
+                                <th style="padding:10px 12px; text-align:right;">Students Attended</th>
+                                <th style="padding:10px 12px; text-align:right;">Avg Score</th>
+                                <th style="padding:10px 12px;">Last Attempt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($quizAttendance as $qa): ?>
+                                <?php $att = (int)$qa['students_attended']; ?>
+                                <tr style="border-bottom:1px solid var(--il-border);">
+                                    <td style="padding:10px 12px;"><strong><?= Helper::e($qa['title']) ?></strong></td>
+                                    <td style="padding:10px 12px;" class="muted"><?= Helper::e(($qa['course_title'] ?: 'General') . ($qa['folder_name'] ? ' / ' . $qa['folder_name'] : '')) ?></td>
+                                    <td style="padding:10px 12px; text-align:right;">
+                                        <span class="badge badge-<?= $att > 0 ? 'success' : 'warning' ?>" style="font-weight:700;"><?= $att ?> student<?= $att === 1 ? '' : 's' ?></span>
+                                    </td>
+                                    <td style="padding:10px 12px; text-align:right; font-weight:700;">
+                                        <?= $qa['avg_score'] !== null ? ((float)$qa['avg_score'] . ' / ' . (float)$qa['total_marks']) : '—' ?>
+                                    </td>
+                                    <td style="padding:10px 12px;" class="muted"><?= $qa['last_attempt'] ? date('d M Y, h:i A', strtotime($qa['last_attempt'])) : 'No attempts' ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- 2. CLASS TOPPERS FOR EACH CLASS -->
