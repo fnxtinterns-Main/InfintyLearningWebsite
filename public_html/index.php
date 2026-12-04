@@ -86,8 +86,8 @@ $routes = [
     '/activity'   => '/views/activities/show.php',
     '/lessons'    => '/views/lessons/index.php',
     '/lesson'     => '/views/lessons/show.php',
-    '/quizwiz/courses'    => '/views/courses/store.php',
-    '/quizwiz/store'      => '/views/courses/store.php',
+    '/quizwiz/courses'    => '/views/quizwiz/store.php',
+    '/quizwiz/store'      => '/views/quizwiz/store.php',
     '/quizwiz/daily-quiz' => '/views/quizwiz/daily_quiz.php',
     '/quizwiz/puzzles'    => '/views/quizwiz/puzzles.php',
     '/counseling'         => '/views/counseling/landing.php',
@@ -139,7 +139,7 @@ $routes = [
     '/school/courses/save'       => '/views/school/aiverse_course_save.php',
     '/school/courses/delete'     => '/views/school/aiverse_course_delete.php',
     '/school/courses/unenroll'   => '/views/school/aiverse_course_unenroll.php',
-    '/school/courses/upload-quiz' => '/views/school/course_quiz_upload.php',
+    '/school/courses/upload-quiz' => '/views/quizwiz/course_quiz_upload.php',
     '/school/bundles'            => '/views/school/aiverse_bundles.php',
     '/school/bundles/save'       => '/views/school/aiverse_bundle_save.php',
     '/school/bundles/delete'     => '/views/school/aiverse_bundle_delete.php',
@@ -162,7 +162,8 @@ $routes = [
     '/payment/webhook'           => '/views/payment/razorpay_webhook.php',
 
     // Quiz-Wiz Table Importer
-    '/teacher/quizwiz/import'    => '/views/teacher/quizwiz_import_handler.php',
+    '/teacher/quizwiz/import'    => '/views/quizwiz/import_handler.php',
+    '/quizwiz/upload-quiz'       => '/views/quizwiz/course_quiz_upload.php',
 
     // Teacher
     '/teacher'                      => '/views/teacher/dashboard.php',
