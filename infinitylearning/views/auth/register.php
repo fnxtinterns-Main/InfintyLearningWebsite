@@ -198,7 +198,7 @@ require VIEW_PATH . '/layouts/header.php';
                                     <?php endfor; ?>
                                 </select>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="regNumberGroup">
                                 <label>Registration Number *</label>
                                 <input type="text" name="registration_number" id="regNumberInput" required value="<?= Helper::old('registration_number') ?>" placeholder="e.g. REG-2026-001">
                             </div>
@@ -348,6 +348,19 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!schoolSelect) return;
         const opt = schoolSelect.options[schoolSelect.selectedIndex];
         const isAiverse = opt && (opt.getAttribute('data-is-aiverse') === '1' || opt.text.toUpperCase().includes('AIVERSE'));
+        const isQuizWiz = opt && opt.text.toUpperCase().includes('QUIZWIZ');
+        const regGroup = document.getElementById('regNumberGroup');
+        const regInput = document.getElementById('regNumberInput');
+
+        if (regGroup && regInput) {
+            if (isAiverse || isQuizWiz) {
+                regGroup.style.display = 'none';
+                regInput.removeAttribute('required');
+            } else {
+                regGroup.style.display = '';
+                regInput.setAttribute('required', 'required');
+            }
+        }
 
         if (isAiverse) {
             if (aiverseNotice) aiverseNotice.style.display = 'block';

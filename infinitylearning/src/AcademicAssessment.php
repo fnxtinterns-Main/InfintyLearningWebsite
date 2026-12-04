@@ -70,6 +70,12 @@ final class AcademicAssessment
             $db->exec("ALTER TABLE `academic_assessments` ADD COLUMN `per_question_seconds` INT(10) UNSIGNED DEFAULT 0 AFTER `duration_minutes`");
         } catch (\Throwable $e) {}
         try {
+            $db->exec("ALTER TABLE `academic_assessments` ADD COLUMN `course_id` INT(11) UNSIGNED DEFAULT NULL AFTER `school_id`");
+        } catch (\Throwable $e) {}
+        try {
+            $db->exec("ALTER TABLE `academic_assessments` ADD COLUMN `folder_name` VARCHAR(150) DEFAULT NULL AFTER `course_id`");
+        } catch (\Throwable $e) {}
+        try {
             $db->exec("ALTER TABLE `assessment_submissions` MODIFY COLUMN `status` ENUM('in_progress','submitted','evaluated','late') NOT NULL DEFAULT 'in_progress'");
         } catch (\Throwable $e) {}
         try {
@@ -93,16 +99,18 @@ final class AcademicAssessment
 
         $stmt = $db->prepare("
             INSERT INTO academic_assessments
-            (uuid, teacher_user_id, school_id, batch_id, class_level, subject_id,
+            (uuid, teacher_user_id, school_id, course_id, folder_name, batch_id, class_level, subject_id,
              title, assessment_type, total_marks, passing_marks, duration_minutes, per_question_seconds,
              instructions, questions_json, start_date, due_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
         $stmt->execute([
             $uuid,
             $teacherId,
             $schoolId,
+            !empty($d['course_id']) ? (int)$d['course_id'] : null,
+            !empty($d['folder_name']) ? trim((string)$d['folder_name']) : null,
             !empty($d['batch_id']) ? (int)$d['batch_id'] : null,
             trim($d['class_level'] ?? ''),
             (int)$d['subject_id'],

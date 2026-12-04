@@ -139,6 +139,7 @@ $routes = [
     '/school/courses/save'       => '/views/school/aiverse_course_save.php',
     '/school/courses/delete'     => '/views/school/aiverse_course_delete.php',
     '/school/courses/unenroll'   => '/views/school/aiverse_course_unenroll.php',
+    '/school/courses/upload-quiz' => '/views/school/course_quiz_upload.php',
     '/school/bundles'            => '/views/school/aiverse_bundles.php',
     '/school/bundles/save'       => '/views/school/aiverse_bundle_save.php',
     '/school/bundles/delete'     => '/views/school/aiverse_bundle_delete.php',

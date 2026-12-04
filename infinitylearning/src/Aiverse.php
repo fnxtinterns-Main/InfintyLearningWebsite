@@ -104,6 +104,19 @@ final class Aiverse
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
 
+        // Extend aiverse_courses for QuizWiz store (school scoping, GST, active window, starring, thumbnail)
+        foreach ([
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `school_id` bigint(20) UNSIGNED DEFAULT NULL AFTER `id`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `apply_gst` tinyint(1) NOT NULL DEFAULT 0 AFTER `fee`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `active_from` date DEFAULT NULL AFTER `apply_gst`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `active_until` date DEFAULT NULL AFTER `active_from`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `is_starred` tinyint(1) NOT NULL DEFAULT 0 AFTER `badge`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `starred_at` datetime DEFAULT NULL AFTER `is_starred`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `thumbnail_url` varchar(500) DEFAULT NULL AFTER `includes`",
+        ] as $alterSql) {
+            try { $db->exec($alterSql); } catch (\Throwable $e) {}
+        }
+
         // Sync and seed curriculum courses from trial PDF
         self::syncPdfCurriculumCourses($db);
 
@@ -442,15 +455,45 @@ final class Aiverse
     // COURSES API
     // ==========================================
 
-    public static function getCourses(string $status = 'published'): array
+    public static function effectiveFee(array $course): float
+    {
+        $base = (float)($course['fee'] ?? 0.0);
+        return !empty($course['apply_gst']) ? round($base * 1.18, 2) : $base;
+    }
+
+    public static function getCourses(string $status = 'published', ?int $schoolId = null, bool $onlyStarredFifo = false, bool $onlyActiveWindow = false): array
     {
         self::ensureSchema();
         $db = Database::connect();
-        if ($status === 'all') {
-            return $db->query("SELECT * FROM `aiverse_courses` ORDER BY id ASC")->fetchAll();
+        $where = [];
+        $params = [];
+
+        if ($status !== 'all') {
+            $where[] = 'status = ?';
+            $params[] = $status;
         }
-        $stmt = $db->prepare("SELECT * FROM `aiverse_courses` WHERE status = ? ORDER BY id ASC");
-        $stmt->execute([$status]);
+        if ($schoolId !== null && $schoolId > 0) {
+            $where[] = 'school_id = ?';
+            $params[] = $schoolId;
+        } elseif ($schoolId === 0) {
+            $where[] = 'school_id IS NULL';
+        }
+        if ($onlyStarredFifo) {
+            $where[] = 'is_starred = 1';
+        }
+        if ($onlyActiveWindow) {
+            $where[] = '(active_from IS NULL OR active_from <= CURDATE())';
+            $where[] = '(active_until IS NULL OR active_until >= CURDATE())';
+        }
+
+        $sql = 'SELECT * FROM `aiverse_courses`';
+        if ($where) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+        $sql .= $onlyStarredFifo ? ' ORDER BY starred_at ASC, id ASC' : ' ORDER BY is_starred DESC, id ASC';
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 
@@ -479,39 +522,51 @@ final class Aiverse
         $level = trim($d['level'] ?? 'Beginner to Intermediate');
         $duration = trim($d['duration'] ?? '8 Weeks');
         $fee = (float)($d['fee'] ?? 0.0);
+        $applyGst = !empty($d['apply_gst']) ? 1 : 0;
+        $activeFrom = !empty($d['active_from']) ? trim((string)$d['active_from']) : null;
+        $activeUntil = !empty($d['active_until']) ? trim((string)$d['active_until']) : null;
+        $isStarred = !empty($d['is_starred']) ? 1 : 0;
+        $schoolId = !empty($d['school_id']) ? (int)$d['school_id'] : null;
         $badge = trim($d['badge'] ?? 'Featured Track');
         $overview = trim($d['overview'] ?? '');
         $curriculum = trim($d['curriculum'] ?? '');
         $outcomes = trim($d['outcomes'] ?? '');
         $prerequisites = trim($d['prerequisites'] ?? '');
         $includes = trim($d['includes'] ?? '');
+        $thumbnailUrl = trim($d['thumbnail_url'] ?? '') ?: null;
         $status = in_array($d['status'] ?? '', ['published', 'draft', 'archived'], true) ? $d['status'] : 'published';
 
         if ($id && $id > 0) {
+            $existing = self::getCourse($id);
+            $starredAt = $isStarred ? ($existing['starred_at'] ?: date('Y-m-d H:i:s')) : null;
             $stmt = $db->prepare("
                 UPDATE `aiverse_courses` SET
                     title = ?, slug = ?, tagline = ?, category = ?, level = ?,
-                    duration = ?, fee = ?, badge = ?, overview = ?, curriculum = ?,
-                    outcomes = ?, prerequisites = ?, includes = ?, status = ?
+                    duration = ?, fee = ?, apply_gst = ?, active_from = ?, active_until = ?,
+                    badge = ?, is_starred = ?, starred_at = ?, overview = ?, curriculum = ?,
+                    outcomes = ?, prerequisites = ?, includes = ?, thumbnail_url = COALESCE(?, thumbnail_url), status = ?
                 WHERE id = ?
             ");
             $stmt->execute([
                 $title, $slug, $tagline, $category, $level,
-                $duration, $fee, $badge, $overview, $curriculum,
-                $outcomes, $prerequisites, $includes, $status, $id
+                $duration, $fee, $applyGst, $activeFrom, $activeUntil,
+                $badge, $isStarred, $starredAt, $overview, $curriculum,
+                $outcomes, $prerequisites, $includes, $thumbnailUrl, $status, $id
             ]);
             return $id;
         }
 
+        $starredAt = $isStarred ? date('Y-m-d H:i:s') : null;
         $stmt = $db->prepare("
             INSERT INTO `aiverse_courses`
-            (title, slug, tagline, category, level, duration, fee, badge, overview, curriculum, outcomes, prerequisites, includes, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (school_id, title, slug, tagline, category, level, duration, fee, apply_gst, active_from, active_until, badge, is_starred, starred_at, overview, curriculum, outcomes, prerequisites, includes, thumbnail_url, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
-            $title, $slug, $tagline, $category, $level,
-            $duration, $fee, $badge, $overview, $curriculum,
-            $outcomes, $prerequisites, $includes, $status
+            $schoolId, $title, $slug, $tagline, $category, $level,
+            $duration, $fee, $applyGst, $activeFrom, $activeUntil,
+            $badge, $isStarred, $starredAt, $overview, $curriculum,
+            $outcomes, $prerequisites, $includes, $thumbnailUrl, $status
         ]);
         return (int)$db->lastInsertId();
     }

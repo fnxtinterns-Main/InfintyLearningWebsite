@@ -21,6 +21,8 @@ switch ($role) {
     case 'student':
         if (School::isAiverse((int)($user['school_id'] ?? 0))) {
             require VIEW_PATH . '/aiverse/dashboard.php';
+        } elseif (School::isQuizWiz((int)($user['school_id'] ?? 0))) {
+            require VIEW_PATH . '/quizwiz/dashboard.php';
         } else {
             require VIEW_PATH . '/student/dashboard.php';
         }

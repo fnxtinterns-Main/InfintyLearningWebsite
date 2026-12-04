@@ -118,8 +118,11 @@ $v->required('full_name', $data['full_name'], 'Full name')
   ->password('password', $data['password'])
   ->matches('password_confirm', $data['password_confirm'], $data['password']);
 
+$isQuizWiz = !empty($data['school_id']) && School::isQuizWiz((int)$data['school_id']);
 if ($role === 'student') {
-    $v->required('registration_number', $data['registration_number'], 'Registration number');
+    if (!$isAiverse && !$isQuizWiz) {
+        $v->required('registration_number', $data['registration_number'], 'Registration number');
+    }
     if ($isAiverse) {
         $v->required('state', $data['state'], 'State')
           ->required('district', $data['district'], 'District')

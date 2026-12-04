@@ -14,30 +14,34 @@ if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
     Helper::redirect('/dashboard');
 }
 
-$courses = Aiverse::getCourses('published');
-$enrolledIds = [];
+$db = Database::connect();
+$qwSchoolId = $schoolId;
+if (!$qwSchoolId) {
+    $qwSchoolId = (int)$db->query("SELECT id FROM schools WHERE UPPER(name) LIKE '%QUIZWIZ%' OR UPPER(code) = 'QUIZWIZ' LIMIT 1")->fetchColumn();
+}
 
+$courses = Aiverse::getCourses('published', $qwSchoolId ?: 0, false, true);
+$enrolledIds = [];
 try {
-    $db = Database::connect();
     $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
     $st->execute([(int)$user['id']]);
     $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
 } catch (\Throwable $e) {}
 
-$pageTitle = 'Course Store — Infinity Learning';
+$pageTitle = 'QuizWiz Store — Infinity Learning';
 require VIEW_PATH . '/layouts/header.php';
 ?>
-<section class="section-sm" style="background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%); color:#fff; padding:42px 0;">
+<section class="section-sm" style="background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%); color:#fff; padding:34px 0;">
     <div class="container">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
             <div>
-                <span class="badge" style="background:#FF7A18; color:#fff; font-weight:700; margin-bottom:10px;">QUIZWIZ &amp; AIVERSE STORE</span>
-                <h1 style="margin:0; font-size:32px; color:#fff;">Explore Courses &amp; Test Series</h1>
-                <p style="margin:8px 0 0; color:#CBD5E1; font-size:15px;">Instant enrollment with Razorpay. Access timed tests, study notes, and live classes in one dashboard.</p>
+                <span class="badge" style="background:#FF7A18; color:#fff; font-weight:700; margin-bottom:8px;">QUIZWIZ STORE</span>
+                <h1 style="margin:0; font-size:28px; color:#fff;">Courses &amp; Test Series</h1>
+                <p style="margin:6px 0 0; color:#CBD5E1; font-size:14px;">Enroll with Razorpay to unlock timed tests, folders, and instant results.</p>
             </div>
-            <div style="display:flex; gap:10px;">
-                <a href="/quizwiz/daily-quiz" class="btn btn-outline-light">⚡ Today's Daily Quiz</a>
-                <a href="/quizwiz/puzzles" class="btn btn-outline-light">🧩 Brain Puzzles</a>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/quizwiz/daily-quiz" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.35); font-weight:700;">⚡ Today's Daily Quiz</a>
+                <a href="/quizwiz/puzzles" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.35); font-weight:700;">🧩 Brain Puzzles</a>
             </div>
         </div>
     </div>
@@ -45,58 +49,59 @@ require VIEW_PATH . '/layouts/header.php';
 
 <section class="section-sm">
     <div class="container">
-        <div style="display:flex; gap:12px; margin-bottom:24px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-            <input type="text" id="courseSearch" class="form-control" placeholder="Search courses (e.g., MATH.AI, BPSC, Current Affairs)..." style="max-width:380px;" oninput="filterCourses()">
-            <div class="muted" style="font-size:14px;">Showing <strong><?= count($courses) ?></strong> published courses</div>
+        <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <input type="text" id="courseSearch" class="form-control" placeholder="Search QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
+            <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> active courses</div>
         </div>
 
         <?php if (empty($courses)): ?>
-            <div class="card" style="padding:40px; text-align:center;">
-                <h3 style="margin:0 0 8px;">No courses published yet</h3>
-                <p class="muted" style="margin:0;">School admins can publish courses from <code>/school/courses</code>.</p>
+            <div class="card" style="padding:38px; text-align:center;">
+                <h3 style="margin:0 0 8px;">No QuizWiz courses published yet</h3>
+                <p class="muted" style="margin:0;">Admins can add courses from <code>/school/courses</code>.</p>
             </div>
         <?php else: ?>
-            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:20px;">
+            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(285px, 1fr)); gap:18px;">
                 <?php foreach ($courses as $c): ?>
                     <?php
                         $cid = (int)$c['id'];
-                        $price = (float)($c['fee'] ?? $c['price'] ?? 0);
-                        $mrp = (float)($c['original_price'] ?? 0);
+                        $baseFee = (float)($c['fee'] ?? 0);
+                        $price = Aiverse::effectiveFee($c);
                         $isEnrolled = in_array($cid, $enrolledIds, true);
-                        $thumb = $c['thumbnail_url'] ?? $c['banner_url'] ?? '';
+                        $thumb = $c['thumbnail_url'] ?? '';
                     ?>
                     <div class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0;">
                         <?php if ($thumb): ?>
-                            <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:165px; object-fit:cover;">
+                            <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:145px; object-fit:cover;">
                         <?php else: ?>
-                            <div style="height:165px; background:linear-gradient(135deg,#FF7A18,#F59E0B); display:flex; align-items:center; justify-content:center; color:#fff; font-size:38px; font-weight:800;">
-                                📚
+                            <div style="height:86px; background:linear-gradient(135deg,#FF7A18,#F59E0B); display:flex; align-items:center; justify-content:space-between; padding:0 18px; color:#fff;">
+                                <span style="font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:0.04em;"><?= Helper::e($c['category'] ?? 'QuizWiz') ?></span>
+                                <span style="font-size:26px;">🎯</span>
                             </div>
                         <?php endif; ?>
-                        <div style="padding:18px; flex:1; display:flex; flex-direction:column;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                <span class="badge badge-primary"><?= Helper::e($c['category'] ?? 'Course') ?></span>
+                        <div style="padding:16px; flex:1; display:flex; flex-direction:column;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
+                                <span class="badge badge-primary"><?= Helper::e($c['duration'] ?? 'Test Series') ?></span>
                                 <?php if ($isEnrolled): ?>
                                     <span class="badge badge-success">Enrolled ✓</span>
+                                <?php elseif (!empty($c['is_starred'])): ?>
+                                    <span class="badge" style="background:#FEF3C7; color:#92400E;">⭐ Featured</span>
                                 <?php endif; ?>
                             </div>
-                            <h3 style="margin:0 0 8px; font-size:18px;"><?= Helper::e($c['title']) ?></h3>
-                            <p class="muted" style="font-size:13px; margin:0 0 16px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['description'] ?? ''), 0, 110, '...')) ?></p>
-                            <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:14px;">
+                            <h3 style="margin:0 0 6px; font-size:17px;"><?= Helper::e($c['title']) ?></h3>
+                            <p class="muted" style="font-size:13px; margin:0 0 14px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
+                            <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:12px;">
                                 <div>
                                     <?php if ($price > 0): ?>
-                                        <span style="font-size:20px; font-weight:800; color:var(--il-text);">₹<?= number_format($price, 0) ?></span>
-                                        <?php if ($mrp > $price): ?>
-                                            <span class="muted" style="text-decoration:line-through; font-size:13px; margin-left:6px;">₹<?= number_format($mrp, 0) ?></span>
+                                        <span style="font-size:19px; font-weight:800; color:var(--il-text);">₹<?= number_format($price, 2) ?></span>
+                                        <?php if (!empty($c['apply_gst'])): ?>
+                                            <div class="muted" style="font-size:10.5px;">₹<?= number_format($baseFee, 0) ?> + 18% GST</div>
                                         <?php endif; ?>
                                     <?php else: ?>
-                                        <span style="font-size:18px; font-weight:800; color:#16A34A;">FREE</span>
+                                        <span style="font-size:17px; font-weight:800; color:#16A34A;">FREE</span>
                                     <?php endif; ?>
                                 </div>
                                 <?php if ($isEnrolled): ?>
-                                    <a href="/student/assessments" class="btn btn-sm btn-outline-primary">Open Portal →</a>
-                                <?php elseif (!$user): ?>
-                                    <a href="/login?redirect=/courses" class="btn btn-sm btn-primary">Login to Enroll</a>
+                                    <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
                                 <?php elseif ($price <= 0): ?>
                                     <form method="post" action="/aiverse/enroll" style="margin:0;">
                                         <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
@@ -123,7 +128,6 @@ function filterCourses() {
         card.style.display = card.dataset.title.includes(q) ? 'flex' : 'none';
     });
 }
-
 async function buyCourse(courseId, btn) {
     const orig = btn.innerText;
     btn.disabled = true;
@@ -164,16 +168,13 @@ async function buyCourse(courseId, btn) {
                 });
                 const vData = await vRes.json();
                 if (vData.success) {
-                    window.location.reload();
+                    window.location.href = '/dashboard';
                 } else {
                     alert(vData.error || 'Verification failed');
                 }
             },
             modal: {
-                ondismiss: function () {
-                    btn.disabled = false;
-                    btn.innerText = orig;
-                }
+                ondismiss: function () { btn.disabled = false; btn.innerText = orig; }
             }
         });
         rzp.open();

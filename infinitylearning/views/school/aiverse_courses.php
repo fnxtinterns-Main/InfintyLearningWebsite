@@ -10,8 +10,9 @@ use App\Database;
 
 $schoolId = Auth::requireSchoolAdmin();
 $school = School::find($schoolId);
+$isQuizWiz = School::isQuizWiz($schoolId);
 
-$allCourses = Aiverse::getCourses('all');
+$allCourses = Aiverse::getCourses('all', $isQuizWiz ? $schoolId : 0);
 $allEnrollments = Aiverse::getAllEnrollments();
 
 // Group enrollments by course_id
@@ -57,11 +58,11 @@ require VIEW_PATH . '/layouts/header.php';
 
         <div class="dashboard-header" style="flex-wrap:wrap; gap:16px;">
             <div>
-                <span class="kicker">🤖 AIVERSE CURRICULUM</span>
-                <h1 style="margin:2px 0 0;">AI Courses &amp; Curriculum</h1>
-                <p class="muted">Publish new AI programs, edit course modules, configure fees, and manage enrolled scholars.</p>
+                <span class="kicker"><?= $isQuizWiz ? '⚡ QUIZWIZ STORE' : '🤖 AIVERSE CURRICULUM' ?></span>
+                <h1 style="margin:2px 0 0;"><?= $isQuizWiz ? 'QuizWiz Courses &amp; Test Series' : 'AI Courses &amp; Curriculum' ?></h1>
+                <p class="muted"><?= $isQuizWiz ? 'Create store courses with GST, active dates, starred dashboard order, and multi-file quiz folders.' : 'Publish new AI programs, edit course modules, configure fees, and manage enrolled scholars.' ?></p>
             </div>
-            <button type="button" class="btn btn-primary" onclick="openCourseModal(null)">+ Publish New AI Course</button>
+            <button type="button" class="btn btn-primary" onclick="openCourseModal(null)"><?= $isQuizWiz ? '+ Add New Course' : '+ Publish New AI Course' ?></button>
         </div>
 
         <?php if ($msg = Session::flash('success')): ?>
@@ -114,13 +115,16 @@ require VIEW_PATH . '/layouts/header.php';
                                 <?php $count = $enrollCounts[(int)$c['id']] ?? 0; ?>
                                 <tr style="border-bottom:1px solid var(--il-border);">
                                     <td style="padding:12px 14px; max-width:280px;">
-                                        <strong><?= Helper::e($c['title']) ?></strong>
+                                        <strong><?= !empty($c['is_starred']) ? '⭐ ' : '' ?><?= Helper::e($c['title']) ?></strong>
                                         <?php if (!empty($c['badge'])): ?>
                                             <span class="badge badge-primary" style="font-size:9.5px; padding:2px 6px; margin-left:4px;"><?= Helper::e($c['badge']) ?></span>
                                         <?php endif; ?>
                                         <div class="muted" style="font-size:11.5px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                             <?= Helper::e($c['tagline'] ?: $c['overview']) ?>
                                         </div>
+                                        <?php if (!empty($c['active_from']) || !empty($c['active_until'])): ?>
+                                            <div class="muted" style="font-size:10.5px;">Active: <?= Helper::e($c['active_from'] ?: 'Now') ?> → <?= Helper::e($c['active_until'] ?: 'Always') ?></div>
+                                        <?php endif; ?>
                                     </td>
                                     <td style="padding:12px 14px; white-space:nowrap;">
                                         <?= Helper::e($c['level'] ?? 'All Levels') ?>
@@ -129,7 +133,10 @@ require VIEW_PATH . '/layouts/header.php';
                                         <?= Helper::e($c['duration'] ?? '8 Weeks') ?>
                                     </td>
                                     <td style="padding:12px 14px; font-family:'JetBrains Mono', monospace; font-weight:800; color:var(--il-primary); white-space:nowrap;">
-                                        ₹<?= number_format((float)$c['fee'], 2) ?>
+                                        ₹<?= number_format(Aiverse::effectiveFee($c), 2) ?>
+                                        <?php if (!empty($c['apply_gst'])): ?>
+                                            <div class="muted" style="font-size:10px; font-weight:600;">₹<?= number_format((float)$c['fee'], 0) ?> + 18% GST</div>
+                                        <?php endif; ?>
                                     </td>
                                     <td style="padding:12px 14px; white-space:nowrap;">
                                         <?php if ($count > 0): ?>
@@ -147,6 +154,9 @@ require VIEW_PATH . '/layouts/header.php';
                                     </td>
                                     <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
                                         <div style="display:flex; justify-content:flex-end; gap:6px; align-items:center;">
+                                            <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openCourseFolderModal(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
+                                                📂 Quizzes
+                                            </button>
                                             <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)">
                                                 ✏️ Edit
                                             </button>
@@ -195,7 +205,7 @@ require VIEW_PATH . '/layouts/header.php';
 
         <h2 id="modalHeading" style="font-size:1.45rem; margin:0 0 16px;">Publish New AI Course</h2>
 
-        <form method="POST" action="/school/courses/save">
+        <form method="POST" action="/school/courses/save" enctype="multipart/form-data">
             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
             <input type="hidden" name="course_id" id="editCourseId" value="">
 
@@ -239,12 +249,31 @@ require VIEW_PATH . '/layouts/header.php';
 
             <div class="grid grid-3" style="gap:14px; margin-bottom:14px;">
                 <div>
-                    <label class="label">Course Fee (₹) *</label>
-                    <input type="number" step="0.01" name="fee" id="inpFee" class="form-control" required placeholder="4999.00">
+                    <label class="label">Base Fee (₹) *</label>
+                    <input type="number" step="0.01" name="fee" id="inpFee" class="form-control" required placeholder="4999.00" oninput="updateGstPreview()">
+                    <label style="display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                        <input type="checkbox" name="apply_gst" id="inpApplyGst" value="1" onchange="updateGstPreview()">
+                        Add 18% GST (<span id="gstPreviewText">₹0.00</span>)
+                    </label>
                 </div>
                 <div>
+                    <label class="label">Active From</label>
+                    <input type="date" name="active_from" id="inpActiveFrom" class="form-control">
+                </div>
+                <div>
+                    <label class="label">Active Until</label>
+                    <input type="date" name="active_until" id="inpActiveUntil" class="form-control">
+                </div>
+            </div>
+
+            <div class="grid grid-3" style="gap:14px; margin-bottom:14px;">
+                <div>
                     <label class="label">Badge Tag</label>
-                    <input type="text" name="badge" id="inpBadge" class="form-control" placeholder="e.g. Featured Track, Trending, Popular">
+                    <input type="text" name="badge" id="inpBadge" class="form-control" placeholder="e.g. Featured Track, Popular">
+                </div>
+                <div>
+                    <label class="label">Course Thumbnail</label>
+                    <input type="file" name="thumbnail" accept="image/*" class="form-control" style="font-size:12px;">
                 </div>
                 <div>
                     <label class="label">Publish Status</label>
@@ -254,6 +283,13 @@ require VIEW_PATH . '/layouts/header.php';
                         <option value="archived">Archived</option>
                     </select>
                 </div>
+            </div>
+
+            <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:10px 14px; margin-bottom:14px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:#92400E; cursor:pointer; margin:0;">
+                    <input type="checkbox" name="is_starred" id="inpIsStarred" value="1">
+                    ⭐ Star / Feature this course (Appears on Student Dashboard in FIFO order)
+                </label>
             </div>
 
             <div style="margin-bottom:14px;">
@@ -373,6 +409,10 @@ function openCourseModal(course) {
         document.getElementById('inpLevel').value = course.level || 'Beginner to Intermediate';
         document.getElementById('inpDuration').value = course.duration || '8 Weeks';
         document.getElementById('inpFee').value = course.fee || '0';
+        document.getElementById('inpApplyGst').checked = parseInt(course.apply_gst || 0, 10) === 1;
+        document.getElementById('inpActiveFrom').value = course.active_from || '';
+        document.getElementById('inpActiveUntil').value = course.active_until || '';
+        document.getElementById('inpIsStarred').checked = parseInt(course.is_starred || 0, 10) === 1;
         document.getElementById('inpBadge').value = course.badge || '';
         document.getElementById('inpStatus').value = course.status || 'published';
         document.getElementById('inpOverview').value = course.overview || '';
@@ -391,6 +431,10 @@ function openCourseModal(course) {
         document.getElementById('inpLevel').value = 'Beginner to Intermediate';
         document.getElementById('inpDuration').value = '8 Weeks';
         document.getElementById('inpFee').value = '4999.00';
+        document.getElementById('inpApplyGst').checked = false;
+        document.getElementById('inpActiveFrom').value = '';
+        document.getElementById('inpActiveUntil').value = '';
+        document.getElementById('inpIsStarred').checked = false;
         document.getElementById('inpBadge').value = 'Featured Track';
         document.getElementById('inpStatus').value = 'published';
         document.getElementById('inpOverview').value = '';
@@ -399,7 +443,15 @@ function openCourseModal(course) {
         document.getElementById('inpPrerequisites').value = 'Curiosity and interest in Artificial Intelligence.';
         document.getElementById('inpIncludes').value = 'Live Classes, Verified Certificate, Capstone Project';
     }
+    updateGstPreview();
     document.getElementById('courseEditModal').style.display = 'flex';
+}
+
+function updateGstPreview() {
+    var base = parseFloat(document.getElementById('inpFee').value || '0') || 0;
+    var gst = document.getElementById('inpApplyGst').checked;
+    var total = gst ? (base * 1.18) : base;
+    document.getElementById('gstPreviewText').innerText = 'Total: ₹' + total.toFixed(2);
 }
 
 function closeCourseModal() {
@@ -413,7 +465,128 @@ window.addEventListener('click', function(e) {
     if (e.target === document.getElementById('scholarsModal')) {
         closeScholarsModal();
     }
+    if (e.target === document.getElementById('courseFolderModal')) {
+        closeCourseFolderModal();
+    }
 });
+</script>
+
+<!-- COURSE FOLDERS & MULTI-FILE NOV 6TH QUIZ UPLOAD MODAL -->
+<div id="courseFolderModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow-y:auto; backdrop-filter:blur(4px);">
+    <div style="background:#fff; border:1px solid var(--il-border); border-radius:18px; max-width:720px; width:100%; max-height:calc(100vh - 104px); overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:26px;">
+        <button type="button" onclick="closeCourseFolderModal()" style="position:absolute; top:18px; right:18px; background:#f1f5f9; border:none; width:32px; height:32px; border-radius:50%; font-size:18px; cursor:pointer;">&times;</button>
+        <h2 id="cfModalTitle" style="margin:0 0 6px; font-size:1.3rem;">📂 Manage Course Folders &amp; Quizzes</h2>
+        <p class="muted" style="font-size:12.5px; margin:0 0 16px;">Add multiple Nov 6th Template files (.docx / .csv) to any new or existing folder with per-exam &amp; per-question timers.</p>
+
+        <form id="courseFolderForm" onsubmit="handleCourseFolderUpload(event)">
+            <input type="hidden" id="cfCourseId" value="">
+            <div class="grid grid-3" style="gap:12px; margin-bottom:14px;">
+                <div>
+                    <label class="label">Folder Name *</label>
+                    <input type="text" id="cfFolderName" list="cfFolderSuggestions" class="form-control" required value="General" placeholder="e.g. Current Affairs">
+                    <datalist id="cfFolderSuggestions"></datalist>
+                </div>
+                <div>
+                    <label class="label">Timer per Exam (Mins)</label>
+                    <input type="number" id="cfDurationMin" class="form-control" value="30" min="0">
+                </div>
+                <div>
+                    <label class="label">Timer per Question (Secs)</label>
+                    <input type="number" id="cfPerQSec" class="form-control" value="30" min="0">
+                </div>
+            </div>
+
+            <div style="background:#FFFBEB; border:2px dashed #F59E0B; border-radius:12px; padding:18px; text-align:center; margin-bottom:14px;">
+                <strong style="color:#92400E; display:block; margin-bottom:4px;">Select Multiple Template Files (.docx / .csv)</strong>
+                <span class="muted" style="font-size:12px; display:block; margin-bottom:10px;">
+                    <a href="/downloads/Nov6_QuizWiz_Format_Template.docx" download style="color:#B45309; font-weight:700;">Download Word Template</a> ·
+                    <a href="/downloads/Nov6_QuizWiz_Format_Template.csv" download style="color:#B45309; font-weight:700;">Download CSV Template</a>
+                </span>
+                <input type="file" id="cfQuizFiles" accept=".docx,.csv" multiple required class="form-control" style="max-width:340px; margin:0 auto;">
+            </div>
+
+            <div id="cfStatusMsg" style="font-size:13px; margin-bottom:12px;"></div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-secondary" onclick="closeCourseFolderModal()">Close</button>
+                <button type="submit" id="cfSubmitBtn" class="btn btn-primary">⚡ Upload Quizzes to Folder</button>
+            </div>
+        </form>
+
+        <div style="margin-top:20px; border-top:1px solid var(--il-border); padding-top:14px;">
+            <h4 style="margin:0 0 10px; font-size:14px;">Existing Folders &amp; Quizzes</h4>
+            <div id="cfExistingList" class="muted" style="font-size:13px;">Loading...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function openCourseFolderModal(courseId, courseTitle) {
+    const m = document.getElementById('courseFolderModal');
+    if (m.parentElement !== document.body) document.body.appendChild(m);
+    document.getElementById('cfCourseId').value = courseId;
+    document.getElementById('cfModalTitle').innerText = '📂 Folders & Quizzes: ' + courseTitle;
+    document.getElementById('cfStatusMsg').innerHTML = '';
+    m.style.display = 'flex';
+    await loadCourseFolders(courseId);
+}
+function closeCourseFolderModal() {
+    document.getElementById('courseFolderModal').style.display = 'none';
+}
+async function loadCourseFolders(courseId) {
+    const listEl = document.getElementById('cfExistingList');
+    const dl = document.getElementById('cfFolderSuggestions');
+    try {
+        const res = await fetch('/school/courses/upload-quiz?course_id=' + courseId);
+        const data = await res.json();
+        dl.innerHTML = (data.folders || []).map(f => `<option value="${escapeHtml(f)}">`).join('');
+        if (!data.quizzes || !data.quizzes.length) {
+            listEl.innerHTML = 'No quizzes uploaded to this course yet.';
+            return;
+        }
+        listEl.innerHTML = data.quizzes.map(q => `
+            <div style="display:flex; justify-content:space-between; padding:8px 10px; border:1px solid var(--il-border); border-radius:8px; margin-bottom:6px; background:#F8FAFC;">
+                <div><strong>${escapeHtml(q.folder_name || 'General')}</strong> / ${escapeHtml(q.title)}</div>
+                <div class="muted" style="font-size:12px;">Exam: ${q.duration_minutes}m · Per-Q: ${q.per_question_seconds}s · ${q.total_marks} pts</div>
+            </div>
+        `).join('');
+    } catch (e) {
+        listEl.innerHTML = 'Could not load folders.';
+    }
+}
+async function handleCourseFolderUpload(e) {
+    e.preventDefault();
+    const btn = document.getElementById('cfSubmitBtn');
+    const msg = document.getElementById('cfStatusMsg');
+    const files = document.getElementById('cfQuizFiles').files;
+    if (!files.length) return;
+
+    const fd = new FormData();
+    fd.append('csrf', '<?= Helper::e(Session::csrfToken()) ?>');
+    fd.append('course_id', document.getElementById('cfCourseId').value);
+    fd.append('folder_name', document.getElementById('cfFolderName').value);
+    fd.append('duration_minutes', document.getElementById('cfDurationMin').value);
+    fd.append('per_question_seconds', document.getElementById('cfPerQSec').value);
+    for (let i = 0; i < files.length; i++) {
+        fd.append('quiz_files[]', files[i]);
+    }
+
+    btn.disabled = true;
+    msg.innerHTML = '<span style="color:#D97706;">Uploading &amp; parsing template files...</span>';
+    try {
+        const res = await fetch('/school/courses/upload-quiz', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) {
+            msg.innerHTML = `<span style="color:#16A34A; font-weight:700;">✅ Added ${data.quizzes_created} quiz(zes) (${data.total_questions} questions) to folder "${escapeHtml(data.folder)}"!</span>`;
+            document.getElementById('cfQuizFiles').value = '';
+            await loadCourseFolders(document.getElementById('cfCourseId').value);
+        } else {
+            msg.innerHTML = `<span style="color:#DC2626;">❌ ${escapeHtml(data.error || 'Upload failed')}</span>`;
+        }
+    } catch (err) {
+        msg.innerHTML = '<span style="color:#DC2626;">Network error uploading files.</span>';
+    }
+    btn.disabled = false;
+}
 </script>
 
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>
