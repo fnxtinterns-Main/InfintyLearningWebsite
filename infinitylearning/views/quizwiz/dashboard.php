@@ -10,6 +10,8 @@ Auth::requireRole('student');
 $user = Auth::user();
 $studentId = (int)$user['id'];
 $schoolId  = (int)($user['school_id'] ?? 0);
+$student   = Auth::findStudentByUserId($studentId);
+$displayName = trim((string)($student['full_name'] ?? '')) ?: $user['email'];
 
 AcademicAssessment::ensureTable();
 $db = Database::connect();
@@ -89,7 +91,7 @@ require VIEW_PATH . '/layouts/header.php';
         <div class="dashboard-header" style="margin-bottom:20px;">
             <div>
                 <span class="kicker">⚡ QUIZWIZ STUDENT PORTAL</span>
-                <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($user['email']) ?></h1>
+                <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($displayName) ?></h1>
                 <p class="muted">Featured courses (FIFO), your quiz progress, course leaderboards, and free daily quizzes.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
