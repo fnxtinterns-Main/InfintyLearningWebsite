@@ -126,15 +126,37 @@ function pickDq(choice, btn) {
     dqAnswered = true;
     clearInterval(dqTimerId);
     const item = dqData[dqIdx];
-    const ok = choice && choice.toLowerCase() === String(item.answer).toLowerCase();
+    const ok = Boolean(choice && String(choice).trim().toLowerCase() === String(item.answer || '').trim().toLowerCase());
     if (ok) dqScore++;
     document.getElementById('dqScore').textContent = `Score: ${dqScore}`;
+
+    // Highlight selected & correct option buttons directly
+    const allBtns = Array.from(document.querySelectorAll('#dqOptions button'));
+    allBtns.forEach(b => {
+        b.disabled = true;
+        const optText = b.textContent.replace(/^[A-Z]\.\s*/, '').trim().toLowerCase();
+        if (optText === String(item.answer || '').trim().toLowerCase()) {
+            b.style.background = '#DCFCE7';
+            b.style.borderColor = '#16A34A';
+            b.style.color = '#166534';
+            b.style.fontWeight = '700';
+        }
+    });
+    if (btn && !ok) {
+        btn.style.background = '#FEE2E2';
+        btn.style.borderColor = '#DC2626';
+        btn.style.color = '#991B1B';
+    }
+
     const fb = document.getElementById('dqFeedback');
-    fb.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+    fb.style.cssText = ok
+        ? 'margin-top:14px; padding:12px 16px; border-radius:10px; background:#DCFCE7; border:1px solid #86EFAC; color:#166534; display:block;'
+        : 'margin-top:14px; padding:12px 16px; border-radius:10px; background:#FEE2E2; border:1px solid #FCA5A5; color:#991B1B; display:block;';
     fb.innerHTML = (ok ? '✅ Correct! ' : `❌ Correct answer: <strong>${item.answer}</strong>. `) + (item.explanation || '');
-    fb.style.display = 'block';
-    document.getElementById('dqNextBtn').style.display = 'inline-block';
-    document.getElementById('dqNextBtn').textContent = (dqIdx < dqData.length - 1) ? 'Next Question →' : 'See Result →';
+
+    const nextBtn = document.getElementById('dqNextBtn');
+    nextBtn.style.display = 'inline-block';
+    nextBtn.textContent = (dqIdx < dqData.length - 1) ? 'Next Question →' : 'See Result →';
 }
 
 function nextDq() {
