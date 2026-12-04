@@ -181,8 +181,8 @@ require VIEW_PATH . '/layouts/header.php';
 </div>
 
 <!-- MANAGE / REMOVE ENROLLED SCHOLARS MODAL -->
-<div id="scholarsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px; overflow-y:auto; backdrop-filter:blur(4px);">
-    <div style="background:var(--surface-0); border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:28px;">
+<div id="scholarsModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow:hidden; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#ffffff; border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:28px;">
         
         <button type="button" onclick="closeScholarsModal()" style="position:absolute; top:20px; right:20px; background:var(--surface-2); border:none; width:34px; height:34px; border-radius:50%; font-size:18px; cursor:pointer; color:var(--il-text); display:flex; align-items:center; justify-content:center;">&times;</button>
 
@@ -198,8 +198,8 @@ require VIEW_PATH . '/layouts/header.php';
 </div>
 
 <!-- PUBLISH / EDIT COURSE MODAL -->
-<div id="courseEditModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:16px; overflow-y:auto; backdrop-filter:blur(4px);">
-    <div style="background:var(--surface-0); border:1px solid var(--il-border); border-radius:18px; max-width:740px; width:100%; max-height:92vh; overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:28px;">
+<div id="courseEditModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow:hidden; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#ffffff; border:1px solid var(--il-border); border-radius:18px; max-width:740px; width:100%; max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:28px;">
         
         <button type="button" onclick="closeCourseModal()" style="position:absolute; top:20px; right:20px; background:var(--surface-2); border:none; width:34px; height:34px; border-radius:50%; font-size:18px; cursor:pointer; color:var(--il-text); display:flex; align-items:center; justify-content:center;">&times;</button>
 
@@ -385,11 +385,17 @@ function viewCourseScholars(courseId, courseTitle) {
         container.innerHTML = html;
     }
 
-    document.getElementById('scholarsModal').style.display = 'flex';
+    const sm = document.getElementById('scholarsModal');
+    if (sm.parentElement !== document.body) document.body.appendChild(sm);
+    sm.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 }
 
 function closeScholarsModal() {
     document.getElementById('scholarsModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 
 function escapeHtml(text) {
@@ -444,7 +450,11 @@ function openCourseModal(course) {
         document.getElementById('inpIncludes').value = 'Live Classes, Verified Certificate, Capstone Project';
     }
     updateGstPreview();
-    document.getElementById('courseEditModal').style.display = 'flex';
+    const cm = document.getElementById('courseEditModal');
+    if (cm.parentElement !== document.body) document.body.appendChild(cm);
+    cm.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 }
 
 function updateGstPreview() {
@@ -456,6 +466,8 @@ function updateGstPreview() {
 
 function closeCourseModal() {
     document.getElementById('courseEditModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 
 window.addEventListener('click', function(e) {
@@ -527,10 +539,14 @@ async function openCourseFolderModal(courseId, courseTitle) {
     document.getElementById('cfModalTitle').innerText = '📂 Folders & Quizzes: ' + courseTitle;
     document.getElementById('cfStatusMsg').innerHTML = '';
     m.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     await loadCourseFolders(courseId);
 }
 function closeCourseFolderModal() {
     document.getElementById('courseFolderModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 async function loadCourseFolders(courseId) {
     const listEl = document.getElementById('cfExistingList');
