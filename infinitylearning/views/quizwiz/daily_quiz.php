@@ -67,7 +67,7 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
             <h2 id="dqQuestion" style="margin:0 0 18px; font-size:20px;"></h2>
             <div id="dqOptions" style="display:grid; gap:10px;"></div>
-            <div id="dqFeedback" style="margin-top:14px; display:none;" class="alert"></div>
+            <div id="dqFeedback" style="margin-top:14px; display:none;"></div>
             <div style="margin-top:18px; text-align:right;">
                 <button id="dqNextBtn" class="btn btn-primary" style="display:none;" onclick="nextDq()">Next Question →</button>
             </div>
@@ -103,8 +103,7 @@ function renderDq() {
     item.options.forEach((opt, i) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn btn-outline-secondary';
-        btn.style.cssText = 'text-align:left; justify-content:flex-start; padding:12px 16px;';
+        btn.style.cssText = 'text-align:left; justify-content:flex-start; padding:12px 16px; border:1px solid var(--il-border); background:#fff; color:var(--il-text); border-radius:10px; cursor:pointer; font-size:15px; width:100%;';
         btn.textContent = String.fromCharCode(65 + i) + '. ' + opt;
         btn.onclick = () => pickDq(opt, btn);
         optsEl.appendChild(btn);
