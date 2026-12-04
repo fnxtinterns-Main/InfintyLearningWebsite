@@ -190,13 +190,25 @@ final class AcademicAssessment
         self::ensureTable();
         $db = Database::connect();
 
-        // Find student batches
+        // Find student school & batches
+        $uStmt = $db->prepare("SELECT school_id FROM users WHERE id = ? LIMIT 1");
+        $uStmt->execute([$studentId]);
+        $studentSchoolId = $uStmt->fetchColumn();
+        $studentSchoolId = $studentSchoolId ? (int)$studentSchoolId : null;
+
         $batchIds = $db->query("
             SELECT batch_id FROM batch_students WHERE student_user_id = " . (int)$studentId
         )->fetchAll(PDO::FETCH_COLUMN) ?: [];
 
         $where = ['a.status = "published"'];
         $params = [];
+
+        if ($studentSchoolId) {
+            $where[] = 'a.school_id = ?';
+            $params[] = $studentSchoolId;
+        } else {
+            $where[] = 'a.school_id IS NULL';
+        }
 
         if (!empty($batchIds)) {
             $inBatches = implode(',', array_map('intval', $batchIds));
@@ -217,7 +229,7 @@ final class AcademicAssessment
         ";
 
         $stmt = $db->prepare($sql);
-        $stmt->execute([$studentId]);
+        $stmt->execute(array_merge([$studentId], $params));
         return $stmt->fetchAll();
     }
 
