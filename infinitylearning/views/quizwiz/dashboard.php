@@ -2,6 +2,7 @@
 use App\Auth;
 use App\Helper;
 use App\Aiverse;
+use App\AcademicAssessment;
 use App\Database;
 use App\Session;
 
@@ -10,6 +11,7 @@ $user = Auth::user();
 $studentId = (int)$user['id'];
 $schoolId  = (int)($user['school_id'] ?? 0);
 
+AcademicAssessment::ensureTable();
 $db = Database::connect();
 
 // Only Starred / Featured courses in FIFO order (first starred, first shown)
