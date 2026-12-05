@@ -399,7 +399,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Expose dropQuestionOnBoard for Question Bank integration
     window.dropQuestionOnBoard = function(q) {
-        const isDark = gridSelect && gridSelect.value === 'dark';
+        const gridEl = document.getElementById('wb-grid-select');
+        const isDark = gridEl && gridEl.value === 'dark';
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1.0;
