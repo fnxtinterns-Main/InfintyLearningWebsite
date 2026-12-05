@@ -25,6 +25,7 @@ $signature = trim((string)($data['razorpay_signature'] ?? ''));
 $feeId     = !empty($data['fee_id']) ? (int)$data['fee_id'] : 0;
 $courseId  = !empty($data['course_id']) ? (int)$data['course_id'] : 0;
 $bundleId  = !empty($data['bundle_id']) ? (int)$data['bundle_id'] : 0;
+$chapterId = !empty($data['chapter_id']) ? (int)$data['chapter_id'] : 0;
 $amount    = !empty($data['amount']) ? (float)$data['amount'] : 0.0;
 
 if (empty($orderId) || empty($paymentId)) {
@@ -48,12 +49,13 @@ try {
         'fee_id'    => $feeId,
         'course_id' => $courseId,
         'bundle_id' => $bundleId,
+        'chapter_id' => $chapterId,
         'amount'    => $amount
     ]);
 
     $receiptNumber = $result['receipt_number'] ?? ('REC-RZP-' . substr($paymentId, -8));
     $finalAmount   = (float)($result['amount'] ?? $amount);
-    $redirectUrl   = ($courseId > 0 || $bundleId > 0) ? '/dashboard' : '/student/fees';
+    $redirectUrl   = ($courseId > 0 || $bundleId > 0 || $chapterId > 0) ? '/dashboard' : '/student/fees';
 
     Session::flash('success', "Payment of ₹" . number_format($finalAmount, 2) . " successful via Razorpay! Receipt issued: " . $receiptNumber);
 

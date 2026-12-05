@@ -349,11 +349,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const opt = schoolSelect.options[schoolSelect.selectedIndex];
         const isAiverse = opt && (opt.getAttribute('data-is-aiverse') === '1' || opt.text.toUpperCase().includes('AIVERSE'));
         const isQuizWiz = opt && opt.text.toUpperCase().includes('QUIZWIZ');
+        const isMathAI  = opt && opt.text.toUpperCase().replace(/\./g, '').includes('MATHAI');
         const regGroup = document.getElementById('regNumberGroup');
         const regInput = document.getElementById('regNumberInput');
 
         if (regGroup && regInput) {
-            if (isAiverse || isQuizWiz) {
+            if (isAiverse || isQuizWiz || isMathAI) {
                 regGroup.style.display = 'none';
                 regInput.removeAttribute('required');
             } else {

@@ -12,10 +12,22 @@ if (!$schoolId && isset($school) && !empty($school['id'])) {
 }
 $isAiverseSidebar = !empty($isAiverse) || School::isAiverse($schoolId) || str_contains($path, '/courses') || str_contains($path, '/bundles') || str_contains($path, '/banners');
 $isQuizWizSidebar = School::isQuizWiz($schoolId);
+$isMathAISidebar = School::isMathAI($schoolId);
 ?>
 <aside class="admin-side">
     <a href="/school"<?= $active('/school') ?>><span class="ico">📊</span> Dashboard</a>
-    <?php if ($isQuizWizSidebar): ?>
+    <?php if ($isMathAISidebar): ?>
+        <a href="/school/batches"<?= $active('/school/batches') ?>><span class="ico">🎓</span> Batches</a>
+        <a href="/school/courses"<?= $active('/school/courses') ?>><span class="ico">📐</span> Courses &amp; Chapter Tickets</a>
+        <a href="/school/questions"<?= $active('/school/questions') ?>><span class="ico">❓</span> Upload Questions</a>
+        <a href="/school/assessments"<?= $active('/school/assessments') ?>><span class="ico">⏱️</span> Revision Tests</a>
+        <a href="/whiteboard"<?= $active('/whiteboard') ?>><span class="ico">🎨</span> Live Whiteboard</a>
+        <a href="/school/fees"<?= $active('/school/fees') ?>><span class="ico">💳</span> Payments &amp; Fees</a>
+        <a href="/school/teachers"<?= $active('/school/teachers') ?>><span class="ico">👩‍🏫</span> Teachers</a>
+        <a href="/school/students"<?= $active('/school/students') ?>><span class="ico">👩‍🎓</span> Students</a>
+        <a href="/school/results"<?= $active('/school/results') ?>><span class="ico">🏆</span> Results &amp; Analytics</a>
+        <a href="/school/branding"<?= $active('/school/branding') ?>><span class="ico">🎨</span> Branding</a>
+    <?php elseif ($isQuizWizSidebar): ?>
         <a href="/school/questions"<?= $active('/school/questions') ?>><span class="ico">❓</span> Upload Quiz / Q-Bank</a>
         <a href="/school/question-paper"<?= $active('/school/question-paper') ?>><span class="ico">📄</span> Question Papers</a>
         <a href="/school/assessments"<?= $active('/school/assessments') ?>><span class="ico">⏱️</span> Timed Tests</a>

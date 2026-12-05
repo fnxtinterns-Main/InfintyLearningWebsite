@@ -131,9 +131,10 @@ if ($action === 'verify') {
 
             if ($hasRegNo) {
                 $cols[] = 'registration_number';
+                $regPrefix = School::isQuizWiz((int)$schoolId) ? 'QW-' : (School::isMathAI((int)$schoolId) ? 'MAI-' : 'AIV-');
                 $autoStudentReg = !empty($data['registration_number'])
                     ? $data['registration_number']
-                    : ((School::isQuizWiz((int)$schoolId) ? 'QW-' : 'AIV-') . date('Y') . '-' . str_pad((string)$userId, 4, '0', STR_PAD_LEFT));
+                    : ($regPrefix . date('Y') . '-' . str_pad((string)$userId, 4, '0', STR_PAD_LEFT));
                 $vals[] = $autoStudentReg;
             }
 

@@ -104,7 +104,7 @@ final class Aiverse
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
 
-        // Extend aiverse_courses for QuizWiz store (school scoping, GST, active window, starring, thumbnail)
+        // Extend aiverse_courses for QuizWiz/mathAI store (school scoping, GST, active window, starring, thumbnail)
         foreach ([
             "ALTER TABLE `aiverse_courses` ADD COLUMN `school_id` bigint(20) UNSIGNED DEFAULT NULL AFTER `id`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `apply_gst` tinyint(1) NOT NULL DEFAULT 0 AFTER `fee`",
@@ -116,6 +116,39 @@ final class Aiverse
         ] as $alterSql) {
             try { $db->exec($alterSql); } catch (\Throwable $e) {}
         }
+
+        // Chapter tickets & per-chapter enrollments (mathAI)
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `course_chapters` (
+              `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+              `course_id` int(11) UNSIGNED NOT NULL,
+              `school_id` bigint(20) UNSIGNED DEFAULT NULL,
+              `teacher_user_id` bigint(20) UNSIGNED DEFAULT NULL,
+              `title` varchar(255) NOT NULL,
+              `description` text DEFAULT NULL,
+              `class_date` varchar(60) DEFAULT NULL,
+              `ticket_price` decimal(10,2) NOT NULL DEFAULT 0.00,
+              `assessment_id` bigint(20) UNSIGNED DEFAULT NULL,
+              `display_order` int(11) NOT NULL DEFAULT 0,
+              `created_at` datetime DEFAULT current_timestamp(),
+              PRIMARY KEY (`id`),
+              KEY `idx_cc_course` (`course_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `chapter_enrollments` (
+              `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+              `student_user_id` bigint(20) UNSIGNED NOT NULL,
+              `chapter_id` int(11) UNSIGNED NOT NULL,
+              `course_id` int(11) UNSIGNED NOT NULL,
+              `amount_paid` decimal(10,2) NOT NULL DEFAULT 0.00,
+              `payment_id` varchar(100) DEFAULT NULL,
+              `created_at` datetime DEFAULT current_timestamp(),
+              PRIMARY KEY (`id`),
+              UNIQUE KEY `uk_ce_student_chapter` (`student_user_id`, `chapter_id`),
+              KEY `idx_ce_student` (`student_user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
 
         // Sync and seed curriculum courses from trial PDF
         self::syncPdfCurriculumCourses($db);
@@ -459,6 +492,60 @@ final class Aiverse
     {
         $base = (float)($course['fee'] ?? 0.0);
         return !empty($course['apply_gst']) ? round($base * 1.18, 2) : $base;
+    }
+
+    public static function getCourseChapters(int $courseId): array
+    {
+        self::ensureSchema();
+        $db = Database::connect();
+        $stmt = $db->prepare("
+            SELECT ch.*, aa.title AS assessment_title, aa.duration_minutes, aa.per_question_seconds
+            FROM course_chapters ch
+            LEFT JOIN academic_assessments aa ON aa.id = ch.assessment_id
+            WHERE ch.course_id = ?
+            ORDER BY ch.display_order ASC, ch.id ASC
+        ");
+        $stmt->execute([$courseId]);
+        return $stmt->fetchAll();
+    }
+
+    public static function saveChapter(array $d): int
+    {
+        self::ensureSchema();
+        $db = Database::connect();
+        $stmt = $db->prepare("
+            INSERT INTO course_chapters (course_id, school_id, teacher_user_id, title, description, class_date, ticket_price, assessment_id, display_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            (int)$d['course_id'],
+            !empty($d['school_id']) ? (int)$d['school_id'] : null,
+            !empty($d['teacher_user_id']) ? (int)$d['teacher_user_id'] : null,
+            trim((string)$d['title']),
+            trim((string)($d['description'] ?? '')),
+            trim((string)($d['class_date'] ?? '')) ?: null,
+            (float)($d['ticket_price'] ?? 0.0),
+            !empty($d['assessment_id']) ? (int)$d['assessment_id'] : null,
+            (int)($d['display_order'] ?? 0),
+        ]);
+        return (int)$db->lastInsertId();
+    }
+
+    public static function enrollChapter(int $studentUserId, int $chapterId, float $amountPaid = 0.0, string $paymentId = ''): void
+    {
+        self::ensureSchema();
+        $db = Database::connect();
+        $cStmt = $db->prepare("SELECT course_id, school_id, title FROM course_chapters WHERE id = ? LIMIT 1");
+        $cStmt->execute([$chapterId]);
+        $ch = $cStmt->fetch();
+        if (!$ch) return;
+
+        $ins = $db->prepare("
+            INSERT INTO chapter_enrollments (student_user_id, chapter_id, course_id, amount_paid, payment_id)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE amount_paid = VALUES(amount_paid), payment_id = VALUES(payment_id)
+        ");
+        $ins->execute([$studentUserId, $chapterId, (int)$ch['course_id'], $amountPaid, $paymentId]);
     }
 
     public static function getCourses(string $status = 'published', ?int $schoolId = null, bool $onlyStarredFifo = false, bool $onlyActiveWindow = false): array

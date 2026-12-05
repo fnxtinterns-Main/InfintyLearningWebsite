@@ -9,8 +9,15 @@ use App\Session;
 use App\Uploader;
 
 Session::start();
-$schoolId = Auth::requireSchoolAdmin();
+Auth::requireRole('admin', 'teacher');
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : 0;
 $isQuizWiz = School::isQuizWiz($schoolId);
+$isMathAI = School::isMathAI($schoolId);
+if (($user['role'] ?? '') === 'teacher' && !$isMathAI) {
+    http_response_code(403);
+    die('Access denied.');
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Helper::redirect('/school/courses');
@@ -23,7 +30,7 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 
 $courseId = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
 $data = $_POST;
-$data['school_id'] = $isQuizWiz ? $schoolId : null;
+$data['school_id'] = ($isQuizWiz || $isMathAI) ? $schoolId : null;
 
 if (!empty($_FILES['thumbnail']['tmp_name'])) {
     try {

@@ -24,6 +24,7 @@ $data = json_decode($raw, true) ?: $_POST;
 $feeId = !empty($data['fee_id']) ? (int)$data['fee_id'] : 0;
 $courseId = !empty($data['course_id']) ? (int)$data['course_id'] : 0;
 $bundleId = !empty($data['bundle_id']) ? (int)$data['bundle_id'] : 0;
+$chapterId = !empty($data['chapter_id']) ? (int)$data['chapter_id'] : 0;
 $customAmount = !empty($data['amount']) ? (float)$data['amount'] : 0.0;
 
 $amountToPay = 0.0;
@@ -83,6 +84,21 @@ if ($feeId > 0) {
     $amountToPay = (float)($bundle['bundle_price'] ?? 0.0);
     $description = 'Bundle: ' . $bundle['title'];
     $receiptTag = 'bnd_' . $bundleId . '_' . time();
+} elseif ($chapterId > 0) {
+    \App\Aiverse::ensureSchema();
+    $stmt = $db->prepare("SELECT * FROM course_chapters WHERE id = ? LIMIT 1");
+    $stmt->execute([$chapterId]);
+    $chapter = $stmt->fetch();
+
+    if (!$chapter) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Chapter ticket not found.']);
+        exit;
+    }
+
+    $amountToPay = (float)($chapter['ticket_price'] ?? 0.0);
+    $description = 'Chapter Ticket: ' . $chapter['title'];
+    $receiptTag = 'ch_' . $chapterId . '_' . time();
 } elseif ($customAmount > 0) {
     $amountToPay = $customAmount;
     $description = trim($data['description'] ?? 'Portal Tuition Payment');
@@ -102,6 +118,7 @@ try {
         'fee_id' => (string)$feeId,
         'course_id' => (string)$courseId,
         'bundle_id' => (string)$bundleId,
+        'chapter_id' => (string)$chapterId,
         'description' => substr($description, 0, 100),
     ];
 

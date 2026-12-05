@@ -347,10 +347,17 @@ final class Razorpay
                 }
             }
 
-            // 4. If course_id or bundle_id attached, enroll student in Aiverse
+            // 4. If course_id, bundle_id, or chapter_id attached, enroll student in Aiverse/mathAI
             $txNotes = !empty($tx['notes']) ? (json_decode((string)$tx['notes'], true) ?: []) : [];
             $bundleId = !empty($txNotes['bundle_id']) ? (int)$txNotes['bundle_id'] : (int)($meta['bundle_id'] ?? 0);
-            if ($bundleId > 0 && $userId > 0) {
+            $chapterId = !empty($txNotes['chapter_id']) ? (int)$txNotes['chapter_id'] : (int)($meta['chapter_id'] ?? 0);
+            if ($chapterId > 0 && $userId > 0) {
+                try {
+                    if (class_exists('\\App\\Aiverse')) {
+                        \App\Aiverse::enrollChapter($userId, $chapterId, $amount, $paymentId);
+                    }
+                } catch (\Throwable $e) {}
+            } elseif ($bundleId > 0 && $userId > 0) {
                 try {
                     if (class_exists('\\App\\Aiverse')) {
                         \App\Aiverse::enrollBundle($userId, $bundleId, 'card');

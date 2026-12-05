@@ -1,6 +1,18 @@
 <?php
 use App\Auth;
 use App\Helper;
+use App\QuestionBank;
+
+$wbQuestions = [];
+$wbUser = Auth::check() ? Auth::user() : null;
+if ($wbUser && in_array($wbUser['role'] ?? '', ['teacher', 'admin'], true)) {
+    try {
+        $wbQuestions = QuestionBank::list([
+            'school_id' => !empty($wbUser['school_id']) ? (int)$wbUser['school_id'] : null,
+            'limit'     => 60,
+        ]);
+    } catch (\Throwable $e) {}
+}
 
 $pageTitle = 'Interactive Whiteboard — Infinity Learning';
 require VIEW_PATH . '/layouts/header.php';
@@ -14,10 +26,37 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted" style="font-size:.85rem;margin:0">Live teaching canvas for problem-solving, diagramming, annotations, and coaching.</p>
             </div>
             <div class="flex items-center" style="gap:.5rem;flex-wrap:wrap">
+                <?php if (!empty($wbQuestions)): ?>
+                    <button type="button" id="btn-toggle-qb" class="btn btn-outline-primary btn-sm" onclick="const d=document.getElementById('wb-qb-drawer'); d.style.display = d.style.display==='none' ? 'block' : 'none';">📚 Drop Question from Bank (<?= count($wbQuestions) ?>)</button>
+                <?php endif; ?>
                 <a href="/chess/live" class="btn btn-secondary btn-sm">♟️ Return to Live Chess</a>
                 <button type="button" id="btn-save-wb" class="btn btn-primary btn-sm">💾 Download Snapshot (PNG)</button>
             </div>
         </div>
+
+        <?php if (!empty($wbQuestions)): ?>
+        <div id="wb-qb-drawer" class="card" style="display:none; padding:14px; margin-bottom:14px; max-height:260px; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+                <strong>📚 Select a Question to Drop onto Whiteboard</strong>
+                <input type="text" id="wbQbSearch" class="form-control" placeholder="Search questions..." style="max-width:260px; padding:4px 10px; font-size:12.5px;" oninput="filterWbQuestions()">
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px;">
+                <?php foreach ($wbQuestions as $wq): ?>
+                    <?php
+                        $wqPayload = [
+                            'text' => $wq['question_text'] ?? '',
+                            'options' => json_decode((string)($wq['options_json'] ?? '[]'), true) ?: [],
+                            'image_url' => $wq['image_url'] ?? '',
+                        ];
+                    ?>
+                    <div class="wb-q-item" data-q="<?= Helper::e(strtolower($wq['question_text'] ?? '')) ?>" style="border:1px solid var(--il-border); border-radius:8px; padding:8px 10px; background:#fff; display:flex; flex-direction:column; justify-content:space-between; gap:6px;">
+                        <div style="font-size:12px; font-weight:600;"><?= Helper::e(mb_strimwidth((string)($wq['question_text'] ?? ''), 0, 90, '...')) ?></div>
+                        <button type="button" class="btn btn-xs btn-primary" onclick='dropQuestionOnBoard(<?= json_encode($wqPayload, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>📌 Drop onto Board</button>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <!-- Whiteboard Shell -->
         <div class="card" style="padding:0;overflow:hidden;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,0.12)">
@@ -345,7 +384,70 @@ document.addEventListener('DOMContentLoaded', function() {
     canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e); }, { passive: false });
     canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, { passive: false });
     window.addEventListener('touchend', stopDraw);
+
+    // Expose dropQuestionOnBoard for Question Bank integration
+    window.dropQuestionOnBoard = function(q) {
+        const isDark = gridSelect && gridSelect.value === 'dark';
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1.0;
+
+        const boxW = Math.min(720, canvas.width - 40);
+        ctx.fillStyle = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,251,235,0.96)';
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2;
+
+        // Word-wrap question + options
+        ctx.font = 'bold 18px "Plus Jakarta Sans", sans-serif';
+        const lines = [];
+        const maxW = q.image_url ? (boxW - 190) : (boxW - 36);
+        const words = String(q.text || '').split(/\s+/);
+        let cur = '';
+        for (const w of words) {
+            const test = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(test).width > maxW) { lines.push(cur); cur = w; }
+            else { cur = test; }
+        }
+        if (cur) lines.push(cur);
+
+        ctx.font = '15px "Plus Jakarta Sans", sans-serif';
+        const optLines = (q.options || []).map((o, idx) => String.fromCharCode(65 + idx) + '. ' + o);
+
+        const boxH = Math.max(130, 34 + lines.length * 24 + optLines.length * 22 + 16);
+        ctx.fillRect(20, 20, boxW, boxH);
+        ctx.strokeRect(20, 20, boxW, boxH);
+
+        ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+        ctx.font = 'bold 18px "Plus Jakarta Sans", sans-serif';
+        let y = 48;
+        for (const l of lines) { ctx.fillText(l, 36, y); y += 24; }
+        ctx.font = '15px "Plus Jakarta Sans", sans-serif';
+        y += 6;
+        for (const ol of optLines) { ctx.fillText(ol, 40, y); y += 22; }
+        ctx.restore();
+
+        if (q.image_url) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                ctx.drawImage(img, 20 + boxW - 165, 32, 145, 110);
+                saveState();
+            };
+            img.src = q.image_url;
+        } else {
+            saveState();
+        }
+        const drawer = document.getElementById('wb-qb-drawer');
+        if (drawer) drawer.style.display = 'none';
+    };
 });
+
+function filterWbQuestions() {
+    const q = (document.getElementById('wbQbSearch').value || '').toLowerCase().trim();
+    document.querySelectorAll('.wb-q-item').forEach(el => {
+        el.style.display = el.dataset.q.includes(q) ? 'flex' : 'none';
+    });
+}
 </script>
 
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

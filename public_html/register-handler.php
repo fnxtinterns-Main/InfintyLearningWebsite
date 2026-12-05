@@ -119,8 +119,9 @@ $v->required('full_name', $data['full_name'], 'Full name')
   ->matches('password_confirm', $data['password_confirm'], $data['password']);
 
 $isQuizWiz = !empty($data['school_id']) && School::isQuizWiz((int)$data['school_id']);
+$isMathAI  = !empty($data['school_id']) && School::isMathAI((int)$data['school_id']);
 if ($role === 'student') {
-    if (!$isAiverse && !$isQuizWiz) {
+    if (!$isAiverse && !$isQuizWiz && !$isMathAI) {
         $v->required('registration_number', $data['registration_number'], 'Registration number');
     }
     if ($isAiverse) {

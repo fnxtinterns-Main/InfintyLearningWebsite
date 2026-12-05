@@ -297,6 +297,17 @@ final class School
         return $name === 'QUIZWIZ' || $code === 'QUIZWIZ' || str_contains($name, 'QUIZWIZ');
     }
 
+    /** Check if a school is the mathAI platform. */
+    public static function isMathAI(?int $schoolId): bool
+    {
+        if (!$schoolId || $schoolId <= 0) return false;
+        $school = self::find($schoolId);
+        if (!$school) return false;
+        $name = strtoupper(str_replace('.', '', trim($school['name'] ?? '')));
+        $code = strtoupper(trim($school['code'] ?? ''));
+        return $name === 'MATHAI' || $code === 'M-9110' || str_contains($name, 'MATHAI');
+    }
+
     public static function getOrCreateAiverse(): array
     {
         self::ensureSchema();

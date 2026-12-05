@@ -8,11 +8,29 @@ use App\School;
 use App\Session;
 use App\Database;
 
-$schoolId = Auth::requireSchoolAdmin();
-$school = School::find($schoolId);
+Auth::requireRole('admin', 'teacher');
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : 0;
+if (($user['role'] ?? '') === 'teacher' && !School::isMathAI($schoolId)) {
+    http_response_code(403);
+    die('Access denied.');
+}
+$school = $schoolId ? School::find($schoolId) : null;
 $isQuizWiz = School::isQuizWiz($schoolId);
+$isMathAI = School::isMathAI($schoolId);
 
-$allCourses = Aiverse::getCourses('all', $isQuizWiz ? $schoolId : 0);
+$allCourses = Aiverse::getCourses('all', ($isQuizWiz || $isMathAI) ? $schoolId : 0);
+$chaptersByCourse = [];
+$schoolAssessments = [];
+try {
+    $cDb = Database::connect();
+    foreach ($allCourses as $ac) {
+        $chaptersByCourse[(int)$ac['id']] = Aiverse::getCourseChapters((int)$ac['id']);
+    }
+    $aStmt = $cDb->prepare("SELECT id, title FROM academic_assessments WHERE school_id = ? AND status = 'published' ORDER BY id DESC LIMIT 100");
+    $aStmt->execute([$schoolId]);
+    $schoolAssessments = $aStmt->fetchAll();
+} catch (\Throwable $e) {}
 $allEnrollments = Aiverse::getAllEnrollments();
 
 // Group enrollments by course_id
@@ -58,11 +76,11 @@ require VIEW_PATH . '/layouts/header.php';
 
         <div class="dashboard-header" style="flex-wrap:wrap; gap:16px;">
             <div>
-                <span class="kicker"><?= $isQuizWiz ? '⚡ QUIZWIZ STORE' : '🤖 AIVERSE CURRICULUM' ?></span>
-                <h1 style="margin:2px 0 0;"><?= $isQuizWiz ? 'QuizWiz Courses &amp; Test Series' : 'AI Courses &amp; Curriculum' ?></h1>
-                <p class="muted"><?= $isQuizWiz ? 'Create store courses with GST, active dates, starred dashboard order, and multi-file quiz folders.' : 'Publish new AI programs, edit course modules, configure fees, and manage enrolled scholars.' ?></p>
+                <span class="kicker"><?= $isMathAI ? '📐 mathAI ACADEMY' : ($isQuizWiz ? '⚡ QUIZWIZ STORE' : '🤖 AIVERSE CURRICULUM') ?></span>
+                <h1 style="margin:2px 0 0;"><?= $isMathAI ? 'mathAI Courses &amp; Chapter Tickets' : ($isQuizWiz ? 'QuizWiz Courses &amp; Test Series' : 'AI Courses &amp; Curriculum') ?></h1>
+                <p class="muted"><?= $isMathAI ? 'Create courses, sell individual chapter tickets via Razorpay, and attach class revision tests.' : ($isQuizWiz ? 'Create store courses with GST, active dates, starred dashboard order, and multi-file quiz folders.' : 'Publish new AI programs, edit course modules, configure fees, and manage enrolled scholars.') ?></p>
             </div>
-            <button type="button" class="btn btn-primary" onclick="openCourseModal(null)"><?= $isQuizWiz ? '+ Add New Course' : '+ Publish New AI Course' ?></button>
+            <button type="button" class="btn btn-primary" onclick="openCourseModal(null)"><?= ($isQuizWiz || $isMathAI) ? '+ Add New Course' : '+ Publish New AI Course' ?></button>
         </div>
 
         <?php if ($msg = Session::flash('success')): ?>
@@ -154,6 +172,9 @@ require VIEW_PATH . '/layouts/header.php';
                                     </td>
                                     <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
                                         <div style="display:flex; justify-content:flex-end; gap:6px; align-items:center;">
+                                            <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openChaptersModal(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
+                                                🎫 Chapters
+                                            </button>
                                             <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openCourseFolderModal(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
                                                 📂 Quizzes
                                             </button>
@@ -602,6 +623,89 @@ async function handleCourseFolderUpload(e) {
         msg.innerHTML = '<span style="color:#DC2626;">Network error uploading files.</span>';
     }
     btn.disabled = false;
+}
+</script>
+
+<!-- COURSE CHAPTERS & TICKETS MODAL -->
+<div id="chaptersModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow:hidden; overscroll-behavior:contain; backdrop-filter:blur(4px);">
+    <div style="background:#fff; border:1px solid var(--il-border); border-radius:18px; max-width:740px; width:100%; max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative; padding:26px;">
+        <button type="button" onclick="closeChaptersModal()" style="position:absolute; top:18px; right:18px; background:#f1f5f9; border:none; width:32px; height:32px; border-radius:50%; font-size:18px; cursor:pointer;">&times;</button>
+        <h2 id="chModalTitle" style="margin:0 0 6px; font-size:1.3rem;">🎫 Chapter Breakdown &amp; Tickets</h2>
+        <p class="muted" style="font-size:12.5px; margin:0 0 16px;">Add chapters with class dates, individual ticket prices (for students buying one chapter), teacher notes, and revision tests.</p>
+
+        <form method="POST" action="/school/courses/chapter-save" style="background:#F8FAFC; border:1px solid var(--il-border); border-radius:12px; padding:16px; margin-bottom:18px;">
+            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+            <input type="hidden" name="course_id" id="chCourseId" value="">
+            <div class="grid grid-3" style="gap:12px; margin-bottom:10px;">
+                <div>
+                    <label class="label">Chapter Title *</label>
+                    <input type="text" name="title" class="form-control" required placeholder="e.g. Ch 1: Quadratic Equations">
+                </div>
+                <div>
+                    <label class="label">Class Date</label>
+                    <input type="date" name="class_date" class="form-control">
+                </div>
+                <div>
+                    <label class="label">Chapter Ticket Price (₹)</label>
+                    <input type="number" step="0.01" name="ticket_price" class="form-control" value="199.00" min="0">
+                </div>
+            </div>
+            <div class="grid grid-2" style="gap:12px; margin-bottom:10px;">
+                <div>
+                    <label class="label">Teacher Notes / Class Info</label>
+                    <input type="text" name="description" class="form-control" placeholder="Topics covered, homework, or live link...">
+                </div>
+                <div>
+                    <label class="label">Revision Test (After Class)</label>
+                    <select name="assessment_id" class="form-control">
+                        <option value="">-- No Test Linked --</option>
+                        <?php foreach ($schoolAssessments as $sa): ?>
+                            <option value="<?= (int)$sa['id'] ?>"><?= Helper::e($sa['title']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                <button type="submit" class="btn btn-sm btn-primary">+ Add Chapter Ticket</button>
+            </div>
+        </form>
+
+        <h4 style="margin:0 0 10px; font-size:14px;">Existing Chapters</h4>
+        <div id="chExistingList" class="muted" style="font-size:13px;"></div>
+    </div>
+</div>
+
+<script>
+const chaptersData = <?= json_encode($chaptersByCourse) ?>;
+function openChaptersModal(courseId, courseTitle) {
+    const m = document.getElementById('chaptersModal');
+    if (m.parentElement !== document.body) document.body.appendChild(m);
+    document.getElementById('chCourseId').value = courseId;
+    document.getElementById('chModalTitle').innerText = '🎫 Chapters & Tickets: ' + courseTitle;
+    const list = chaptersData[courseId] || [];
+    const el = document.getElementById('chExistingList');
+    if (!list.length) {
+        el.innerHTML = 'No chapters added yet.';
+    } else {
+        el.innerHTML = list.map((ch, idx) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--il-border); border-radius:8px; margin-bottom:8px; background:#fff;">
+                <div>
+                    <strong>${idx + 1}. ${escapeHtml(ch.title)}</strong>
+                    <div class="muted" style="font-size:12px;">${ch.class_date ? '📅 ' + escapeHtml(ch.class_date) + ' · ' : ''}${escapeHtml(ch.description || '')}</div>
+                    ${ch.assessment_title ? `<div style="font-size:11.5px; color:#2563EB;">📝 Revision Test: ${escapeHtml(ch.assessment_title)}</div>` : ''}
+                </div>
+                <span class="badge badge-primary" style="font-weight:700;">₹${parseFloat(ch.ticket_price || 0).toFixed(2)}</span>
+            </div>
+        `).join('');
+    }
+    m.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+}
+function closeChaptersModal() {
+    document.getElementById('chaptersModal').style.display = 'none';
+    document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
 }
 </script>
 
