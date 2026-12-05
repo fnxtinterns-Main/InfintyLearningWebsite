@@ -144,7 +144,7 @@ html[data-theme="light"] .kicker,
                 </p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                <button type="button" class="btn" onclick="openQuizWizModal()" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; border:none; font-weight:700; box-shadow:0 4px 12px rgba(245,158,11,0.3);">⚡ Quiz-Wiz Table Import</button>
+                <button type="button" class="btn" onclick="openQuizWizModal()" style="background:linear-gradient(135deg, #F59E0B, #D97706); color:#fff; border:none; font-weight:700; box-shadow:0 4px 12px rgba(245,158,11,0.3);">⚡ Bulk Upload Questions (Template)</button>
                 <button type="button" class="btn" onclick="openAiQuestionModal()" style="background:linear-gradient(135deg, #6366f1, #8b5cf6); color:#fff; border:none; font-weight:700; box-shadow:0 4px 12px rgba(99,102,241,0.3);">✨ AI Question Generator</button>
                 <button type="button" class="btn btn-primary" onclick="openNewQuestionModal()">+ Add New Question</button>
                 <a href="/teacher/question-paper" class="btn btn-secondary">📄 Question Paper Builder</a>
@@ -338,7 +338,7 @@ html[data-theme="light"] .kicker,
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid var(--il-border); padding-bottom:14px;">
             <div>
                 <h3 style="margin:0; font-size:20px; color:var(--il-text);">➕ Add Question to Bank</h3>
-                <p class="muted" style="margin:2px 0 0; font-size:13px;">Upload diagrams, attach photos, or type equations for curriculum bank.</p>
+                <p class="muted" style="margin:2px 0 0; font-size:13px;">Upload diagrams, attach photos, or type equations for curriculum bank. <button type="button" onclick="closeNewQuestionModal(); openQuizWizModal();" style="background:#FEF3C7; color:#92400E; border:1px solid #F59E0B; border-radius:6px; padding:2px 8px; font-size:11.5px; font-weight:700; cursor:pointer; margin-left:6px;">⚡ Bulk Upload (.docx / .csv)</button></p>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" onclick="closeNewQuestionModal()" style="font-size:20px; line-height:1;">&times;</button>
         </div>
