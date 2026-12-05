@@ -404,9 +404,10 @@ document.addEventListener('DOMContentLoaded', function() {
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1.0;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const boxW = Math.min(720, canvas.width - 40);
-        ctx.fillStyle = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(255,251,235,0.96)';
+        ctx.fillStyle = isDark ? '#1E293B' : '#FFFBEB';
         ctx.strokeStyle = '#F59E0B';
         ctx.lineWidth = 2;
 
