@@ -11,7 +11,11 @@ $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
 $db = Database::connect();
-$subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
+if (\App\School::isMathAI($schoolId)) {
+    $subjects = $db->query("SELECT * FROM subjects WHERE LOWER(name) LIKE '%math%' ORDER BY id ASC")->fetchAll();
+} else {
+    $subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
+}
 $batches = Batch::all($teacherId);
 
 $availableQuestions = QuestionBank::list([
