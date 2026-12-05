@@ -130,6 +130,59 @@ final class AcademicAssessment
         return (int)$db->lastInsertId();
     }
 
+    public static function update(int $id, array $d, int $userId, ?int $schoolId = null): bool
+    {
+        self::ensureTable();
+        $db = Database::connect();
+        $isSuperAdmin = (Auth::check() && Auth::isSuperAdmin()) ? 1 : 0;
+
+        $questionsJson = is_array($d['questions'] ?? null)
+            ? json_encode($d['questions'])
+            : ($d['questions_json'] ?? '[]');
+
+        $stmt = $db->prepare("
+            UPDATE academic_assessments
+            SET batch_id = ?, class_level = ?, subject_id = ?, title = ?, assessment_type = ?,
+                total_marks = ?, passing_marks = ?, duration_minutes = ?, per_question_seconds = ?,
+                instructions = ?, questions_json = ?, due_date = ?
+            WHERE id = ? AND (teacher_user_id = ? OR (? > 0 AND school_id = ?) OR ? = 1)
+        ");
+        return $stmt->execute([
+            !empty($d['batch_id']) ? (int)$d['batch_id'] : null,
+            trim($d['class_level'] ?? ''),
+            (int)$d['subject_id'],
+            trim($d['title']),
+            $d['assessment_type'] ?? 'unit_test',
+            (float)($d['total_marks'] ?? 20.0),
+            (float)($d['passing_marks'] ?? 8.0),
+            (int)($d['duration_minutes'] ?? 0),
+            (int)($d['per_question_seconds'] ?? 0),
+            trim($d['instructions'] ?? ''),
+            $questionsJson,
+            !empty($d['due_date']) ? $d['due_date'] : null,
+            $id,
+            $userId,
+            (int)($schoolId ?? 0),
+            (int)($schoolId ?? 0),
+            $isSuperAdmin,
+        ]);
+    }
+
+    public static function delete(int $id, int $userId, ?int $schoolId = null): bool
+    {
+        self::ensureTable();
+        $db = Database::connect();
+        $isSuperAdmin = (Auth::check() && Auth::isSuperAdmin()) ? 1 : 0;
+
+        $check = $db->prepare("SELECT id FROM academic_assessments WHERE id = ? AND (teacher_user_id = ? OR (? > 0 AND school_id = ?) OR ? = 1) LIMIT 1");
+        $check->execute([$id, $userId, (int)($schoolId ?? 0), (int)($schoolId ?? 0), $isSuperAdmin]);
+        if (!$check->fetch()) {
+            return false;
+        }
+        $db->prepare("DELETE FROM assessment_submissions WHERE assessment_id = ?")->execute([$id]);
+        return $db->prepare("DELETE FROM academic_assessments WHERE id = ?")->execute([$id]);
+    }
+
     public static function find(int $id): ?array
     {
         self::ensureTable();

@@ -125,13 +125,22 @@ require VIEW_PATH . '/layouts/header.php';
                                     </a>
                                 </td>
                                 <td style="padding:12px 18px; text-align:right;">
-                                    <div style="display:inline-flex; gap:6px;">
-                                        <a href="/teacher/question-paper?id=<?= (int)$a['id'] ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:12px;" title="Print official exam paper & Math.AI answer key">
-                                            📄 Print Paper
+                                    <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                                        <a href="/teacher/question-paper?id=<?= (int)$a['id'] ?>" target="_blank" class="btn btn-sm btn-outline-secondary" style="padding:3px 10px; font-size:12px;" title="Print official exam paper">
+                                            📄 Print
+                                        </a>
+                                        <a href="<?= ($user['role'] ?? '') === 'admin' ? '/school/assessment/new?edit=' . (int)$a['id'] : '/teacher/assessment/new?edit=' . (int)$a['id'] ?>" class="btn btn-sm btn-secondary" style="padding:3px 10px; font-size:12px;">
+                                            ✏️ Edit
                                         </a>
                                         <a href="/teacher/assessment/submissions?id=<?= (int)$a['id'] ?>" class="btn btn-sm btn-outline-primary" style="padding:3px 10px; font-size:12px;">
                                             View &amp; Grade →
                                         </a>
+                                        <form method="post" action="/teacher/assessment-save-handler.php" style="display:inline; margin:0;" onsubmit="return confirm('Delete this assessment and all its submissions?');">
+                                            <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="assessment_id" value="<?= (int)$a['id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:3px 9px; font-size:12px; color:#DC2626; border-color:#FECACA;" title="Delete Assessment">🗑️</button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

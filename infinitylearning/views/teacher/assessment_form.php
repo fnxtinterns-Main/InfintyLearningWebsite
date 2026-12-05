@@ -23,7 +23,12 @@ $availableQuestions = QuestionBank::list([
     'school_id' => $schoolId,
 ]);
 
-$pageTitle = 'Create New Assessment — Teacher Hub';
+$editing = !empty($_GET['edit']) ? \App\AcademicAssessment::find((int)$_GET['edit']) : null;
+$selectedQIds = ($editing && !empty($editing['questions'])) ? array_map('intval', array_column($editing['questions'], 'id')) : [];
+$isAdmin = Session::role() === 'admin';
+$backUrl = $isAdmin ? '/school/assessments' : '/teacher/assessments';
+
+$pageTitle = ($editing ? 'Edit Assessment' : 'Create New Assessment') . ' — Teacher Hub';
 require VIEW_PATH . '/layouts/header.php';
 ?>
 <div class="admin-shell">
@@ -31,14 +36,17 @@ require VIEW_PATH . '/layouts/header.php';
     <div>
         <div class="dashboard-header">
             <div>
-                <a href="/teacher/assessments" class="btn btn-sm btn-outline-secondary" style="margin-bottom:6px;">← Back to Assessments</a>
-                <h1 style="margin:0;">Create Assessment / Exam</h1>
+                <a href="<?= $backUrl ?>" class="btn btn-sm btn-outline-secondary" style="margin-bottom:6px;">← Back to Assessments</a>
+                <h1 style="margin:0;"><?= $editing ? 'Edit Assessment / Exam' : 'Create Assessment / Exam' ?></h1>
                 <p class="muted">Assemble homework or tests by selecting questions from your question bank.</p>
             </div>
         </div>
 
         <form method="post" action="/teacher/assessment-save-handler.php">
-            <input type="hidden" name="action" value="create">
+            <input type="hidden" name="action" value="<?= $editing ? 'update' : 'create' ?>">
+            <?php if ($editing): ?>
+                <input type="hidden" name="assessment_id" value="<?= (int)$editing['id'] ?>">
+            <?php endif; ?>
             <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
 
             <div class="grid grid-2" style="align-items:start; gap:1.5rem;">
@@ -48,25 +56,27 @@ require VIEW_PATH . '/layouts/header.php';
 
                     <div style="margin-bottom:0.875rem;">
                         <label class="form-label">Assessment Title *</label>
-                        <input type="text" name="title" class="form-control" required placeholder="e.g. Unit 3 Test: Linear Equations or Weekly Homework 4">
+                        <input type="text" name="title" class="form-control" required value="<?= Helper::e($editing['title'] ?? '') ?>" placeholder="e.g. Unit 3 Test: Linear Equations or Weekly Homework 4">
                     </div>
 
                     <div class="grid grid-2" style="margin-bottom:0.875rem;">
                         <div>
                             <label class="form-label">Assessment Type *</label>
+                            <?php $curType = $editing['assessment_type'] ?? 'homework'; ?>
                             <select name="assessment_type" class="form-control" required>
-                                <option value="homework">Homework Assignment</option>
-                                <option value="unit_test">Unit Test</option>
-                                <option value="mid_term">Mid-Term Examination</option>
-                                <option value="final_term">Final-Term Examination</option>
-                                <option value="practice_quiz">Practice Quiz</option>
+                                <option value="homework" <?= $curType === 'homework' ? 'selected' : '' ?>>Homework Assignment</option>
+                                <option value="unit_test" <?= $curType === 'unit_test' ? 'selected' : '' ?>>Unit Test</option>
+                                <option value="mid_term" <?= $curType === 'mid_term' ? 'selected' : '' ?>>Mid-Term Examination</option>
+                                <option value="final_term" <?= $curType === 'final_term' ? 'selected' : '' ?>>Final-Term Examination</option>
+                                <option value="practice_quiz" <?= $curType === 'practice_quiz' ? 'selected' : '' ?>>Practice Quiz</option>
                             </select>
                         </div>
                         <div>
                             <label class="form-label">Subject *</label>
+                            <?php $curSubject = (int)($editing['subject_id'] ?? 0); ?>
                             <select name="subject_id" class="form-control" required>
                                 <?php foreach ($subjects as $s): ?>
-                                    <option value="<?= (int)$s['id'] ?>"><?= Helper::e($s['icon'] ?? '📚') ?> <?= Helper::e($s['name']) ?></option>
+                                    <option value="<?= (int)$s['id'] ?>" <?= $curSubject === (int)$s['id'] ? 'selected' : '' ?>><?= Helper::e($s['icon'] ?? '📚') ?> <?= Helper::e($s['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -75,55 +85,56 @@ require VIEW_PATH . '/layouts/header.php';
                     <div class="grid grid-2" style="margin-bottom:14px;">
                         <div>
                             <label class="form-label">Assign to Batch</label>
+                            <?php $curBatch = (int)($editing['batch_id'] ?? 0); ?>
                             <select name="batch_id" class="form-control">
                                 <option value="">All Students (Global in School)</option>
                                 <?php foreach ($batches as $b): ?>
-                                    <option value="<?= (int)$b['id'] ?>"><?= Helper::e($b['name']) ?></option>
+                                    <option value="<?= (int)$b['id'] ?>" <?= $curBatch === (int)$b['id'] ? 'selected' : '' ?>><?= Helper::e($b['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div>
                             <label class="form-label">Duration (Minutes, 0 = Untimed)</label>
-                            <input type="number" name="duration_minutes" class="form-control" value="45" min="0">
+                            <input type="number" name="duration_minutes" class="form-control" value="<?= (int)($editing['duration_minutes'] ?? 45) ?>" min="0">
                         </div>
                         <div>
                             <label class="form-label">Per-Question Timer (Seconds, 0 = Off)</label>
-                            <input type="number" name="per_question_seconds" class="form-control" value="0" min="0" placeholder="e.g. 30 or 60">
+                            <input type="number" name="per_question_seconds" class="form-control" value="<?= (int)($editing['per_question_seconds'] ?? 0) ?>" min="0" placeholder="e.g. 30 or 60">
                         </div>
                     </div>
 
                     <div class="grid grid-2" style="margin-bottom:14px;">
                         <div>
                             <label class="form-label">Start Date & Time</label>
-                            <input type="datetime-local" name="start_date" class="form-control" value="<?= date('Y-m-d\TH:i') ?>">
+                            <input type="datetime-local" name="start_date" class="form-control" value="<?= !empty($editing['start_date']) ? date('Y-m-d\TH:i', strtotime($editing['start_date'])) : date('Y-m-d\TH:i') ?>">
                         </div>
                         <div>
                             <label class="form-label">Due Date & Time *</label>
-                            <input type="datetime-local" name="due_date" class="form-control" value="<?= date('Y-m-d\TH:i', strtotime('+7 days')) ?>" required>
+                            <input type="datetime-local" name="due_date" class="form-control" value="<?= !empty($editing['due_date']) ? date('Y-m-d\TH:i', strtotime($editing['due_date'])) : date('Y-m-d\TH:i', strtotime('+7 days')) ?>" required>
                         </div>
                     </div>
 
                     <div class="grid grid-2" style="margin-bottom:14px;">
                         <div>
                             <label class="form-label">Total Marks</label>
-                            <input type="number" step="0.5" name="total_marks" id="inputTotalMarks" class="form-control" value="20" required>
+                            <input type="number" step="0.5" name="total_marks" id="inputTotalMarks" class="form-control" value="<?= (float)($editing['total_marks'] ?? 20) ?>" required>
                         </div>
                         <div>
                             <label class="form-label">Passing Marks</label>
-                            <input type="number" step="0.5" name="passing_marks" class="form-control" value="8" required>
+                            <input type="number" step="0.5" name="passing_marks" class="form-control" value="<?= (float)($editing['passing_marks'] ?? 8) ?>" required>
                         </div>
                     </div>
 
                     <div>
                         <label class="form-label">Instructions for Students</label>
-                        <textarea name="instructions" class="form-control" rows="3" placeholder="Enter guidelines: e.g. Attempt all questions, no calculators allowed, write rough work clearly..."></textarea>
+                        <textarea name="instructions" class="form-control" rows="3" placeholder="Enter guidelines: e.g. Attempt all questions, no calculators allowed, write rough work clearly..."><?= Helper::e($editing['instructions'] ?? '') ?></textarea>
                     </div>
                 </div>
 
                 <!-- RIGHT: QUESTION SELECTOR -->
                 <div class="card" style="padding:24px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
-                        <h3 style="margin:0; font-size:17px;">2. Pick Questions (<span id="selectedCount">0</span> selected)</h3>
+                        <h3 style="margin:0; font-size:17px;">2. Pick Questions (<span id="selectedCount"><?= count($selectedQIds) ?></span> selected)</h3>
                         <div style="display:flex; gap:8px;">
                             <button type="button" class="btn btn-xs btn-primary" onclick="openMathAIGeneratorModal()" style="background:linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%); border:none; font-weight:700;">
                                 ✨ Math.AI Generator
@@ -143,7 +154,7 @@ require VIEW_PATH . '/layouts/header.php';
                         <div style="max-height:540px; overflow-y:auto; padding-right:6px; display:flex; flex-direction:column; gap:10px;">
                             <?php foreach ($availableQuestions as $q): ?>
                                 <label style="display:flex; gap:12px; align-items:flex-start; padding:12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px; cursor:pointer;">
-                                    <input type="checkbox" name="question_ids[]" value="<?= (int)$q['id'] ?>" data-marks="<?= (float)$q['marks'] ?>" onchange="updateSelectedQuestions()" style="margin-top:4px; width:18px; height:18px;">
+                                    <input type="checkbox" name="question_ids[]" value="<?= (int)$q['id'] ?>" data-marks="<?= (float)$q['marks'] ?>" <?= in_array((int)$q['id'], $selectedQIds, true) ? 'checked' : '' ?> onchange="updateSelectedQuestions()" style="margin-top:4px; width:18px; height:18px;">
                                     <div style="flex:1;">
                                         <div style="display:flex; gap:6px; align-items:center; margin-bottom:4px; flex-wrap:wrap;">
                                             <span class="badge" style="font-size:10px;"><?= Helper::e($q['subject_name'] ?? 'General') ?></span>
@@ -161,8 +172,8 @@ require VIEW_PATH . '/layouts/header.php';
                     <?php endif; ?>
 
                     <div style="margin-top:20px; border-top:1px solid var(--il-border); padding-top:16px; display:flex; justify-content:flex-end; gap:10px;">
-                        <a href="/teacher/assessments" class="btn btn-secondary">Cancel</a>
-                        <button type="submit" class="btn btn-primary">Publish Assessment</button>
+                        <a href="<?= $backUrl ?>" class="btn btn-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary"><?= $editing ? 'Save Changes' : 'Publish Assessment' ?></button>
                     </div>
                 </div>
             </div>

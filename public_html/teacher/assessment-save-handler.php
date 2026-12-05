@@ -12,25 +12,40 @@ require_once APP_ROOT . '/src/autoload.php';
 use App\{Session, Auth, AcademicAssessment, QuestionBank, Helper};
 
 Session::start();
-Auth::requireRole('teacher');
+Auth::requireRole('teacher', 'admin');
+
+$user = Auth::user();
+$isAdmin = ($user['role'] ?? '') === 'admin';
+$backUrl = $isAdmin ? '/school/assessments' : '/teacher/assessments';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    Helper::redirect('/teacher/assessments');
+    Helper::redirect($backUrl);
 }
 
 if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
     Session::flash('error', 'Invalid request token.');
-    Helper::redirect('/teacher/assessments');
+    Helper::redirect($backUrl);
 }
 
-$user = Auth::user();
 $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
+// Handle Delete
+if (($_POST['action'] ?? '') === 'delete') {
+    $delId = (int)($_POST['assessment_id'] ?? 0);
+    if ($delId > 0 && AcademicAssessment::delete($delId, $teacherId, $schoolId)) {
+        Session::flash('success', 'Assessment deleted successfully.');
+    } else {
+        Session::flash('error', 'Could not delete assessment.');
+    }
+    Helper::redirect($backUrl);
+}
+
+$assessmentId = (int)($_POST['assessment_id'] ?? 0);
 $questionIds = array_map('intval', $_POST['question_ids'] ?? []);
 if (empty($questionIds)) {
     Session::flash('error', 'Please select at least 1 question for the assessment.');
-    Helper::redirect('/teacher/assessment/new');
+    Helper::redirect(($isAdmin ? '/school/assessment/new' : '/teacher/assessment/new') . ($assessmentId ? '?edit=' . $assessmentId : ''));
 }
 
 $questionsList = [];
@@ -44,11 +59,16 @@ foreach ($questionIds as $qid) {
 $_POST['questions'] = $questionsList;
 
 try {
-    $id = AcademicAssessment::create($_POST, $teacherId, $schoolId);
-    Session::flash('success', 'Assessment published successfully!');
-    Helper::redirect('/teacher/assessments');
+    if ($assessmentId > 0 && ($_POST['action'] ?? '') === 'update') {
+        AcademicAssessment::update($assessmentId, $_POST, $teacherId, $schoolId);
+        Session::flash('success', 'Assessment updated successfully!');
+    } else {
+        $id = AcademicAssessment::create($_POST, $teacherId, $schoolId);
+        Session::flash('success', 'Assessment published successfully!');
+    }
+    Helper::redirect($backUrl);
 } catch (\Throwable $e) {
-    error_log('Assessment creation failed: ' . $e->getMessage());
-    Session::flash('error', 'Failed to create assessment: ' . $e->getMessage());
-    Helper::redirect('/teacher/assessment/new');
+    error_log('Assessment save failed: ' . $e->getMessage());
+    Session::flash('error', 'Failed to save assessment: ' . $e->getMessage());
+    Helper::redirect(($isAdmin ? '/school/assessment/new' : '/teacher/assessment/new') . ($assessmentId ? '?edit=' . $assessmentId : ''));
 }
