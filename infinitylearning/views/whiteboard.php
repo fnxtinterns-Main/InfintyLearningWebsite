@@ -41,9 +41,9 @@ require VIEW_PATH . '/layouts/header.php';
         <div id="wb-qb-drawer" class="card" style="display:none; padding:14px; margin-bottom:14px; max-height:280px; overflow-y:auto;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
                 <strong>📚 Select a Question to Drop onto Whiteboard</strong>
-                <div style="display:flex; gap:8px; align-items:center;">
-                    <input type="text" id="wbQbSearch" class="form-control" placeholder="Search questions..." style="max-width:240px; padding:4px 10px; font-size:12.5px;" oninput="filterWbQuestions()">
-                    <a href="<?= ($wbUser['role'] ?? '') === 'admin' ? '/school/questions' : '/teacher/questions' ?>" class="btn btn-xs btn-primary">+ Upload Questions</a>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="wbQbSearch" class="form-control" placeholder="Search questions..." style="width:210px; padding:6px 10px; font-size:12.5px;" oninput="filterWbQuestions()">
+                    <a href="<?= ($wbUser['role'] ?? '') === 'admin' ? '/school/questions' : '/teacher/questions' ?>" class="btn btn-sm btn-primary" style="white-space:nowrap; flex-shrink:0;">+ Upload Questions</a>
                 </div>
             </div>
             <?php if (empty($wbQuestions)): ?>
