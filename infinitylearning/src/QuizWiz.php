@@ -116,10 +116,10 @@ final class QuizWiz
                     $qType = strtolower($secondCol);
                     $qData['question_type'] = ($qType === 'multiple_choice' || $qType === 'mcq') ? 'mcq' : 'mcq';
                 } elseif (str_starts_with($key, 'option')) {
-                    if (!empty($secondCol)) {
+                    if ($secondCol !== '') {
                         $qData['options'][] = $secondCol;
                         $isCorrect = (stripos($thirdCol, 'incorrect') === false && stripos($thirdCol, 'correct') !== false);
-                        if ($isCorrect && empty($qData['correct_answer'])) {
+                        if ($isCorrect && $qData['correct_answer'] === '') {
                             $qData['correct_answer'] = $secondCol;
                         }
                     }
@@ -135,9 +135,9 @@ final class QuizWiz
                 }
             }
 
-            if (!empty($qData['question_text'])) {
+            if ($qData['question_text'] !== '') {
                 // If correct answer was not explicitly tagged, default to first option
-                if (empty($qData['correct_answer']) && !empty($qData['options'])) {
+                if ($qData['correct_answer'] === '' && !empty($qData['options'])) {
                     $qData['correct_answer'] = $qData['options'][0];
                 }
                 $parsedQuestions[] = $qData;
@@ -174,8 +174,8 @@ final class QuizWiz
             $field = strtolower($parts[0]);
 
             if (str_starts_with($field, 'question')) {
-                if ($current && !empty($current['question_text'])) {
-                    if (empty($current['correct_answer']) && !empty($current['options'])) {
+                if ($current && $current['question_text'] !== '') {
+                    if ($current['correct_answer'] === '' && !empty($current['options'])) {
                         $current['correct_answer'] = $current['options'][0];
                     }
                     $questions[] = $current;
@@ -196,7 +196,7 @@ final class QuizWiz
                     $current['question_type'] = 'mcq';
                 } elseif (str_starts_with($field, 'option')) {
                     $optText = $parts[1] ?? '';
-                    if (!empty($optText)) {
+                    if ($optText !== '') {
                         $current['options'][] = $optText;
                         $status = strtolower($parts[2] ?? '');
                         if (stripos($status, 'incorrect') === false && stripos($status, 'correct') !== false) {
@@ -216,8 +216,8 @@ final class QuizWiz
             }
         }
 
-        if ($current && !empty($current['question_text'])) {
-            if (empty($current['correct_answer']) && !empty($current['options'])) {
+        if ($current && $current['question_text'] !== '') {
+            if ($current['correct_answer'] === '' && !empty($current['options'])) {
                 $current['correct_answer'] = $current['options'][0];
             }
             $questions[] = $current;
@@ -251,8 +251,8 @@ final class QuizWiz
             $val2  = trim((string)($row[2] ?? ''));
 
             if (str_starts_with($field, 'question')) {
-                if ($current && !empty($current['question_text'])) {
-                    if (empty($current['correct_answer']) && !empty($current['options'])) {
+                if ($current && $current['question_text'] !== '') {
+                    if ($current['correct_answer'] === '' && !empty($current['options'])) {
                         $current['correct_answer'] = $current['options'][0];
                     }
                     $questions[] = $current;
@@ -288,8 +288,8 @@ final class QuizWiz
         }
         fclose($handle);
 
-        if ($current && !empty($current['question_text'])) {
-            if (empty($current['correct_answer']) && !empty($current['options'])) {
+        if ($current && $current['question_text'] !== '') {
+            if ($current['correct_answer'] === '' && !empty($current['options'])) {
                 $current['correct_answer'] = $current['options'][0];
             }
             $questions[] = $current;

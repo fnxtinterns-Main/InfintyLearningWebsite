@@ -90,7 +90,7 @@ final class QuestionBank
 
         $optionsJson = null;
         if (!empty($d['options']) && is_array($d['options'])) {
-            $optionsJson = json_encode(array_values(array_filter($d['options'])));
+            $optionsJson = json_encode(array_values(array_filter($d['options'], fn($v) => trim((string)$v) !== '')));
         } elseif (!empty($d['options_json'])) {
             $optionsJson = is_string($d['options_json']) ? $d['options_json'] : json_encode($d['options_json']);
         }
@@ -136,7 +136,7 @@ final class QuestionBank
 
         $optionsJson = null;
         if (!empty($d['options']) && is_array($d['options'])) {
-            $optionsJson = json_encode(array_values(array_filter($d['options'])));
+            $optionsJson = json_encode(array_values(array_filter($d['options'], fn($v) => trim((string)$v) !== '')));
         } elseif (!empty($d['options_json'])) {
             $optionsJson = is_string($d['options_json']) ? $d['options_json'] : json_encode($d['options_json']);
         }
