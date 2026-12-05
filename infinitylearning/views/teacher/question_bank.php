@@ -10,9 +10,14 @@ $isAdmin = in_array($user['role'] ?? '', ['admin'], true);
 $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 $isQuizWiz = \App\School::isQuizWiz($schoolId);
+$isMathAI = \App\School::isMathAI($schoolId);
 
 $db = Database::connect();
-$subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
+if ($isMathAI) {
+    $subjects = $db->query("SELECT * FROM subjects WHERE LOWER(name) LIKE '%math%' ORDER BY id ASC")->fetchAll();
+} else {
+    $subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
+}
 
 $teachersList = [];
 if ($isAdmin) {
