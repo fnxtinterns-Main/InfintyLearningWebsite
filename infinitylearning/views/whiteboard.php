@@ -5,7 +5,8 @@ use App\QuestionBank;
 
 $wbQuestions = [];
 $wbUser = Auth::check() ? Auth::user() : null;
-if ($wbUser && in_array($wbUser['role'] ?? '', ['teacher', 'admin'], true)) {
+$wbIsStaff = $wbUser && in_array($wbUser['role'] ?? '', ['teacher', 'admin'], true);
+if ($wbIsStaff) {
     try {
         $wbQuestions = QuestionBank::list([
             'school_id' => !empty($wbUser['school_id']) ? (int)$wbUser['school_id'] : null,
@@ -26,20 +27,30 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted" style="font-size:.85rem;margin:0">Live teaching canvas for problem-solving, diagramming, annotations, and coaching.</p>
             </div>
             <div class="flex items-center" style="gap:.5rem;flex-wrap:wrap">
-                <?php if (!empty($wbQuestions)): ?>
+                <?php if ($wbIsStaff): ?>
                     <button type="button" id="btn-toggle-qb" class="btn btn-outline-primary btn-sm" onclick="const d=document.getElementById('wb-qb-drawer'); d.style.display = d.style.display==='none' ? 'block' : 'none';">📚 Drop Question from Bank (<?= count($wbQuestions) ?>)</button>
                 <?php endif; ?>
-                <a href="/chess/live" class="btn btn-secondary btn-sm">♟️ Return to Live Chess</a>
+                <?php if (str_contains($_SERVER['HTTP_REFERER'] ?? '', '/chess')): ?>
+                    <a href="/chess/live" class="btn btn-secondary btn-sm">♟️ Return to Live Chess</a>
+                <?php endif; ?>
                 <button type="button" id="btn-save-wb" class="btn btn-primary btn-sm">💾 Download Snapshot (PNG)</button>
             </div>
         </div>
 
-        <?php if (!empty($wbQuestions)): ?>
-        <div id="wb-qb-drawer" class="card" style="display:none; padding:14px; margin-bottom:14px; max-height:260px; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <?php if ($wbIsStaff): ?>
+        <div id="wb-qb-drawer" class="card" style="display:none; padding:14px; margin-bottom:14px; max-height:280px; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
                 <strong>📚 Select a Question to Drop onto Whiteboard</strong>
-                <input type="text" id="wbQbSearch" class="form-control" placeholder="Search questions..." style="max-width:260px; padding:4px 10px; font-size:12.5px;" oninput="filterWbQuestions()">
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="text" id="wbQbSearch" class="form-control" placeholder="Search questions..." style="max-width:240px; padding:4px 10px; font-size:12.5px;" oninput="filterWbQuestions()">
+                    <a href="<?= ($wbUser['role'] ?? '') === 'admin' ? '/school/questions' : '/teacher/questions' ?>" class="btn btn-xs btn-primary">+ Upload Questions</a>
+                </div>
             </div>
+            <?php if (empty($wbQuestions)): ?>
+                <div style="padding:16px; text-align:center;" class="muted">
+                    No questions in your Question Bank yet. Click <strong>+ Upload Questions</strong> to add or import questions first.
+                </div>
+            <?php else: ?>
             <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px;">
                 <?php foreach ($wbQuestions as $wq): ?>
                     <?php
@@ -55,6 +66,7 @@ require VIEW_PATH . '/layouts/header.php';
                     </div>
                 <?php endforeach; ?>
             </div>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
 
