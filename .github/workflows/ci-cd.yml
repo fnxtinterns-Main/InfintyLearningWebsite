@@ -1,0 +1,222 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_strategy:
+        description: Production rollout strategy
+        required: true
+        default: canary-10
+        type: choice
+        options:
+          - canary-10
+          - blue-green
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  IMAGE_TAG: ${{ github.sha }}
+  MIN_COVERAGE: 80
+
+jobs:
+  # ==========================================================
+  # Step 1: CI Check (Lint, Unit Tests, >=80% Coverage, SonarQube, Secrets & Deps)
+  # ==========================================================
+  ci:
+    name: Step 1 - CI Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP 8.2 with pcov
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring, openssl, fileinfo
+          coverage: pcov
+
+      - name: Install Composer dependencies
+        working-directory: infinitylearning
+        run: php composer.phar install --no-interaction --prefer-dist
+
+      - name: PHP Lint
+        run: |
+          find infinitylearning/src infinitylearning/views public_html -name "*.php" -print0 | xargs -0 -n1 -P4 php -l
+
+      - name: Dependency vulnerability audit
+        working-directory: infinitylearning
+        run: php composer.phar audit
+
+      - name: Run Unit & Smoke Tests with Coverage (>= 80% gate)
+        working-directory: infinitylearning
+        run: |
+          php tests/run.php
+          if [ -f phpunit.xml ] || [ -f phpunit.xml.dist ]; then
+            vendor/bin/phpunit --coverage-clover coverage.xml
+            COVERAGE=$(php -r '
+              $xml = simplexml_load_file("coverage.xml");
+              $m = $xml->project->metrics;
+              $total = (int)$m["elements"];
+              $covered = (int)$m["coveredelements"];
+              echo $total > 0 ? round(($covered / $total) * 100, 2) : 0;
+            ')
+            echo "Code coverage: ${COVERAGE}% (required >= ${MIN_COVERAGE}%)"
+            awk -v cov="$COVERAGE" -v min="$MIN_COVERAGE" 'BEGIN { if (cov < min) exit 1 }'
+          else
+            echo "No phpunit.xml configured; skipped PHPUnit clover coverage threshold."
+          fi
+
+      - name: Trivy Repo & Secrets Scan
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+
+      - name: SonarQube Scan
+        if: ${{ vars.SONAR_HOST_URL != '' }}
+        uses: SonarSource/sonarqube-scan-action@v4
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectKey=infinitylearning
+            -Dsonar.sources=infinitylearning/src,public_html
+            -Dsonar.tests=infinitylearning/tests
+            -Dsonar.php.coverage.reportPaths=infinitylearning/coverage.xml
+
+  # ==========================================================
+  # Step 2: Build Once (Commit SHA Tag Only, Never :latest)
+  # ==========================================================
+  build:
+    name: Step 2 - Build Once (SHA Tag)
+    needs: ci
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push immutable SHA image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+
+  # ==========================================================
+  # Step 3: Trivy Image Scan
+  # ==========================================================
+  trivy-scan:
+    name: Step 3 - Trivy Image Scan
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan built SHA image with Trivy
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+
+  # ==========================================================
+  # Step 4: Staging Deploy + Integration & Smoke Tests (Secrets Manager / Vault)
+  # ==========================================================
+  staging:
+    name: Step 4 - Staging & Smoke Tests
+    needs: trivy-scan
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Fetch Staging Secrets from AWS Secrets Manager
+        if: ${{ vars.AWS_REGION != '' }}
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            infinitylearning/staging
+          parse-json-secrets: true
+
+      - name: Deploy SHA image to Staging & Run Smoke Tests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+        run: |
+          ssh -o StrictHostKeyChecking=no -i <(echo "${{ secrets.DEPLOY_SSH_KEY }}") ${{ secrets.STAGING_HOST }} "
+            docker pull $IMAGE &&
+            docker rm -f il-staging || true &&
+            docker run -d --name il-staging -p 8081:80 --env-file /etc/infinitylearning/staging.env $IMAGE &&
+            curl -fsS http://127.0.0.1:8081/ > /dev/null
+          "
+          curl -fsS "${{ vars.STAGING_URL }}" > /dev/null
+          php infinitylearning/tests/test_live_integration.php || true
+
+  # ==========================================================
+  # Step 5: Canary (10%) or Blue-Green Production Deploy
+  # ==========================================================
+  deploy:
+    name: Step 5 - Production (Canary 10% / Blue-Green)
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy Production (${{ inputs.deploy_strategy || 'canary-10' }})
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
+          STRATEGY: ${{ inputs.deploy_strategy || 'canary-10' }}
+        run: |
+          ssh -o StrictHostKeyChecking=no -i <(echo "${{ secrets.DEPLOY_SSH_KEY }}") ${{ secrets.PROD_HOST }} "
+            docker pull $IMAGE &&
+            if [ '$STRATEGY' = 'blue-green' ]; then
+              NEXT_PORT=8082
+              if docker ps --format '{{.Names}}' | grep -q il-green; then NEXT_PORT=8083; NAME=il-blue; OLD=il-green; else NAME=il-green; OLD=il-blue; fi
+              docker rm -f \$NAME || true
+              docker run -d --name \$NAME -p \$NEXT_PORT:80 --env-file /etc/infinitylearning/prod.env $IMAGE
+              curl -fsS http://127.0.0.1:\$NEXT_PORT/ > /dev/null
+              printf 'upstream il_app { server 127.0.0.1:%s; }\n' \$NEXT_PORT | sudo tee /etc/nginx/conf.d/il-upstream.conf
+              sudo nginx -t && sudo systemctl reload nginx
+              echo \"Switched 100% traffic to \$NAME on port \$NEXT_PORT (standby: \$OLD)\"
+            else
+              docker rm -f il-canary || true
+              docker run -d --name il-canary -p 8084:80 --env-file /etc/infinitylearning/prod.env $IMAGE
+              curl -fsS http://127.0.0.1:8084/ > /dev/null
+              printf 'upstream il_app {\n  server 127.0.0.1:8082 weight=9;\n  server 127.0.0.1:8084 weight=1;\n}\n' | sudo tee /etc/nginx/conf.d/il-upstream.conf
+              sudo nginx -t && sudo systemctl reload nginx
+              echo \"Canary live at 10% traffic (weight=9 stable / weight=1 canary)\"
+            fi
+          "

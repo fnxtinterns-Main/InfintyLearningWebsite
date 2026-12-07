@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.env.*
+infinitylearning/.env
+infinitylearning/.env.*
+infinitylearning/logs/*
+infinitylearning/tests
+public_html/uploads/*
