@@ -8,7 +8,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public_html
-RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf
+RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf \
+    && printf '<Directory /var/www/html/public_html>\n    AllowOverride All\n</Directory>\n' > /etc/apache2/conf-available/infinitylearning.conf \
+    && a2enconf infinitylearning
 
 WORKDIR /var/www/html
 COPY infinitylearning/ ./infinitylearning/
