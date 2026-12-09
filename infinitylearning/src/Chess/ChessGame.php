@@ -99,9 +99,17 @@ final class ChessGame
         ?float $blackAccuracy = null
     ): array {
         $db = Database::connect();
-        $game = self::getGame($gameId);
+        $db->beginTransaction();
+        try {
+        $lockStmt = $db->prepare("SELECT * FROM chess_games WHERE id = ? FOR UPDATE");
+        $lockStmt->execute([$gameId]);
+        $game = $lockStmt->fetch();
         if (!$game) {
             throw new \RuntimeException('Game not found.');
+        }
+        if (($game['status'] ?? '') !== 'in_progress') {
+            $db->rollBack();
+            return $game;
         }
 
         $whiteId = $game['white_user_id'] ? (int)$game['white_user_id'] : null;
@@ -181,8 +189,13 @@ final class ChessGame
             $blackAccuracy,
             $gameId,
         ]);
+        $db->commit();
 
         return self::getGame($gameId) ?? [];
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
     }
 
     public static function getStudentGames(int $studentUserId, int $limit = 20): array

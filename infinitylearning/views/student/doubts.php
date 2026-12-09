@@ -10,10 +10,21 @@ $user = Auth::user();
 $role = Auth::role();
 $userId = (int)$user['id'];
 
-// If a teacher or admin visits, they can view a specific student's doubts if student_id is passed, or redirect
 $targetStudentId = $userId;
-if (in_array($role, ['admin', 'teacher', 'school'], true) && !empty($_GET['student_id'])) {
-    $targetStudentId = (int)$_GET['student_id'];
+$db = Database::connect();
+if (!empty($_GET['student_id']) && in_array($role, ['admin', 'teacher', 'parent'], true)) {
+    $reqId = (int)$_GET['student_id'];
+    if (Auth::isSuperAdmin()) {
+        $targetStudentId = $reqId;
+    } elseif ($role === 'parent') {
+        $chk = $db->prepare("SELECT 1 FROM student_parents sp JOIN parents p ON p.id=sp.parent_id WHERE p.user_id = ? AND sp.student_user_id = ? LIMIT 1");
+        $chk->execute([$userId, $reqId]);
+        if ($chk->fetch()) $targetStudentId = $reqId;
+    } elseif (!empty($user['school_id'])) {
+        $chk = $db->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student' AND school_id = ? LIMIT 1");
+        $chk->execute([$reqId, (int)$user['school_id']]);
+        if ($chk->fetch()) $targetStudentId = $reqId;
+    }
 }
 
 $statusFilter = $_GET['status'] ?? '';
@@ -21,18 +32,19 @@ $doubts = DoubtFeed::listForStudent($targetStudentId, !empty($statusFilter) ? ['
 $stats = DoubtFeed::getStudentStats($targetStudentId);
 
 // Fetch lessons available for this student so they can ask a new doubt
-$db = Database::connect();
 $lessons = [];
 $teachers = [];
 try {
-    $lq = $db->query("
+    $lSchoolId = !empty($user['school_id']) ? (int)$user['school_id'] : 0;
+    $lq = $db->prepare("
         SELECT l.id, l.title, s.name as subject_name 
         FROM lessons l
         LEFT JOIN subjects s ON s.id = l.subject_id
-        WHERE l.published = 1
+        WHERE l.published = 1 AND (l.school_id IS NULL OR l.school_id = ?)
         ORDER BY l.title ASC
         LIMIT 100
     ");
+    $lq->execute([$lSchoolId]);
     $lessons = $lq->fetchAll();
 
     $tSchoolId = $user['school_id'] ?? null;
@@ -116,6 +128,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <button type="button" onclick="toggleAskModal()" class="btn btn-ghost btn-sm" style="font-size:1rem; padding:0.15rem 0.5rem;">✕</button>
             </div>
             <form action="/lesson-doubt-handler.php" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                 <input type="hidden" name="action" value="ask">
                 <input type="hidden" name="redirect" value="/student/doubts">
 
@@ -241,6 +254,7 @@ require VIEW_PATH . '/layouts/header.php';
 
                                 <?php if (!$hasAiAnswer): ?>
                                     <form action="/lesson-doubt-handler.php" method="POST" style="margin-top:4px;">
+                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                         <input type="hidden" name="action" value="ask_ai">
                                         <input type="hidden" name="doubt_id" value="<?= (int)$d['id'] ?>">
                                         <input type="hidden" name="redirect" value="/student/doubts">
@@ -303,6 +317,7 @@ require VIEW_PATH . '/layouts/header.php';
                         <!-- REPLY / FOLLOW-UP BOX -->
                         <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--il-border);">
                             <form action="/lesson-doubt-handler.php" method="POST" style="display:flex; gap:8px; align-items:center;">
+                                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                 <input type="hidden" name="action" value="reply">
                                 <input type="hidden" name="doubt_id" value="<?= (int)$d['id'] ?>">
                                 <input type="hidden" name="redirect" value="/student/doubts">

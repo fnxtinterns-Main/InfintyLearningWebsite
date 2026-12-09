@@ -8,7 +8,7 @@ $user = Auth::user();
 $studentId = (int)$user['id'];
 
 $student = Auth::findStudentByUserId($studentId);
-$schoolId = (int)($user['school_id'] ?? 1);
+$schoolId = (int)($user['school_id'] ?? 0);
 
 $rawClass = !empty($student['current_class']) ? $student['current_class'] : 'Grade 8';
 $classLevel = $rawClass;

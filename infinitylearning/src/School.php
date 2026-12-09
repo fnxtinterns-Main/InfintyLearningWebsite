@@ -101,14 +101,17 @@ final class School
         $db->beginTransaction();
 
         try {
+            if (trim($d['name'] ?? '') === '') {
+                throw new \RuntimeException('School name is required.');
+            }
             $code = self::generateUniqueCode($d['name']);
 
             $stmt = $db->prepare("
                 INSERT INTO schools
                     (uuid, code, name, principal_name, board, city, state, address,
                      contact_email, contact_phone, phone, website, student_capacity,
-                     teacher_capacity, status, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                     teacher_capacity, allow_weekly_summary, status, created_by)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ");
             $stmt->execute([
                 Auth::uuid(),
@@ -125,6 +128,7 @@ final class School
                 trim($d['website'] ?? '') ?: null,
                 (int)($d['student_capacity'] ?? 500),
                 (int)($d['teacher_capacity'] ?? 100),
+                !empty($d['allow_weekly_summary']) ? 1 : 0,
                 'active',
                 $createdBy,
             ]);

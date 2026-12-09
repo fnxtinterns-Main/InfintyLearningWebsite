@@ -32,22 +32,28 @@ $answers = $_POST['answers'] ?? [];
 $attachments = [];
 if (!empty($_FILES['working_photos']['name']) && is_array($_FILES['working_photos']['name'])) {
     foreach ($_FILES['working_photos']['name'] as $qId => $name) {
-        if (!empty($name) && ($_FILES['working_photos']['error'][$qId] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
-            $singleFile = [
-                'name'     => $_FILES['working_photos']['name'][$qId],
-                'type'     => $_FILES['working_photos']['type'][$qId],
-                'tmp_name' => $_FILES['working_photos']['tmp_name'][$qId],
-                'error'    => $_FILES['working_photos']['error'][$qId],
-                'size'     => $_FILES['working_photos']['size'][$qId],
-            ];
-            try {
-                $doc = Uploader::document($singleFile, 'assessments');
-                if (!empty($doc['path'])) {
-                    $attachments[(string)$qId] = $doc['path'];
-                }
-            } catch (\Throwable $e) {
-                error_log("Upload working photo failed for question {$qId}: " . $e->getMessage());
+        if (empty($name)) continue;
+        $err = $_FILES['working_photos']['error'][$qId] ?? UPLOAD_ERR_NO_FILE;
+        if ($err !== UPLOAD_ERR_OK) {
+            Session::flash('error', 'Failed to upload working photo for question #' . $qId . '. Please check file size and try again.');
+            Helper::redirect('/student/assessment/take?id=' . $assessmentId);
+        }
+        $singleFile = [
+            'name'     => $_FILES['working_photos']['name'][$qId],
+            'type'     => $_FILES['working_photos']['type'][$qId],
+            'tmp_name' => $_FILES['working_photos']['tmp_name'][$qId],
+            'error'    => $err,
+            'size'     => $_FILES['working_photos']['size'][$qId],
+        ];
+        try {
+            $doc = Uploader::document($singleFile, 'assessments');
+            if (!empty($doc['path'])) {
+                $attachments[(string)$qId] = $doc['path'];
             }
+        } catch (\Throwable $e) {
+            error_log("Upload working photo failed for question {$qId}: " . $e->getMessage());
+            Session::flash('error', 'Upload failed for question #' . $qId . ': ' . $e->getMessage());
+            Helper::redirect('/student/assessment/take?id=' . $assessmentId);
         }
     }
 }

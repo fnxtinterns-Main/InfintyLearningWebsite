@@ -3,18 +3,23 @@ declare(strict_types=1);
 
 use App\{Auth, Database, Helper, StudentProfile, Timetable, FeeManagement, AcademicAssessment, Attendance};
 
+Auth::requireLogin();
 $currentUser = Auth::user();
 
 // Determine which student we are viewing
 $studentUserId = 0;
 if (!empty($_GET['student_id'])) {
     $reqId = (int)$_GET['student_id'];
-    // Allow teacher, admin, school to inspect any student, or parent of student
-    if (in_array($currentUser['role'] ?? '', ['admin', 'school', 'teacher'], true)) {
+    $db = Database::connect();
+    if (Auth::isSuperAdmin()) {
         $studentUserId = $reqId;
+    } elseif (in_array($currentUser['role'] ?? '', ['admin', 'teacher'], true) && !empty($currentUser['school_id'])) {
+        $chk = $db->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student' AND school_id = ? LIMIT 1");
+        $chk->execute([$reqId, (int)$currentUser['school_id']]);
+        if ($chk->fetch()) {
+            $studentUserId = $reqId;
+        }
     } elseif (($currentUser['role'] ?? '') === 'parent') {
-        // verify parent relationship
-        $db = Database::connect();
         $chk = $db->prepare("SELECT 1 FROM student_parents sp JOIN parents p ON p.id=sp.parent_id WHERE p.user_id = ? AND sp.student_user_id = ?");
         $chk->execute([(int)$currentUser['id'], $reqId]);
         if ($chk->fetch()) {

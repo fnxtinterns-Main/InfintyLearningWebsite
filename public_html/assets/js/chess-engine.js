@@ -890,6 +890,7 @@
         this.isBotThinking = false;
         return;
       }
+      const historyUci = this.game.history({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).join(' ');
 
       const botThinkStartTime = Date.now();
       // Realistic calculation pause (800ms to 2400ms) so bot never moves in 0.1s
@@ -1016,6 +1017,7 @@
         this.isBotThinking = false;
         return;
       }
+      const historyUci = this.game.history({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).join(' ');
 
       const botColor = this.game.turn();
       const botLvl = this.options.botLevel || 3;

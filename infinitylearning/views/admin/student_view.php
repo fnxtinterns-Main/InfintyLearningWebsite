@@ -10,7 +10,7 @@ $id = (int)($_GET['id'] ?? 0);
 $db = Database::connect();
 
 $stmt = $db->prepare("
-    SELECT u.*, s.*
+    SELECT u.*, s.*, u.id AS id
     FROM users u
     LEFT JOIN students s ON s.user_id = u.id
     WHERE u.id = ? AND u.role = 'student'

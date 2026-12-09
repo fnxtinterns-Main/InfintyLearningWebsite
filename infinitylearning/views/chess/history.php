@@ -81,14 +81,14 @@ require VIEW_PATH . '/layouts/header.php';
                                     $won = ($g['result'] === '1-0' && $isWhite) || ($g['result'] === '0-1' && !$isWhite);
                                     $draw = ($g['result'] === '1/2-1/2' || $g['result'] === 'draw');
                                     $botTarget = (int)($g['bot_rating_target'] ?? 0);
-                                    if ($g['game_type'] === 'bot' || $g['game_type'] === 'calibration' || empty($g['black_user_id'])) {
+                                    if (in_array($g['game_type'], ['bot', 'calibration', 'promotion'], true) || empty($g['black_user_id']) || empty($g['white_user_id'])) {
                                         if ($botTarget >= 2500) $oppName = 'Rising Queen (2700)';
                                         elseif ($botTarget >= 1800) $oppName = 'Rising Rook (2000)';
                                         elseif ($botTarget >= 1100) $oppName = 'Rising Bishop (1250)';
                                         elseif ($botTarget >= 600) $oppName = 'Rising Knight (750)';
                                         else $oppName = 'Rising Pawn (100)';
                                     } else {
-                                        $oppName = $g['black_name'] ?: 'Opponent';
+                                        $oppName = $isWhite ? ($g['black_name'] ?: 'Opponent') : ($g['white_name'] ?: 'Opponent');
                                     }
                                     $resultBadge = $won ? 'Victory' : ($draw ? 'Draw' : 'Defeat');
                                     $badgeColor = $won ? '#DCFCE7; color:#166534;' : ($draw ? '#F1F5F9; color:#475569;' : '#FEE2E2; color:#991B1B;');

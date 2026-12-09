@@ -50,6 +50,13 @@ if ($role === 'teacher') {
     }
 } elseif (Auth::isSchoolAdmin()) {
     $schoolId = (int)$me['school_id'];
+    if ($batchId) {
+        $batch = Batch::find($batchId);
+        if (!$batch || (int)($batch['school_id'] ?? 0) !== $schoolId) {
+            Session::flash('error', 'You can only target batches from your own school.');
+            Helper::redirect('/school/lessons');
+        }
+    }
 } else {
     // Super admin → scope from form (empty = global)
     $schoolId = !empty($_POST['school_id']) ? (int)$_POST['school_id'] : null;
@@ -77,9 +84,31 @@ $data = [
     'published'         => isset($_POST['published']) ? (int)$_POST['published'] : 1,
 ];
 
+$editBackUrl = $role === 'teacher' ? "/teacher/lessons/edit?id=$id" : (Auth::isSchoolAdmin() ? '/school/lessons' : '/admin/lessons');
+$newBackUrl  = $role === 'teacher' ? '/teacher/lessons/new' : (Auth::isSchoolAdmin() ? '/school/lessons' : '/admin/lessons/new');
+$listBackUrl = $role === 'teacher' ? '/teacher/lessons' : (Auth::isSchoolAdmin() ? '/school/lessons' : '/admin/lessons');
+
 if ($data['subject_id'] <= 0 || $data['title'] === '') {
     Session::flash('error', 'Subject and title are required.');
-    Helper::redirect($id ? "/admin/lessons/edit?id=$id" : '/admin/lessons/new');
+    Helper::redirect($id ? $editBackUrl : $newBackUrl);
+}
+
+// Verify existence and ownership BEFORE uploading files
+$existing = null;
+if ($id) {
+    $existing = Lesson::find($id);
+    if (!$existing) {
+        Session::flash('error', 'Lesson not found.');
+        Helper::redirect($listBackUrl);
+    }
+    if ($role === 'teacher' && (int)$existing['created_by'] !== (int)$me['id']) {
+        Session::flash('error', 'You can only edit your own lessons.');
+        Helper::redirect($listBackUrl);
+    }
+    if (Auth::isSchoolAdmin() && (int)($existing['school_id'] ?? 0) !== (int)$me['school_id']) {
+        Session::flash('error', 'You can only edit lessons from your own school.');
+        Helper::redirect($listBackUrl);
+    }
 }
 
 // ---------- Handle uploads ----------
@@ -94,23 +123,12 @@ try {
     }
 } catch (\Throwable $e) {
     Session::flash('error', 'Upload failed: ' . $e->getMessage());
-    Helper::redirect($id ? "/admin/lessons/edit?id=$id" : '/admin/lessons/new');
+    Helper::redirect($id ? $editBackUrl : $newBackUrl);
 }
 
 // ---------- Save ----------
 try {
     if ($id) {
-        // Ownership check for teachers
-        $existing = Lesson::find($id);
-        if (!$existing) {
-            Session::flash('error', 'Lesson not found.');
-            Helper::redirect('/admin/lessons');
-        }
-        if ($role === 'teacher' && (int)$existing['created_by'] !== (int)$me['id']) {
-            Session::flash('error', 'You can only edit your own lessons.');
-            Helper::redirect('/admin/lessons');
-        }
-
         $data['attachments']       = $uploadedAttachments;
         $data['keep_attachments']  = $keepAttachments;
         Lesson::update($id, $data);
@@ -128,12 +146,8 @@ try {
 } catch (\Throwable $e) {
     error_log('Lesson save failed: ' . $e->getMessage());
     Session::flash('error', 'Save failed: ' . $e->getMessage());
-    Helper::redirect($id ? "/admin/lessons/edit?id=$id" : '/admin/lessons/new');
+    Helper::redirect($id ? $editBackUrl : $newBackUrl);
 }
 
 // ---------- Redirect ----------
-if ($role === 'teacher') {
-    Helper::redirect('/teacher/lessons');
-} else {
-    Helper::redirect('/admin/lessons');
-}
+Helper::redirect($listBackUrl);

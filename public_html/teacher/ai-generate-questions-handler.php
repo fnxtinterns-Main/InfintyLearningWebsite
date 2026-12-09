@@ -34,18 +34,12 @@ if (!is_array($data)) {
 }
 
 $csrf = $data['csrf'] ?? $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-// Ensure user is an authenticated teacher or administrator; auto-heal token if session is valid
-$csrfValid = Session::verifyCsrf($csrf);
-if (!$csrfValid) {
-    if (Auth::check() && in_array(Auth::user()['role'] ?? '', ['teacher', 'admin'], true)) {
-        $csrf = Session::csrfToken();
-        $csrfValid = true;
-    } else {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
-        exit;
-    }
+if (!Session::verifyCsrf($csrf)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh the page.']);
+    exit;
 }
+$isAdmin = Auth::isSuperAdmin() || Auth::isSchoolAdmin();
 
 // 1. Direct Batch Save Action (saves the exact generated questions without re-running the generator)
 if (($data['action'] ?? '') === 'batch_save' && !empty($data['questions']) && is_array($data['questions'])) {
@@ -87,7 +81,16 @@ if (($data['action'] ?? '') === 'batch_save' && !empty($data['questions']) && is
 // 2. Duplicate Cleanup Action
 if (($data['action'] ?? '') === 'delete_duplicates') {
     $db = Database::connect();
-    $targetTeacherId = !empty($data['teacher_id']) ? (int)$data['teacher_id'] : $teacherId;
+    $targetTeacherId = ($isAdmin && !empty($data['teacher_id'])) ? (int)$data['teacher_id'] : $teacherId;
+    if ($isAdmin && Auth::isSchoolAdmin() && !empty($data['teacher_id'])) {
+        $chk = $db->prepare("SELECT id FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $chk->execute([$targetTeacherId, (int)$schoolId]);
+        if (!$chk->fetchColumn()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Permission denied for target teacher.']);
+            exit;
+        }
+    }
     $whereScope = ($isAdmin && empty($data['teacher_id']))
         ? ($schoolId ? "AND (q1.school_id = {$schoolId} OR q1.teacher_user_id IN (SELECT id FROM users WHERE school_id = {$schoolId}))" : "")
         : "AND q1.teacher_user_id = {$targetTeacherId} AND q2.teacher_user_id = {$targetTeacherId}";
@@ -122,8 +125,16 @@ $languageTone = trim((string)($data['language_tone'] ?? 'english'));
 $includeMarking = !empty($data['include_marking_scheme']);
 $onBehalfTeacherId = !empty($data['on_behalf_teacher_id']) ? (int)$data['on_behalf_teacher_id'] : 0;
 
-if ($onBehalfTeacherId > 0 && in_array($user['role'] ?? '', ['admin'], true)) {
-    $teacherId = $onBehalfTeacherId;
+if ($onBehalfTeacherId > 0 && $isAdmin) {
+    if (Auth::isSchoolAdmin()) {
+        $chk = Database::connect()->prepare("SELECT id FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $chk->execute([$onBehalfTeacherId, (int)$schoolId]);
+        if ($chk->fetchColumn()) {
+            $teacherId = $onBehalfTeacherId;
+        }
+    } else {
+        $teacherId = $onBehalfTeacherId;
+    }
 }
 
 if ($subjectId <= 0) {
@@ -230,7 +241,6 @@ Return ONLY a valid JSON array of objects with no surrounding markdown or explan
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             CURLOPT_TIMEOUT => 12,
-            CURLOPT_SSL_VERIFYPEER => false,
         ]);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

@@ -21,6 +21,14 @@ $action = trim((string)($_POST['action'] ?? $_GET['action'] ?? 'evaluate_submiss
 $assessmentId = (int)($_POST['assessment_id'] ?? $_GET['assessment_id'] ?? 0);
 $submissionId = (int)($_POST['submission_id'] ?? $_GET['submission_id'] ?? 0);
 
+if (in_array($action, ['apply_math_ai_grade', 'batch_grade_all', 'generate_questions'], true)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !\App\Session::verifyCsrf($_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid request or security token.']);
+        exit;
+    }
+}
+
 $db = Database::connect();
 
 // Actions that do NOT require an existing assessment (e.g. creating/generating new questions)
@@ -71,7 +79,7 @@ if (!$assessment) {
 }
 
 // Strict ownership / authorization check: only teacher who authored or admin
-if ((int)($assessment['teacher_user_id'] ?? 0) !== (int)Auth::id() && !Auth::isAdmin()) {
+if ((int)($assessment['teacher_user_id'] ?? 0) !== (int)Auth::id() && !(Auth::isSuperAdmin() || Auth::isSchoolAdmin())) {
     echo json_encode(['success' => false, 'error' => 'Permission denied: You can only evaluate assessments assigned to your classes.']);
     exit;
 }

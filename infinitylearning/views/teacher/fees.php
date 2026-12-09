@@ -11,11 +11,13 @@ $teacherId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
 $batches = Batch::all($teacherId);
-$selectedBatchId = !empty($_GET['batch_id']) ? (int)$_GET['batch_id'] : (int)($batches[0]['id'] ?? 0);
+$batchIds = array_map('intval', array_column($batches, 'id'));
+$requestedBatchId = !empty($_GET['batch_id']) ? (int)$_GET['batch_id'] : (int)($batches[0]['id'] ?? 0);
+$selectedBatchId = in_array($requestedBatchId, $batchIds, true) ? $requestedBatchId : (int)($batches[0]['id'] ?? 0);
 
-$fees = FeeManagement::list([
-    'batch_id' => $selectedBatchId ?: null,
-]);
+$fees = $selectedBatchId > 0 ? FeeManagement::list([
+    'batch_id' => $selectedBatchId,
+]) : [];
 
 $pageTitle = 'Batch Student Fees — Teacher Hub';
 require VIEW_PATH . '/layouts/header.php';

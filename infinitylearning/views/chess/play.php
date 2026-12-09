@@ -10,7 +10,8 @@ $userId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
 $chessProfile = ChessRating::getOrCreate($userId, $schoolId);
-$mode = $_GET['mode'] ?? ($chessProfile['calibration_completed'] ? 'bot' : 'calibration');
+$rawMode = $_GET['mode'] ?? ($chessProfile['calibration_completed'] ? 'bot' : 'calibration');
+$mode = in_array($rawMode, ['calibration', 'bot', 'promotion'], true) ? $rawMode : 'bot';
 
 // Time Control options
 $timeControlKey = $_GET['time'] ?? 'rapid_10';
@@ -287,11 +288,12 @@ if (typeof window.Chess === 'undefined') {
 <script src="/assets/js/chess-engine.js?v=<?= time() ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const gameMode = <?= json_encode($mode) ?>;
-    const initialTheme = <?= json_encode($currentTheme) ?>;
-    const opponentName = <?= json_encode($opponentName) ?>;
-    const userColorChoice = <?= json_encode($assignedColor) ?>; // 'white' or 'black'
-    const rawColorParam = <?= json_encode($rawColor) ?>;
+    const gameMode = <?= json_encode($mode, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const initialTheme = <?= json_encode($currentTheme, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const opponentName = <?= json_encode($opponentName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const userColorChoice = <?= json_encode($assignedColor, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; // 'white' or 'black'
+    const rawColorParam = <?= json_encode($rawColor, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const chessCsrf = <?= json_encode(\App\Session::csrfToken(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     let currentGameId = null;
     let board = null;
 
@@ -389,7 +391,9 @@ document.addEventListener('DOMContentLoaded', function() {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body: new URLSearchParams({
+                'csrf': chessCsrf,
                 'action': action,
+                'bot_key': <?= json_encode(preg_replace('/[^a-z0-9_]/i', '', $_GET['bot'] ?? 'rising_rook'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
                 'target_rating': '<?= (int)$opponentRating ?>',
                 'bot_level': '<?= (int)$botLevel ?>',
                 'player_color': userColorChoice
@@ -452,6 +456,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         method: 'POST',
                         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                         body: new URLSearchParams({
+                            'csrf': chessCsrf,
                             'action': 'save_move',
                             'game_id': currentGameId,
                             'fen': game.fen(),
@@ -503,7 +508,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const timeSelect = document.getElementById('timeControlSelect');
     if (timeSelect) {
         timeSelect.addEventListener('change', function() {
-            const botParam = <?= json_encode($_GET['bot'] ?? 'rising_rook') ?>;
+            const botParam = <?= json_encode(preg_replace('/[^a-z0-9_]/i', '', $_GET['bot'] ?? 'rising_rook'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
             window.location.href = `/chess/play?mode=${encodeURIComponent(gameMode)}&bot=${encodeURIComponent(botParam)}&time=${encodeURIComponent(this.value)}&color=${encodeURIComponent(rawColorParam)}`;
         });
     }
@@ -549,6 +554,7 @@ document.addEventListener('DOMContentLoaded', function() {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body: new URLSearchParams({
+                'csrf': chessCsrf,
                 'action': 'finish_game',
                 'game_id': currentGameId,
                 'result': result,

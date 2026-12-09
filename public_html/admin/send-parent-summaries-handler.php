@@ -18,23 +18,22 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
     Helper::redirect('/admin');
 }
 
-// Rate-limit: super admin can trigger at most 2 sends per hour
 $me = Auth::user();
-if (!RateLimiter::hit('user:' . $me['id'], 'parent_summaries_send', 2, 3600)) {
-    Session::flash('error', 'You already sent parent summaries recently. Try again in an hour.');
-    Helper::redirect('/admin');
-}
-
 $weekStart = $_POST['week_start'] ?? ParentSummary::defaultWeekStart();
-
-// Validate date
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekStart)) {
+$dt = \DateTime::createFromFormat('Y-m-d', $weekStart);
+if (!$dt || $dt->format('Y-m-d') !== $weekStart) {
     $weekStart = ParentSummary::defaultWeekStart();
 }
 
 $parents = ParentSummary::groupedByParent();
 if (!$parents) {
     Session::flash('warning', 'No parents with email addresses were found.');
+    Helper::redirect('/admin');
+}
+
+// Rate-limit: super admin can trigger at most 2 sends per hour
+if (!RateLimiter::hit('user:' . $me['id'], 'parent_summaries_send', 2, 3600)) {
+    Session::flash('error', 'You already sent parent summaries recently. Try again in an hour.');
     Helper::redirect('/admin');
 }
 

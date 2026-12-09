@@ -3,7 +3,7 @@ use App\Activity;
 use App\Auth;
 use App\Helper;
 
-Auth::requireRole('admin');
+Auth::requireSuperAdmin();
 
 $statusFilter = $_GET['status'] ?? '';
 $categoryFilter = $_GET['category'] ?? '';
@@ -11,7 +11,7 @@ $categoryFilter = $_GET['category'] ?? '';
 $list = Activity::list([
     'status'   => $statusFilter   ?: null,
     'category' => $categoryFilter ?: null,
-]);
+], -1);
 
 $pageTitle = 'Activities — Admin';
 require VIEW_PATH . '/layouts/header.php';

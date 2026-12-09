@@ -7,12 +7,12 @@ Auth::requireLogin();
 
 // Pending users can't reach the dashboard.
 $user = Auth::user();
-if (($user['status'] ?? '') === 'pending') {
-    Helper::redirect('/pending-approval');
-}
-if (($user['status'] ?? '') === 'rejected') {
+if (!$user || in_array($user['status'] ?? '', ['rejected', 'suspended'], true)) {
     Auth::logout();
     Helper::redirect('/login');
+}
+if (($user['status'] ?? '') === 'pending') {
+    Helper::redirect('/pending-approval');
 }
 
 $role = Auth::role();

@@ -42,7 +42,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <div style="padding:8px 0;">
                     <?php foreach ($assessments as $a): ?>
                         <?php
-                            $isDone = !empty($a['submission_id']);
+                            $isDone = !empty($a['submission_id']) && in_array($a['submission_status'] ?? '', ['submitted', 'evaluated', 'late'], true);
                             $isOverdue = (!empty($a['due_date']) && strtotime($a['due_date']) < time() && !$isDone);
                         ?>
                         <div style="padding:18px 24px; border-bottom:1px solid var(--il-border); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">

@@ -15,18 +15,13 @@ $activity = $activityId ? Activity::find($activityId) : null;
 $teacherUserId = Auth::role() === 'teacher' ? (int)Auth::user()['id'] : null;
 $myBatches = Batch::all($teacherUserId);
 
-// If activity is chosen, determine which batches can see it
-$eligibleBatches = [];
-if ($activity) {
-    foreach ($myBatches as $b) {
-        $eligibleBatches[] = $b;
-    }
-}
+$eligibleBatches = $activity ? $myBatches : [];
+$eligibleBatchIds = array_map('intval', array_column($eligibleBatches, 'id'));
 
 $batchId = (int)($_GET['batch_id'] ?? 0);
 $students = [];
 $existing = [];
-if ($activity && $batchId) {
+if ($activity && $batchId && in_array($batchId, $eligibleBatchIds, true)) {
     $students = Batch::members($batchId);
     $rows = Database::connect()->prepare("
         SELECT student_user_id, score, position, remarks
@@ -121,14 +116,17 @@ require VIEW_PATH . '/layouts/header.php';
                             </td>
                             <td>
                                 <input type="number" name="result[<?= $sid ?>][position]" min="1" max="100"
+                                       value="<?= Helper::e((string)($r['position'] ?? '')) ?>"
                                        placeholder="1-3" style="width:80px;padding:.4rem;border:1.5px solid var(--il-border);border-radius:8px">
                             </td>
                             <td>
                                 <input type="number" name="result[<?= $sid ?>][score]" step="0.01"
+                                       value="<?= Helper::e((string)($r['score'] ?? '')) ?>"
                                        placeholder="Score" style="width:110px;padding:.4rem;border:1.5px solid var(--il-border);border-radius:8px">
                             </td>
                             <td>
                                 <input type="text" name="result[<?= $sid ?>][remarks]"
+                                       value="<?= Helper::e((string)($r['remarks'] ?? '')) ?>"
                                        placeholder="Optional" style="width:100%;padding:.4rem;border:1.5px solid var(--il-border);border-radius:8px">
                             </td>
                         </tr>

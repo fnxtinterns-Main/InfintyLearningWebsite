@@ -127,11 +127,12 @@ if ($stage === 'commit') {
                     : Importer::generatePassword();
 
                 $userId = Auth::createUser([
-                    'email'    => $d['email'],
-                    'phone'    => $d['phone'],
-                    'password' => $plainPassword,
-                    'role'     => 'student',
-                    'status'   => 'active',
+                    'email'     => $d['email'],
+                    'phone'     => $d['phone'],
+                    'password'  => $plainPassword,
+                    'role'      => 'student',
+                    'status'    => 'active',
+                    'school_id' => !empty($batch['school_id']) ? (int)$batch['school_id'] : (Auth::schoolId() ?: null),
                 ]);
 
                 $db->prepare("
@@ -221,7 +222,7 @@ if ($stage === 'commit') {
     }
 
     // Write results CSV for download
-    $resultName = 'import_result_' . date('Ymd_His') . '.csv';
+    $resultName = 'import_result_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.csv';
     $resultPath = UPLOAD_PATH . '/tmp/' . $resultName;
     $out = fopen($resultPath, 'w');
     if ($out) {

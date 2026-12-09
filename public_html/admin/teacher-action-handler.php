@@ -12,7 +12,7 @@ require_once APP_ROOT . '/src/autoload.php';
 use App\{Session, Auth, Admin, Notification, Mailer, Helper, School, Database};
 
 Session::start();
-Auth::requireRole('admin');
+Auth::requireSuperAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') Helper::redirect('/admin/teachers');
 if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
@@ -23,6 +23,10 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 $userId = (int)($_POST['user_id'] ?? 0);
 $action = $_POST['action'] ?? '';
 $me = Auth::user();
+if ($userId <= 0) {
+    Session::flash('error', 'Invalid user ID.');
+    Helper::redirect('/admin/teachers');
+}
 $db = Database::connect();
 
 try {

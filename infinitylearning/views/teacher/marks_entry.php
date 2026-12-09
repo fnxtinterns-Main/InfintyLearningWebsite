@@ -29,6 +29,10 @@ foreach ($batches as $b) {
         break;
     }
 }
+if ($selectedBatchId && !$currentBatch) {
+    $selectedBatchId = (int)($batches[0]['id'] ?? 0);
+    $currentBatch = $batches[0] ?? null;
+}
 
 // Find existing assessments for this batch to populate switcher
 $batchAssessments = [];
@@ -61,16 +65,31 @@ if ($selectedType === 'pen_paper') {
 $activeAssessment = null;
 if ($selectedAssessmentId) {
     $activeAssessment = AcademicAssessment::find($selectedAssessmentId);
-    if ($activeAssessment) {
+    if ($activeAssessment && (int)($activeAssessment['teacher_user_id'] ?? 0) === $teacherId && (int)($activeAssessment['batch_id'] ?? 0) === $selectedBatchId) {
         $selectedType = $activeAssessment['assessment_type'];
         $defaultMax = (float)$activeAssessment['total_marks'];
         $defaultPass = (float)$activeAssessment['passing_marks'];
+    } else {
+        $activeAssessment = null;
+        $selectedAssessmentId = 0;
     }
 }
 
 // Handle Form Submission (Save Marks)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        Session::flash('error', 'Invalid security token.');
+        Helper::redirect("/teacher/marks?batch_id={$selectedBatchId}");
+    }
     $batchId = (int)($_POST['batch_id'] ?? 0);
+    $ownsBatch = false;
+    foreach ($batches as $b) {
+        if ((int)$b['id'] === $batchId) { $ownsBatch = true; break; }
+    }
+    if (!$ownsBatch) {
+        Session::flash('error', 'Permission denied for selected batch.');
+        Helper::redirect('/teacher/marks');
+    }
     $examType = trim($_POST['assessment_type'] ?? 'unit_test');
     $subjectId = (int)($_POST['subject_id'] ?? 0);
     $title = trim($_POST['title'] ?? '');
@@ -86,9 +105,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        // If updating or creating assessment
+        $db = Database::connect();
+        $db->beginTransaction();
         if ($assessmentId > 0) {
-            $db = Database::connect();
+            $ownCheck = $db->prepare("SELECT id FROM academic_assessments WHERE id = ? AND teacher_user_id = ? LIMIT 1");
+            $ownCheck->execute([$assessmentId, $teacherId]);
+            if (!$ownCheck->fetchColumn()) {
+                throw new \RuntimeException('Permission denied for selected assessment.');
+            }
             $db->prepare("
                 UPDATE academic_assessments 
                 SET title = ?, total_marks = ?, passing_marks = ?, due_date = ?, assessment_type = ?
@@ -114,10 +138,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Save batch student marks
         $saved = AcademicAssessment::saveBatchMarks($assessmentId, $marks);
+        $db->commit();
 
         Session::flash('success', "✓ Marks successfully recorded for {$saved} students! Scores will now appear on their dashboard and report cards.");
         Helper::redirect("/teacher/marks?batch_id={$batchId}&assessment_id={$assessmentId}&type={$examType}");
     } catch (\Throwable $e) {
+        if (isset($db) && $db->inTransaction()) $db->rollBack();
         Session::flash('error', "Could not save marks: " . $e->getMessage());
     }
 }
@@ -213,6 +239,7 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
         <?php else: ?>
             <form method="post" action="/teacher/marks">
+                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                 <input type="hidden" name="batch_id" value="<?= $selectedBatchId ?>">
                 <input type="hidden" name="assessment_id" value="<?= $selectedAssessmentId ?>">
                 <input type="hidden" name="assessment_type" value="<?= Helper::e($selectedType) ?>">

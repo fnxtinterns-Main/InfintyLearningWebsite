@@ -36,6 +36,16 @@ if ($studentUserId <= 0 || $teacherUserId <= 0) {
 $db = Database::connect();
 
 try {
+    $sChk = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'student' AND school_id = ? LIMIT 1");
+    $sChk->execute([$studentUserId, $schoolId]);
+    $tChk = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher' AND status = 'active' AND school_id = ? LIMIT 1");
+    $tChk->execute([$teacherUserId, $schoolId]);
+    if (!$sChk->fetchColumn() || !$tChk->fetchColumn()) {
+        Session::flash('error', 'Selected student or coach does not belong to your school.');
+        Helper::redirect('/school/chess');
+    }
+
+    $db->beginTransaction();
     // Delete any existing assignment for this student
     $db->prepare("DELETE FROM chess_coach_assignments WHERE student_user_id = ? AND school_id = ?")
        ->execute([$studentUserId, $schoolId]);
@@ -46,6 +56,7 @@ try {
         VALUES (?, ?, ?, ?, ?)
     ");
     $stmt->execute([$schoolId, $teacherUserId, $studentUserId, $notes ?: null, (int)$me['id']]);
+    $db->commit();
 
     // Notify Teacher
     Notification::push(

@@ -14,10 +14,10 @@ $role = Auth::role();
 if ($role === 'teacher') {
     require VIEW_PATH . '/teacher/chess.php';
     return;
-} elseif ($role === 'school') {
+} elseif (Auth::isSchoolAdmin()) {
     require VIEW_PATH . '/school/chess.php';
     return;
-} elseif ($role === 'admin') {
+} elseif (Auth::isSuperAdmin()) {
     require VIEW_PATH . '/admin/chess.php';
     return;
 }

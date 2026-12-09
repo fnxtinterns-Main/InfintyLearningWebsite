@@ -179,8 +179,9 @@ require VIEW_PATH . '/layouts/header.php';
                 board = new RisingRooksBoard('liveBoardContainer', {
                     orientation: 'white',
                     gameType: 'live_coaching',
+                    interactive: isTeacher,
                     onMove: function(move, game) {
-                        syncStateToServer(game.fen(), game.pgn());
+                        if (isTeacher) syncStateToServer(game.fen(), game.pgn());
                     }
                 });
             } catch (e) {
@@ -189,17 +190,22 @@ require VIEW_PATH . '/layouts/header.php';
             }
 
             // Polling every 1.5s for live move sync
-            setInterval(function() {
+            const livePoll = setInterval(function() {
                 fetch(`/chess-live-handler.php?action=get_state&session_id=${sessionId}`)
                     .then(r => r.json())
                     .then(data => {
                         if (data.success && data.session) {
+                            if (data.session.status === 'ended') {
+                                clearInterval(livePoll);
+                                return;
+                            }
                             if (data.session.current_fen && data.session.current_fen !== board.game.fen()) {
                                 board.setPosition(data.session.current_fen);
                                 document.getElementById('livePgnBox').textContent = data.session.pgn || '';
                             }
                         }
-                    });
+                    })
+                    .catch(() => {});
             }, 1500);
 
             function syncStateToServer(fen, pgn) {
@@ -207,6 +213,7 @@ require VIEW_PATH . '/layouts/header.php';
                     method: 'POST',
                     headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                     body: new URLSearchParams({
+                        'csrf': <?= json_encode(\App\Session::csrfToken()) ?>,
                         'action': 'sync_move',
                         'session_id': sessionId,
                         'fen': fen,

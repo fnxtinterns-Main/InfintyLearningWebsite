@@ -43,6 +43,7 @@ $data = [
     'tags'                  => trim($_POST['tags'] ?? ''),
     'featured'              => !empty($_POST['featured']) ? 1 : 0,
     'status'                => $_POST['status'] ?? 'published',
+    'school_id'             => Auth::isSchoolAdmin() ? (int)$user['school_id'] : (!empty($_POST['school_id']) ? (int)$_POST['school_id'] : null),
 ];
 
 if ($data['title'] === '' || $data['category'] === '') {
@@ -56,6 +57,11 @@ try {
     }
 
     if ($id) {
+        $existing = Activity::find($id);
+        if (!$existing || (Auth::isSchoolAdmin() && (int)($existing['school_id'] ?? 0) !== (int)$user['school_id'])) {
+            Session::flash('error', 'Activity not found or access denied.');
+            Helper::redirect('/admin/activities');
+        }
         Activity::update($id, $data);
         Session::flash('success', 'Activity updated.');
     } else {

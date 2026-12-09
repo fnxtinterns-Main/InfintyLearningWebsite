@@ -63,6 +63,12 @@ try {
         if ($role === 'teacher' && (int)$existing['teacher_id'] !== (int)$me['id']) {
             throw new \RuntimeException('You do not own this batch.');
         }
+        if (Auth::isSchoolAdmin() && (int)($existing['school_id'] ?? 0) !== (int)$me['school_id']) {
+            throw new \RuntimeException('You can only edit batches in your school.');
+        }
+        if ($role === 'admin' && empty($_POST['teacher_id'])) {
+            $data['teacher_id'] = (int)$existing['teacher_id'];
+        }
         Batch::update($id, $data);
         Session::flash('success', 'Batch updated.');
         Helper::redirect('/teacher/batch?id=' . $id);

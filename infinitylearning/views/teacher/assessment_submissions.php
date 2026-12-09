@@ -12,6 +12,10 @@ if (!$assessment) {
     http_response_code(404);
     exit('Assessment not found');
 }
+if ((int)($assessment['teacher_user_id'] ?? 0) !== (int)Auth::id() && !(Auth::isSuperAdmin() || (Auth::isSchoolAdmin() && (int)($assessment['school_id'] ?? 0) === (int)Auth::schoolId()))) {
+    http_response_code(403);
+    exit('Forbidden');
+}
 
 $submissions = AcademicAssessment::getSubmissions($assessmentId);
 
@@ -39,6 +43,10 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
 // Handle manual evaluation submission if posted
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'grade_submission') {
+    if (!\App\Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        http_response_code(403);
+        exit('Invalid security token.');
+    }
     $submissionId = (int)($_POST['submission_id'] ?? 0);
     $score = (float)($_POST['score_obtained'] ?? 0);
     $feedback = trim($_POST['teacher_feedback'] ?? '');
@@ -70,7 +78,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <a href="/teacher/assessments" class="back-link">← All Assessments</a>
                 <h1 style="margin:4px 0 0; font-size:24px;">📝 Submissions: <?= Helper::e($assessment['title']) ?></h1>
                 <p style="color:var(--il-muted); font-size:14px; margin:4px 0 0;">
-                    Type: <strong style="text-transform:capitalize;"><?= Helper::e(str_replace('_', ' ', $assessment['type'])) ?></strong> · Total Marks: <strong><?= (float)$assessment['total_marks'] ?></strong> · <?= count($submissions) ?> Submissions
+                    Type: <strong style="text-transform:capitalize;"><?= Helper::e(str_replace('_', ' ', $assessment['assessment_type'] ?? '')) ?></strong> · Total Marks: <strong><?= (float)$assessment['total_marks'] ?></strong> · <?= count($submissions) ?> Submissions
                 </p>
             </div>
             <?php if (!empty($submissions)): ?>
@@ -181,6 +189,7 @@ require VIEW_PATH . '/layouts/header.php';
 
                         <!-- Grading / Feedback Form -->
                         <form method="POST" id="formSub_<?= (int)$sub['id'] ?>" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
                             <input type="hidden" name="action" value="grade_submission">
                             <input type="hidden" name="submission_id" value="<?= (int)$sub['id'] ?>">
 

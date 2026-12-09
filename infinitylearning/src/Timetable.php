@@ -372,7 +372,7 @@ final class Timetable
 
         $today = strtolower(date('l'));
         if (!in_array($today, self::DAYS, true)) {
-            $today = 'monday';
+            return [];
         }
 
         $stmt = $db->prepare("

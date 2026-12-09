@@ -10,19 +10,29 @@ $studentId = (int)$user['id'];
 
 $assessmentId = (int)($_GET['id'] ?? 0);
 $assessment = AcademicAssessment::find($assessmentId);
-if (!$assessment) {
+$db = Database::connect();
+if (!$assessment || ($assessment['status'] ?? '') !== 'published') {
     Helper::redirect('/student/assessments');
+}
+if (!empty($assessment['school_id']) && (int)$assessment['school_id'] !== (int)($user['school_id'] ?? 0)) {
+    Helper::redirect('/student/assessments');
+}
+if (!empty($assessment['batch_id'])) {
+    $bChk = $db->prepare("SELECT 1 FROM batch_students WHERE batch_id = ? AND student_user_id = ? LIMIT 1");
+    $bChk->execute([(int)$assessment['batch_id'], $studentId]);
+    if (!$bChk->fetch()) {
+        Helper::redirect('/student/assessments');
+    }
 }
 
 $questions = $assessment['questions'] ?? [];
 
-$db = Database::connect();
 $subStmt = $db->prepare("SELECT * FROM assessment_submissions WHERE assessment_id = ? AND student_user_id = ? LIMIT 1");
 $subStmt->execute([$assessmentId, $studentId]);
 $existingSub = $subStmt->fetch();
 
 // Check if student has officially submitted or is just entering the room
-$isSubmitted = $existingSub && in_array($existingSub['status'], ['submitted', 'evaluated'], true);
+$isSubmitted = $existingSub && in_array($existingSub['status'], ['submitted', 'evaluated', 'late'], true);
 
 // Record exam start timestamp if timed and not previously recorded
 if (!$isSubmitted && !empty($assessment['duration_minutes'])) {

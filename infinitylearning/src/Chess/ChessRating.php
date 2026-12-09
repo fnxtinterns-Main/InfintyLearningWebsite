@@ -435,8 +435,8 @@ final class ChessRating
             $promoMatches = 0;
             $promoWins = 0;
             $promoDraws = 0;
-        } else {
-            // Natural tier boundary check
+        } elseif (!$inPromotion) {
+            // Natural tier boundary check (only when not locked in promotion gauntlet)
             $calculatedTier = self::tierForRating($newRating);
             if ($calculatedTier !== $tier) {
                 $tier = $calculatedTier;

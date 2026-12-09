@@ -25,22 +25,11 @@ final class Admin
         return $db->query("
             SELECT u.id, u.email, u.phone, u.created_at, t.full_name, t.school_name,
                    t.expert_field, t.years_experience
-            FROM users u JOIN teachers t ON t.user_id = u.id
+            FROM users u LEFT JOIN teachers t ON t.user_id = u.id
             WHERE u.role='teacher' AND u.status='pending'
             ORDER BY u.created_at ASC
+            LIMIT 100
         ")->fetchAll();
-    }
-
-    public static function allUsers(?string $role = null, ?string $status = null): array
-    {
-        $db = Database::connect();
-        $sql = "SELECT id, email, phone, role, status, last_login_at, created_at FROM users WHERE 1=1";
-        $params = [];
-        if ($role)   { $sql .= " AND role = ?";   $params[] = $role; }
-        if ($status) { $sql .= " AND status = ?"; $params[] = $status; }
-        $sql .= " ORDER BY created_at DESC LIMIT 200";
-        $stmt = $db->prepare($sql); $stmt->execute($params);
-        return $stmt->fetchAll();
     }
 
     public static function approveTeacher(int $userId, int $adminId): void
@@ -63,13 +52,14 @@ final class Admin
 
     public static function suspendUser(int $userId): void
     {
-        Database::connect()->prepare("UPDATE users SET status='suspended' WHERE id=?")->execute([$userId]);
+        $meId = (int)(Auth::id() ?? 0);
+        Database::connect()->prepare("UPDATE users SET status='suspended' WHERE id=? AND role != 'admin' AND id != ?")->execute([$userId, $meId]);
         Audit::log('user.suspended', 'user', $userId);
     }
 
     public static function reactivateUser(int $userId): void
     {
-        Database::connect()->prepare("UPDATE users SET status='active' WHERE id=?")->execute([$userId]);
+        Database::connect()->prepare("UPDATE users SET status='active' WHERE id=? AND role != 'admin'")->execute([$userId]);
         Audit::log('user.reactivated', 'user', $userId);
     }
 }

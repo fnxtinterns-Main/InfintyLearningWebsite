@@ -38,7 +38,7 @@ try {
     }
 
     // School admin can only delete their own school's activities
-    if (Auth::isSchoolAdmin() && !empty($activity['school_id']) && (int)$activity['school_id'] !== (int)Auth::schoolId()) {
+    if (Auth::isSchoolAdmin() && (int)($activity['school_id'] ?? 0) !== (int)Auth::schoolId()) {
         Session::flash('error', 'You cannot delete this activity.');
         Helper::redirect('/admin/activities');
     }

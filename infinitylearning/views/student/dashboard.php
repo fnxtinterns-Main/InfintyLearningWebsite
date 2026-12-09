@@ -9,6 +9,7 @@ use App\Announcement;
 use App\Database;
 use App\Chess\ChessRating;
 
+Auth::requireRole('student');
 $user = Auth::user();
 $student = [];
 try {

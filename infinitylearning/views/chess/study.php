@@ -11,6 +11,9 @@ $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
 $chessProfile = ChessRating::getOrCreate($userId, $schoolId);
 $activeTier = $_GET['tier'] ?? $chessProfile['tier'];
+if (!isset(ChessRating::TIERS[$activeTier])) {
+    $activeTier = 'learner';
+}
 $activeCat  = $_GET['category'] ?? null;
 
 $tierInfo = ChessRating::TIERS[$activeTier] ?? ChessRating::TIERS['learner'];
@@ -51,19 +54,19 @@ require VIEW_PATH . '/layouts/header.php';
 
     <!-- Category Filter Pills -->
     <div style="display:flex; gap:10px; margin-bottom:28px; flex-wrap:wrap;">
-        <a href="/chess/study?tier=<?= $activeTier ?>" class="btn btn-sm <?= empty($activeCat) ? 'btn-dark' : 'btn-outline-secondary' ?>">
+        <a href="/chess/study?tier=<?= Helper::e($activeTier) ?>" class="btn btn-sm <?= empty($activeCat) ? 'btn-dark' : 'btn-outline-secondary' ?>">
             All Modules
         </a>
-        <a href="/chess/study?tier=<?= $activeTier ?>&category=opening" class="btn btn-sm <?= ($activeCat === 'opening') ? 'btn-dark' : 'btn-outline-secondary' ?>">
+        <a href="/chess/study?tier=<?= Helper::e($activeTier) ?>&category=opening" class="btn btn-sm <?= ($activeCat === 'opening') ? 'btn-dark' : 'btn-outline-secondary' ?>">
             📖 Openings
         </a>
-        <a href="/chess/study?tier=<?= $activeTier ?>&category=middlegame" class="btn btn-sm <?= ($activeCat === 'middlegame') ? 'btn-dark' : 'btn-outline-secondary' ?>">
+        <a href="/chess/study?tier=<?= Helper::e($activeTier) ?>&category=middlegame" class="btn btn-sm <?= ($activeCat === 'middlegame') ? 'btn-dark' : 'btn-outline-secondary' ?>">
             ⚔️ Middlegame Strategy
         </a>
-        <a href="/chess/study?tier=<?= $activeTier ?>&category=endgame" class="btn btn-sm <?= ($activeCat === 'endgame') ? 'btn-dark' : 'btn-outline-secondary' ?>">
+        <a href="/chess/study?tier=<?= Helper::e($activeTier) ?>&category=endgame" class="btn btn-sm <?= ($activeCat === 'endgame') ? 'btn-dark' : 'btn-outline-secondary' ?>">
             👑 Endgame Technique
         </a>
-        <a href="/chess/study?tier=<?= $activeTier ?>&category=tactics" class="btn btn-sm <?= ($activeCat === 'tactics') ? 'btn-dark' : 'btn-outline-secondary' ?>">
+        <a href="/chess/study?tier=<?= Helper::e($activeTier) ?>&category=tactics" class="btn btn-sm <?= ($activeCat === 'tactics') ? 'btn-dark' : 'btn-outline-secondary' ?>">
             ⚡ Tactics & Traps
         </a>
     </div>

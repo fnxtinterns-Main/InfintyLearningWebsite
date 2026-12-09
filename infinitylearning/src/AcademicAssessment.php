@@ -309,7 +309,28 @@ final class AcademicAssessment
             $checkStmt->execute([$assessmentId, $studentId]);
             $existing = $checkStmt->fetch();
 
-            if ($existing && !empty($existing['status']) && in_array($existing['status'], ['submitted', 'evaluated'], true)) {
+            if (($assessment['status'] ?? '') !== 'published') {
+                $db->rollBack();
+                throw new \RuntimeException("This assessment is not open for submission.");
+            }
+            if (!empty($assessment['school_id'])) {
+                $sChk = $db->prepare("SELECT school_id FROM users WHERE id = ? LIMIT 1");
+                $sChk->execute([$studentId]);
+                if ((int)$sChk->fetchColumn() !== (int)$assessment['school_id']) {
+                    $db->rollBack();
+                    throw new \RuntimeException("Access denied for this assessment.");
+                }
+            }
+            if (!empty($assessment['batch_id'])) {
+                $bChk = $db->prepare("SELECT 1 FROM batch_students WHERE batch_id = ? AND student_user_id = ? LIMIT 1");
+                $bChk->execute([(int)$assessment['batch_id'], $studentId]);
+                if (!$bChk->fetch()) {
+                    $db->rollBack();
+                    throw new \RuntimeException("You are not enrolled in this assessment's batch.");
+                }
+            }
+
+            if ($existing && !empty($existing['status']) && in_array($existing['status'], ['submitted', 'evaluated', 'late'], true)) {
                 $db->rollBack();
                 throw new \RuntimeException("You have already submitted this assessment.");
             }

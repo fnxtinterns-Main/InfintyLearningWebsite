@@ -30,7 +30,7 @@ $stmt = $db->prepare("
     FROM chess_ratings cr
     JOIN students s ON s.user_id = cr.student_user_id
     JOIN users u ON u.id = cr.student_user_id
-    LEFT JOIN chess_coach_assignments cca ON cca.student_user_id = cr.student_user_id
+    LEFT JOIN chess_coach_assignments cca ON cca.student_user_id = cr.student_user_id AND cca.school_id = cr.school_id
     LEFT JOIN teachers t ON t.user_id = cca.teacher_user_id
     WHERE cr.school_id = ?
     ORDER BY cr.current_rating DESC

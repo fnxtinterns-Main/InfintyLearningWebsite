@@ -23,9 +23,12 @@ $availableQuestions = QuestionBank::list([
     'school_id' => $schoolId,
 ]);
 
+$isAdmin = Auth::role() === 'admin';
 $editing = !empty($_GET['edit']) ? \App\AcademicAssessment::find((int)$_GET['edit']) : null;
+if ($editing && (!$isAdmin && (int)($editing['teacher_user_id'] ?? 0) !== $teacherId || (Auth::isSchoolAdmin() && (int)($editing['school_id'] ?? 0) !== (int)$schoolId))) {
+    $editing = null;
+}
 $selectedQIds = ($editing && !empty($editing['questions'])) ? array_map('intval', array_column($editing['questions'], 'id')) : [];
-$isAdmin = Session::role() === 'admin';
 $backUrl = $isAdmin ? '/school/assessments' : '/teacher/assessments';
 
 $pageTitle = ($editing ? 'Edit Assessment' : 'Create New Assessment') . ' — Teacher Hub';

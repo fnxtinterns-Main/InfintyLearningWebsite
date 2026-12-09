@@ -6,7 +6,7 @@ use App\Helper;
 use App\AcademicAssessment;
 use App\QuestionBank;
 
-Auth::requireLogin();
+Auth::requireRole('teacher', 'admin');
 $user = Auth::user();
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 $isQuizWiz = \App\School::isQuizWiz($schoolId);
@@ -41,7 +41,11 @@ $questions = [];
 
 if ($assessmentId) {
     $assessment = AcademicAssessment::find($assessmentId);
-    if ($assessment && !empty($assessment['questions_json'])) {
+    if (!$assessment || (!$isAdmin && (int)($assessment['teacher_user_id'] ?? 0) !== (int)$user['id']) || (Auth::isSchoolAdmin() && (int)($assessment['school_id'] ?? 0) !== (int)$schoolId)) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
+    if (!empty($assessment['questions_json'])) {
         $questions = json_decode($assessment['questions_json'], true) ?: [];
     }
 }
@@ -953,13 +957,15 @@ function handleSchoolLogoUpload(input) {
 
     // Asynchronously save to server
     const formData = new FormData();
+    formData.append('csrf', <?= json_encode(\App\Session::csrfToken()) ?>);
     formData.append('image', file);
     fetch('/teacher/extract-question-from-image.php', { method: 'POST', body: formData })
         .then(r => r.json())
         .then(res => {
-            if (res && res.image_url) {
+            const imgUrl = res?.data?.image_url || res?.image_url;
+            if (imgUrl) {
                 const logoImg = document.getElementById('schoolHeaderLogo');
-                if (logoImg) logoImg.src = res.image_url;
+                if (logoImg) logoImg.src = imgUrl;
             }
         })
         .catch(err => console.warn('School logo stored locally', err));
@@ -989,12 +995,14 @@ function handleQuestionImageSelected(input) {
 
     // Upload to server and store permanently
     const formData = new FormData();
+    formData.append('csrf', <?= json_encode(\App\Session::csrfToken()) ?>);
     formData.append('image', file);
     fetch('/teacher/extract-question-from-image.php', { method: 'POST', body: formData })
         .then(r => r.json())
         .then(res => {
-            if (res && res.image_url) {
-                renderQuestionImage(currentQuestionTarget, res.image_url);
+            const imgUrl = res?.data?.image_url || res?.image_url;
+            if (imgUrl) {
+                renderQuestionImage(currentQuestionTarget, imgUrl);
             }
         })
         .catch(err => console.warn('Question image preview loaded', err));

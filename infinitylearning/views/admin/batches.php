@@ -4,14 +4,21 @@ use App\Batch;
 use App\Helper;
 use App\Session;
 
-Auth::requireRole('admin');
+Auth::requireSuperAdmin();
 
 // ---- Handle inline actions (create / update / archive / restore / delete) ----
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && Session::verifyCsrf($_POST['csrf'] ?? null)) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        Session::flash('error', 'Invalid request.');
+        Helper::redirect('/admin/batches');
+    }
     $action = $_POST['action'] ?? '';
     try {
         switch ($action) {
             case 'create':
+                if (trim($_POST['name'] ?? '') === '') {
+                    throw new \RuntimeException('Batch name is required.');
+                }
                 $newId = Batch::create([
                     'name'        => $_POST['name']        ?? '',
                     'description' => $_POST['description'] ?? '',
@@ -25,6 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && Session::verifyCsrf($_POST['csrf'] 
                 break;
 
             case 'update':
+                if (trim($_POST['name'] ?? '') === '') {
+                    throw new \RuntimeException('Batch name is required.');
+                }
                 Batch::update((int)$_POST['id'], [
                     'name'        => $_POST['name']        ?? '',
                     'description' => $_POST['description'] ?? '',

@@ -36,7 +36,11 @@ $user = Auth::user();
 $userId = (int)$user['id'];
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 
-$action = $_POST['action'] ?? $_GET['action'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Session::verifyCsrf($_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+    Helper::json(['success' => false, 'error' => 'Invalid security token.'], 403);
+}
+
+$action = $_POST['action'] ?? '';
 
 try {
     $playerColor = strtolower(trim($_POST['player_color'] ?? 'white'));
@@ -44,6 +48,9 @@ try {
     switch ($action) {
         case 'start_calibration':
             $rating = ChessRating::getOrCreate($userId, $schoolId);
+            if (!empty($rating['calibration_completed']) || (int)($rating['calibration_matches_played'] ?? 0) >= 5) {
+                Helper::json(['success' => false, 'error' => 'Calibration already completed.'], 400);
+            }
             $matchNum = min(5, (int)$rating['calibration_matches_played'] + 1);
             $botInfo = ChessRating::CALIBRATION_BOTS[$matchNum];
 
@@ -68,8 +75,14 @@ try {
             break;
 
         case 'start_bot':
-            $targetRating = (int)($_POST['target_rating'] ?? 600);
-            $botLevel = (int)($_POST['bot_level'] ?? 2);
+            $botKey = trim((string)($_POST['bot_key'] ?? ''));
+            if ($botKey !== '' && isset(ChessRating::BOT_PROFILES[$botKey])) {
+                $targetRating = (int)ChessRating::BOT_PROFILES[$botKey]['rating'];
+                $botLevel = (int)ChessRating::BOT_PROFILES[$botKey]['level'];
+            } else {
+                $targetRating = max(100, min(2800, (int)($_POST['target_rating'] ?? 600)));
+                $botLevel = max(1, min(10, (int)($_POST['bot_level'] ?? 2)));
+            }
             $rating = ChessRating::getOrCreate($userId, $schoolId);
 
             $isBlack = ($playerColor === 'black');
@@ -92,6 +105,9 @@ try {
 
         case 'start_promotion':
             $rating = ChessRating::getOrCreate($userId, $schoolId);
+            if (empty($rating['in_promotion_battle'])) {
+                Helper::json(['success' => false, 'error' => 'No promotion battle unlocked yet.'], 400);
+            }
             $tier = $rating['tier'];
             $tierMax = ChessRating::TIERS[$tier]['max'];
             $targetRating = $tierMax + 100; // Face next level benchmark
@@ -135,18 +151,19 @@ try {
 
         case 'finish_game':
             $gameId = (int)($_POST['game_id'] ?? 0);
-            $result = $_POST['result'] ?? '*'; // '1-0', '0-1', '1/2-1/2'
+            $result = (string)($_POST['result'] ?? '');
             $termination = trim($_POST['termination'] ?? 'Checkmate');
-            $accuracy = !empty($_POST['accuracy']) ? (float)$_POST['accuracy'] : null;
+            $accuracy = isset($_POST['accuracy']) && $_POST['accuracy'] !== '' ? max(0.0, min(100.0, (float)$_POST['accuracy'])) : null;
 
-            if ($gameId <= 0) {
-                Helper::json(['success' => false, 'error' => 'Missing game ID'], 400);
+            if ($gameId <= 0 || !in_array($result, ['1-0', '0-1', '1/2-1/2'], true)) {
+                Helper::json(['success' => false, 'error' => 'Invalid game ID or result'], 400);
             }
 
             $loadedGame = ChessGame::getGame($gameId);
             if (!$loadedGame || ((int)($loadedGame['white_user_id'] ?? 0) !== $userId && (int)($loadedGame['black_user_id'] ?? 0) !== $userId)) {
                 Helper::json(['success' => false, 'error' => 'Forbidden: You are not a player in this match.'], 403);
             }
+            $isBlack = ((int)($loadedGame['black_user_id'] ?? 0) === $userId && (int)($loadedGame['white_user_id'] ?? 0) !== $userId);
             $winnerId = null;
             if ($result === '1-0') {
                 $winnerId = !empty($loadedGame['white_user_id']) ? (int)$loadedGame['white_user_id'] : null;
@@ -159,7 +176,8 @@ try {
                 $result,
                 $termination,
                 $winnerId,
-                $accuracy
+                $isBlack ? null : $accuracy,
+                $isBlack ? $accuracy : null
             );
 
             // Fetch updated rating row
