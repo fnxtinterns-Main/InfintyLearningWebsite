@@ -137,17 +137,57 @@ require VIEW_PATH . '/layouts/header.php';
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($students as $idx => $st): 
-                                $sid = (int)$st['student_user_id'];
-                                $attSummary = Attendance::summaryForStudent($sid);
-                                $totalAtt = array_sum($attSummary) ?: 1;
-                                $attPct = (int)round(($attSummary['present'] ?? 0) / $totalAtt * 100);
-
-                                $examSummary = ['total_tests' => 0, 'average_pct' => 0];
+                            <?php
+                            $attByStudent = [];
+                            $examByStudent = [];
+                            if (!empty($students)) {
+                                $sids = array_values(array_unique(array_map(fn($s) => (int)$s['student_user_id'], $students)));
+                                $inPlaceholders = implode(',', array_fill(0, count($sids), '?'));
                                 try {
-                                    $eh = AcademicAssessment::getStudentExamHistory($sid);
-                                    $examSummary = $eh['summary'] ?? $examSummary;
-                                } catch (\Throwable $e) {}
+                                    $repDb = Database::connect();
+                                    $attQ = $repDb->prepare("
+                                        SELECT student_user_id,
+                                               SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present_cnt,
+                                               COUNT(*) AS total_cnt
+                                        FROM attendance
+                                        WHERE student_user_id IN ($inPlaceholders)
+                                        GROUP BY student_user_id
+                                    ");
+                                    $attQ->execute($sids);
+                                    foreach ($attQ->fetchAll() as $ar) {
+                                        $attByStudent[(int)$ar['student_user_id']] = [
+                                            'present' => (int)$ar['present_cnt'],
+                                            'total'   => (int)$ar['total_cnt'],
+                                        ];
+                                    }
+
+                                    $exQ = $repDb->prepare("
+                                        SELECT s.student_user_id,
+                                               COUNT(*) AS total_tests,
+                                               AVG(CASE WHEN a.total_marks > 0 AND s.score_obtained IS NOT NULL THEN (s.score_obtained / a.total_marks) * 100 ELSE NULL END) AS avg_pct
+                                        FROM assessment_submissions s
+                                        JOIN academic_assessments a ON a.id = s.assessment_id
+                                        WHERE s.student_user_id IN ($inPlaceholders)
+                                          AND s.status IN ('submitted', 'evaluated', 'late')
+                                        GROUP BY s.student_user_id
+                                    ");
+                                    $exQ->execute($sids);
+                                    foreach ($exQ->fetchAll() as $er) {
+                                        $examByStudent[(int)$er['student_user_id']] = [
+                                            'total_tests' => (int)$er['total_tests'],
+                                            'average_pct' => $er['avg_pct'] !== null ? round((float)$er['avg_pct'], 1) : 0,
+                                        ];
+                                    }
+                                } catch (\Throwable $e) {
+                                    error_log('Reports bulk stats error: ' . $e->getMessage());
+                                }
+                            }
+                            foreach ($students as $idx => $st):
+                                $sid = (int)$st['student_user_id'];
+                                $attRow = $attByStudent[$sid] ?? ['present' => 0, 'total' => 0];
+                                $totalAtt = $attRow['total'] ?: 1;
+                                $attPct = (int)round($attRow['present'] / $totalAtt * 100);
+                                $examSummary = $examByStudent[$sid] ?? ['total_tests' => 0, 'average_pct' => 0];
                             ?>
                                 <tr>
                                     <td><?= $idx + 1 ?></td>

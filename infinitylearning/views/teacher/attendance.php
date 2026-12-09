@@ -47,13 +47,25 @@ if ($mode === 'class' && $isClassTeacher) {
 
     // Query existing attendance for date
     if ($members) {
+        $hbStmt = $db->prepare("SELECT id FROM batches WHERE teacher_id = ? AND name LIKE 'Homeroom:%' LIMIT 1");
+        $hbStmt->execute([$userId]);
+        $homeroomBatchId = (int)$hbStmt->fetchColumn();
+
         $memberIds = array_column($members, 'user_id');
         $inClause = implode(',', array_fill(0, count($memberIds), '?'));
-        $extSt = $db->prepare("
-            SELECT student_user_id, status FROM attendance
-            WHERE attendance_date = ? AND student_user_id IN ($inClause)
-        ");
-        $extSt->execute(array_merge([$date], $memberIds));
+        if ($homeroomBatchId > 0) {
+            $extSt = $db->prepare("
+                SELECT student_user_id, status FROM attendance
+                WHERE batch_id = ? AND attendance_date = ? AND student_user_id IN ($inClause)
+            ");
+            $extSt->execute(array_merge([$homeroomBatchId, $date], $memberIds));
+        } else {
+            $extSt = $db->prepare("
+                SELECT student_user_id, status FROM attendance
+                WHERE attendance_date = ? AND student_user_id IN ($inClause)
+            ");
+            $extSt->execute(array_merge([$date], $memberIds));
+        }
         foreach ($extSt->fetchAll() as $row) {
             $existing[(int)$row['student_user_id']] = $row;
         }

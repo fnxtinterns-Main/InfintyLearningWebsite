@@ -78,6 +78,31 @@ $adminRows = $db->query("
 $schoolAdmins = [];
 foreach ($adminRows as $r) $schoolAdmins[(int)$r['school_id']] = $r;
 
+$schoolStatsMap = [];
+foreach ($db->query("
+    SELECT school_id,
+           SUM(CASE WHEN role='student' THEN 1 ELSE 0 END) AS students,
+           SUM(CASE WHEN role='teacher' THEN 1 ELSE 0 END) AS teachers,
+           SUM(CASE WHEN status='pending' AND role IN ('student','teacher') THEN 1 ELSE 0 END) AS pending,
+           SUM(CASE WHEN status='suspended' THEN 1 ELSE 0 END) AS suspended
+    FROM users WHERE school_id IS NOT NULL GROUP BY school_id
+")->fetchAll() as $sr) {
+    $schoolStatsMap[(int)$sr['school_id']] = [
+        'students'  => (int)$sr['students'],
+        'teachers'  => (int)$sr['teachers'],
+        'pending'   => (int)$sr['pending'],
+        'suspended' => (int)$sr['suspended'],
+        'batches'   => 0,
+    ];
+}
+foreach ($db->query("SELECT school_id, COUNT(*) AS cnt FROM batches WHERE status = 'active' AND school_id IS NOT NULL GROUP BY school_id")->fetchAll() as $br) {
+    $sidKey = (int)$br['school_id'];
+    if (!isset($schoolStatsMap[$sidKey])) {
+        $schoolStatsMap[$sidKey] = ['students' => 0, 'teachers' => 0, 'pending' => 0, 'suspended' => 0, 'batches' => 0];
+    }
+    $schoolStatsMap[$sidKey]['batches'] = (int)$br['cnt'];
+}
+
 $pageTitle = 'Schools — Admin';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -117,7 +142,7 @@ require VIEW_PATH . '/layouts/header.php';
         <?php else: ?>
             <div class="school-cards">
                 <?php foreach ($schools as $s):
-                    $st = School::stats((int)$s['id']);
+                    $st = $schoolStatsMap[(int)$s['id']] ?? ['students' => 0, 'teachers' => 0, 'pending' => 0, 'suspended' => 0, 'batches' => 0];
                     $admin = $schoolAdmins[(int)$s['id']] ?? null;
                     $isArchived = $s['status'] === 'archived';
                 ?>

@@ -47,8 +47,23 @@ if ($mode === 'class') {
             $validRecords[$studentId] = $status;
         }
     }
-    $saved = Attendance::markMany(null, $validRecords, $date, $by);
-    Audit::log('attendance.class_marked', 'class', 0, ['date'=>$date, 'count'=>$saved, 'grade'=>$teacher['class_teacher_grade'] ?? '']);
+    $gradeLabel = trim((string)($teacher['class_teacher_grade'] ?? 'Homeroom'));
+    $db = Database::connect();
+    $hbStmt = $db->prepare("SELECT id FROM batches WHERE teacher_id = ? AND name LIKE 'Homeroom:%' LIMIT 1");
+    $hbStmt->execute([$by]);
+    $homeroomBatchId = (int)$hbStmt->fetchColumn();
+    if ($homeroomBatchId <= 0) {
+        $homeroomBatchId = Batch::create([
+            'name'        => 'Homeroom: ' . $gradeLabel,
+            'description' => 'Auto-created homeroom register for class attendance',
+            'class_level' => $gradeLabel,
+            'teacher_id'  => $by,
+            'school_id'   => !empty($me['school_id']) ? (int)$me['school_id'] : null,
+            'capacity'    => 200,
+        ], $by);
+    }
+    $saved = Attendance::markMany($homeroomBatchId, $validRecords, $date, $by);
+    Audit::log('attendance.class_marked', 'class', $homeroomBatchId, ['date'=>$date, 'count'=>$saved, 'grade'=>$gradeLabel]);
     Session::flash('success', "Class attendance saved for $saved student(s) on " . date('d M Y', strtotime($date)) . '.');
     Helper::redirect('/teacher/attendance?date=' . urlencode($date));
 }
