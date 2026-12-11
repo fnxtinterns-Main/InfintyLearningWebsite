@@ -20,7 +20,11 @@ if (!$qwSchoolId) {
     $qwSchoolId = (int)$db->query("SELECT id FROM schools WHERE UPPER(name) LIKE '%QUIZWIZ%' OR UPPER(code) = 'QUIZWIZ' LIMIT 1")->fetchColumn();
 }
 
-$courses = Aiverse::getCourses('published', $qwSchoolId ?: 0, false, true);
+$courses = Aiverse::getCourses('published', $qwSchoolId ?: 0, false, false);
+$todayDate = date('Y-m-d');
+$courses = array_values(array_filter($courses, static function ($c) use ($todayDate) {
+    return empty($c['active_until']) || $c['active_until'] >= $todayDate;
+}));
 $enrolledIds = [];
 try {
     $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
