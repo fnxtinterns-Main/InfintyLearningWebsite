@@ -16,8 +16,15 @@ $displayName = trim((string)($student['full_name'] ?? '')) ?: $user['email'];
 AcademicAssessment::ensureTable();
 $db = Database::connect();
 
-// Only Starred / Featured courses in FIFO order (first starred, first shown)
-$featuredCourses = Aiverse::getCourses('published', $schoolId, true, true);
+// Starred / Featured courses (include upcoming non-expired courses; fall back to all published courses if none starred)
+$featuredCourses = Aiverse::getCourses('published', $schoolId, true, false);
+if (empty($featuredCourses)) {
+    $featuredCourses = Aiverse::getCourses('published', $schoolId, false, false);
+}
+$todayDate = date('Y-m-d');
+$featuredCourses = array_values(array_filter($featuredCourses, static function ($c) use ($todayDate) {
+    return empty($c['active_until']) || $c['active_until'] >= $todayDate;
+}));
 
 // Enrolled courses & quizzes inside those courses
 $enrollments = Aiverse::getStudentEnrollments($studentId);
@@ -92,7 +99,7 @@ require VIEW_PATH . '/layouts/header.php';
             <div>
                 <span class="kicker">⚡ QUIZWIZ STUDENT PORTAL</span>
                 <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($displayName) ?></h1>
-                <p class="muted">Featured courses (FIFO), your quiz progress, course leaderboards, and free daily quizzes.</p>
+                <p class="muted">Featured courses, your quiz progress, course leaderboards, and free daily quizzes.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <a href="/quizwiz/courses" class="btn btn-primary">🛒 Browse Store</a>

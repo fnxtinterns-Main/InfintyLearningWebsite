@@ -9,16 +9,16 @@ $studentId = (int)$user['id'];
 
 $assessments = AcademicAssessment::listForStudent($studentId);
 
-$pageTitle = 'My Tests & Homework — Infinity Learning';
+$pageTitle = 'My Tests — Infinity Learning';
 require VIEW_PATH . '/layouts/header.php';
 ?>
 <section class="section-sm">
     <div class="container-narrow" style="max-width:820px; margin:0 auto;">
         <div class="dashboard-header" style="flex-wrap:wrap; gap:16px;">
             <div>
-                <span class="kicker">📝 MY ACADEMIC EVALUATIONS</span>
-                <h1 style="margin:2px 0 0;">Tests & Homework Assignments</h1>
-                <p class="muted">Complete assigned homework, practice unit tests, and review your scores and teacher feedback.</p>
+                <span class="kicker">📝 MY TESTS</span>
+                <h1 style="margin:2px 0 0;">Tests</h1>
+                <p class="muted">Complete assigned tests and review your scores and teacher feedback.</p>
             </div>
             <a href="/dashboard" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
         </div>
@@ -35,7 +35,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <div style="padding:48px 24px; text-align:center; color:var(--il-muted);">
                     <div style="font-size:42px; margin-bottom:8px;">🎉</div>
                     <h3>All caught up!</h3>
-                    <p style="margin:4px 0 16px;">You have no pending homework assignments or scheduled exams right now.</p>
+                    <p style="margin:4px 0 16px;">You have no pending tests right now.</p>
                     <a href="/lessons" class="btn btn-primary btn-sm">Explore Lessons →</a>
                 </div>
             <?php else: ?>
