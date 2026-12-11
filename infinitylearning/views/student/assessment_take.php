@@ -78,11 +78,18 @@ require VIEW_PATH . '/layouts/header.php';
                 </div>
             </div>
 
-            <?php if (!empty($assessment['duration_minutes']) && !$isSubmitted): ?>
-                <div style="background:#1E293B; color:#fff; padding:10px 18px; border-radius:12px; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;">
-                    ⏱️ <span id="assessmentCountdown">--:--</span>
-                </div>
-            <?php endif; ?>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <?php if (!empty($assessment['duration_minutes']) && !$isSubmitted): ?>
+                    <div style="background:#1E293B; color:#fff; padding:10px 18px; border-radius:12px; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;">
+                        ⏱️ <span id="assessmentCountdown">--:--</span>
+                    </div>
+                <?php endif; ?>
+                <?php if (!$isSubmitted): ?>
+                    <button type="submit" form="assessmentForm" id="submitBtn" class="btn btn-primary">
+                        Submit Final Answers 📤
+                    </button>
+                <?php endif; ?>
+            </div>
         </div>
 
         <?php if ($isSubmitted): ?>
@@ -208,13 +215,11 @@ require VIEW_PATH . '/layouts/header.php';
                     <?php endforeach; ?>
                 </div>
 
-                <div style="margin-top:24px; display:flex; justify-content:space-between; align-items:center; background:#fff; padding:18px 24px; border-radius:14px; border:1px solid var(--il-border);">
+                <div id="bottomActionBar" style="margin-top:24px; display:flex; justify-content:space-between; align-items:center; background:#fff; padding:18px 24px; border-radius:14px; border:1px solid var(--il-border);">
                     <div class="muted" style="font-size:13px;">
                         <span>🔒 Answers auto-saved locally in browser. Double-check before submitting.</span>
                     </div>
-                    <button type="submit" id="submitBtn" class="btn btn-primary">
-                        Submit Final Answers 📤
-                    </button>
+                    <div id="bottomActionSlot"></div>
                 </div>
             </form>
 
@@ -353,8 +358,9 @@ require VIEW_PATH . '/layouts/header.php';
                     nextBtn.className = 'btn btn-outline-primary';
                     nextBtn.textContent = 'Next Question →';
                     nextBtn.onclick = () => advanceQuestion();
-                    if (submitBtn && submitBtn.parentNode) {
-                        submitBtn.parentNode.insertBefore(nextBtn, submitBtn);
+                    const bottomSlot = document.getElementById('bottomActionSlot');
+                    if (bottomSlot) {
+                        bottomSlot.appendChild(nextBtn);
                     }
 
                     function showQuestion(idx) {
