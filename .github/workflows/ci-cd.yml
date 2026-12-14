@@ -39,10 +39,11 @@ jobs:
         with:
           php-version: '8.2'
           extensions: pdo, pdo_mysql, mbstring, openssl, fileinfo
+          tools: composer:v2
 
       - name: Install Composer dependencies
         working-directory: infinitylearning
-        run: php composer.phar install --no-interaction --prefer-dist
+        run: composer install --no-interaction --prefer-dist
 
       - name: PHP Lint
         run: |
@@ -50,7 +51,7 @@ jobs:
 
       - name: Dependency vulnerability audit
         working-directory: infinitylearning
-        run: php composer.phar audit
+        run: composer audit
 
       - name: Run Unit & Smoke Tests
         working-directory: infinitylearning
@@ -142,6 +143,7 @@ jobs:
   staging:
     name: Step 4 - Staging & Smoke Tests
     needs: build
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CD == 'true'
     runs-on: ubuntu-latest
     environment: staging
     steps:

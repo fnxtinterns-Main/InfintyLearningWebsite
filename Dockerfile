@@ -12,10 +12,12 @@ RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-avail
     && printf '<Directory /var/www/html/public_html>\n    AllowOverride All\n</Directory>\n' > /etc/apache2/conf-available/infinitylearning.conf \
     && a2enconf infinitylearning
 
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
 WORKDIR /var/www/html
 COPY infinitylearning/ ./infinitylearning/
 COPY public_html/ ./public_html/
 
-RUN php infinitylearning/composer.phar install --working-dir=infinitylearning --no-dev --optimize-autoloader --no-interaction
+RUN composer install --working-dir=infinitylearning --no-dev --optimize-autoloader --no-interaction
 
 EXPOSE 80
