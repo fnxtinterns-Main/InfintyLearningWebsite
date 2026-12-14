@@ -44,7 +44,8 @@ try {
         Helper::redirect('/dashboard');
     }
 
-    $enrollment = Aiverse::enrollStudent($studentId, $courseId);
+    $chosenSlot = trim((string)($_POST['batch_slot'] ?? '')) ?: null;
+    $enrollment = Aiverse::enrollStudent($studentId, $courseId, 0.0, 'free', true, $chosenSlot);
     if (!empty($enrollment['bogo_granted'])) {
         $freeTitle = $enrollment['bogo_granted']['course_title'] ?? 'Bonus Companion Course';
         Session::flash('success', '🎉 Congratulations! You have enrolled in "' . $course['title'] . '". 🎁 BOGO BONUS: You also received "' . $freeTitle . '" 100% FREE!');

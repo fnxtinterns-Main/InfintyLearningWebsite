@@ -9,6 +9,44 @@ final class Aiverse
 {
     private static bool $bootstrapped = false;
 
+    public const TIME_SLOTS = [
+        '06:00 AM – 07:00 AM',
+        '07:00 AM – 08:00 AM',
+        '08:00 AM – 09:00 AM',
+        '09:00 AM – 10:00 AM',
+        '10:00 AM – 11:00 AM',
+        '11:00 AM – 12:00 PM',
+        '12:00 PM – 01:00 PM',
+        '01:00 PM – 02:00 PM',
+        '02:00 PM – 03:00 PM',
+        '03:00 PM – 04:00 PM',
+        '04:00 PM – 05:00 PM',
+        '05:00 PM – 06:00 PM',
+        '06:00 PM – 07:00 PM',
+        '07:00 PM – 08:00 PM',
+        '08:00 PM – 09:00 PM',
+        '09:00 PM – 10:00 PM',
+        '10:00 PM – 11:00 PM',
+    ];
+
+    public static function slotCountsForCourse(int $courseId): array
+    {
+        self::ensureSchema();
+        $db = Database::connect();
+        $stmt = $db->prepare("SELECT batch_slot FROM `aiverse_enrollments` WHERE course_id = ? AND status != 'cancelled' AND batch_slot IS NOT NULL");
+        $stmt->execute([$courseId]);
+        $counts = array_fill_keys(self::TIME_SLOTS, 0);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $bs) {
+            foreach (self::TIME_SLOTS as $slot) {
+                if (str_starts_with((string)$bs, $slot)) {
+                    $counts[$slot]++;
+                    break;
+                }
+            }
+        }
+        return $counts;
+    }
+
     public static function ensureSchema(): void
     {
         if (self::$bootstrapped) return;
@@ -881,7 +919,7 @@ final class Aiverse
         return (bool)$stmt->fetchColumn();
     }
 
-    public static function enrollStudent(int $studentUserId, int $courseId, float $amountPaid = 0.0, string $paymentMode = 'upi', bool $triggerBogo = true): array
+    public static function enrollStudent(int $studentUserId, int $courseId, float $amountPaid = 0.0, string $paymentMode = 'upi', bool $triggerBogo = true, ?string $chosenSlot = null): array
     {
         self::ensureSchema();
         $db = Database::connect();
@@ -917,20 +955,13 @@ final class Aiverse
             'due_date'        => date('Y-m-d', strtotime('+14 days')),
         ], $studentUserId);
 
-        // Assign 50-100 student batch (75/batch) across 6 AM - 12 PM windows
-        $cntStmt = $db->prepare("SELECT COUNT(*) FROM `aiverse_enrollments` WHERE course_id = ? AND status != 'cancelled'");
-        $cntStmt->execute([$courseId]);
-        $enrolledCount = (int)$cntStmt->fetchColumn();
-        $windows = [
-            '06:00 AM – 07:00 AM',
-            '07:00 AM – 08:00 AM',
-            '08:00 AM – 09:00 AM',
-            '09:00 AM – 10:00 AM',
-            '10:00 AM – 11:00 AM',
-            '11:00 AM – 12:00 PM',
-        ];
-        $batchNum = (int)floor($enrolledCount / 75) + 1;
-        $batchSlot = 'Batch ' . $batchNum . ' · ' . $windows[($batchNum - 1) % 6];
+        // Fixed 50-student batches per chosen time slot (6 AM - 11 PM)
+        $slot = ($chosenSlot && in_array($chosenSlot, self::TIME_SLOTS, true)) ? $chosenSlot : self::TIME_SLOTS[0];
+        $cntStmt = $db->prepare("SELECT COUNT(*) FROM `aiverse_enrollments` WHERE course_id = ? AND status != 'cancelled' AND batch_slot LIKE ?");
+        $cntStmt->execute([$courseId, $slot . '%']);
+        $slotCount = (int)$cntStmt->fetchColumn();
+        $batchNum = (int)floor($slotCount / 50) + 1;
+        $batchSlot = $slot . ' (Batch ' . $batchNum . ')';
 
         $ins = $db->prepare("
             INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes, batch_slot)

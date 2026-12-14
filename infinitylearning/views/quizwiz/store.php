@@ -114,7 +114,23 @@ require VIEW_PATH . '/layouts/header.php';
                             <?php if (!empty($c['prize_info'])): ?>
                                 <div style="margin-bottom:6px;"><span class="badge" style="background:#ECFDF5; color:#065F46; font-weight:700;">🏆 <?= Helper::e($c['prize_info']) ?></span></div>
                             <?php endif; ?>
-                            <p class="muted" style="font-size:13px; margin:0 0 14px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
+                            <p class="muted" style="font-size:13px; margin:0 0 12px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
+                            <?php if ($user && !$isEnrolled): ?>
+                                <?php $slotCounts = Aiverse::slotCountsForCourse($cid); ?>
+                                <div style="margin-bottom:12px;">
+                                    <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Choose Preferred Time Slot (50/batch)</label>
+                                    <select id="slotSelect_<?= $cid ?>" class="form-control" style="font-size:12.5px; padding:6px 8px;">
+                                        <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                            <?php
+                                                $sc = $slotCounts[$sl] ?? 0;
+                                                $bNum = (int)floor($sc / 50) + 1;
+                                                $inBatch = $sc % 50;
+                                            ?>
+                                            <option value="<?= Helper::e($sl) ?>"><?= Helper::e($sl) ?> (Batch <?= $bNum ?> · <?= $inBatch ?>/50)</option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            <?php endif; ?>
                             <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:12px;">
                                 <div>
                                     <?php if ($price > 0): ?>
@@ -133,9 +149,10 @@ require VIEW_PATH . '/layouts/header.php';
                                     <?php elseif ($isEnrolled): ?>
                                         <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
                                     <?php elseif ($price <= 0): ?>
-                                        <form method="post" action="/aiverse/enroll" style="margin:0;">
+                                        <form method="post" action="/aiverse/enroll" style="margin:0;" onsubmit="this.querySelector('[name=batch_slot]').value = document.getElementById('slotSelect_<?= $cid ?>')?.value || '';">
                                             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                             <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                            <input type="hidden" name="batch_slot" value="">
                                             <button type="submit" class="btn btn-sm btn-success">Enroll Free</button>
                                         </form>
                                     <?php else: ?>
@@ -168,6 +185,8 @@ function filterCourses() {
     });
 }
 async function buyCourse(courseId, btn) {
+    const slotEl = document.getElementById('slotSelect_' + courseId);
+    const chosenSlot = slotEl ? slotEl.value : '';
     const orig = btn.innerText;
     btn.disabled = true;
     btn.innerText = 'Starting...';
@@ -175,7 +194,7 @@ async function buyCourse(courseId, btn) {
         const res = await fetch('/payment/create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ course_id: courseId })
+            body: JSON.stringify({ course_id: courseId, batch_slot: chosenSlot })
         });
         const order = await res.json();
         if (!order.success) {
@@ -202,6 +221,7 @@ async function buyCourse(courseId, btn) {
                         razorpay_payment_id: response.razorpay_payment_id,
                         razorpay_signature: response.razorpay_signature,
                         course_id: courseId,
+                        batch_slot: chosenSlot,
                         amount: order.amount_inr
                     })
                 });
