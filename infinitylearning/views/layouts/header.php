@@ -54,7 +54,14 @@ if ($user && !empty($user['school_id'])) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= Helper::e($pageTitle ?? 'Infinity Learning — Learn. Grow. Achieve.') ?></title>
-<meta name="description" content="Infinity Learning — unified platform for academics, AI learning, activities, competitions and achievements.">
+<meta name="description" content="<?= Helper::e($ogDescription ?? 'Infinity Learning — unified platform for academics, AI learning, activities, competitions and achievements.') ?>">
+<?php if (!empty($ogTitle)): ?>
+<meta property="og:title" content="<?= Helper::e($ogTitle) ?>">
+<meta property="og:description" content="<?= Helper::e($ogDescription ?? '') ?>">
+<meta property="og:type" content="website">
+<?php if (!empty($ogUrl)): ?><meta property="og:url" content="<?= Helper::e($ogUrl) ?>"><?php endif; ?>
+<?php if (!empty($ogImage)): ?><meta property="og:image" content="<?= Helper::e($ogImage) ?>"><?php endif; ?>
+<?php endif; ?>
 <meta name="csrf-token" content="<?= Helper::e(Session::csrfToken()) ?>">
 <meta name="google-site-verification" content="google5ab7b0c55382f117">
 <link rel="icon" href="/assets/img/logo.png">

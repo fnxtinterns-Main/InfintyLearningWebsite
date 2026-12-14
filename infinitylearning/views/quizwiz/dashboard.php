@@ -210,7 +210,7 @@ require VIEW_PATH . '/layouts/header.php';
                                                         <?php if ($played): ?>
                                                             <span class="badge badge-success">Score: <?= (float)($played['score_obtained'] ?? 0) ?>/<?= (float)$q['total_marks'] ?></span>
                                                         <?php elseif (!empty($courseLockMap[$cid]['locked'])): ?>
-                                                            <span class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">🔒 Live <?= date('d M, h:i A', strtotime($courseLockMap[$cid]['live_at'])) ?></span>
+                                                            <span class="badge qw-live-countdown" data-live-ts="<?= (int)strtotime($courseLockMap[$cid]['live_at']) ?>" data-quiz-id="<?= (int)$q['id'] ?>" style="background:#FEF3C7; color:#92400E; font-weight:700;">🔒 Live <?= date('d M, h:i A', strtotime($courseLockMap[$cid]['live_at'])) ?></span>
                                                         <?php else: ?>
                                                             <a href="/student/assessment/take?id=<?= (int)$q['id'] ?>" class="btn btn-xs btn-primary">Start →</a>
                                                         <?php endif; ?>
@@ -239,9 +239,12 @@ require VIEW_PATH . '/layouts/header.php';
                                         </thead>
                                         <tbody>
                                             <?php foreach ($lb as $ri => $row): ?>
-                                                <?php $isMe = ((int)$row['student_user_id'] === $studentId); ?>
+                                                <?php
+                                                    $isMe = ((int)$row['student_user_id'] === $studentId);
+                                                    $rankBadge = $ri === 0 ? '🥇' : ($ri === 1 ? '🥈' : ($ri === 2 ? '🥉' : (string)($ri + 1)));
+                                                ?>
                                                 <tr style="border-bottom:1px solid var(--il-border); <?= $isMe ? 'background:#FEF3C7; font-weight:700;' : '' ?>">
-                                                    <td style="padding:6px 4px;"><?= $ri + 1 ?></td>
+                                                    <td style="padding:6px 4px;"><?= $rankBadge ?></td>
                                                     <td style="padding:6px 4px;"><?= Helper::e($row['student_name']) ?><?= $isMe ? ' (You)' : '' ?></td>
                                                     <td style="padding:6px 4px; text-align:right;"><?= (int)$row['attempts'] ?></td>
                                                     <td style="padding:6px 4px; text-align:right; font-weight:700;"><?= (float)$row['total_score'] ?></td>
@@ -306,4 +309,32 @@ require VIEW_PATH . '/layouts/header.php';
         </div>
     </div>
 </section>
+<script>
+(function() {
+    const els = document.querySelectorAll('.qw-live-countdown');
+    if (!els.length) return;
+    function tick() {
+        const now = Math.floor(Date.now() / 1000);
+        els.forEach(el => {
+            const diff = parseInt(el.dataset.liveTs || '0', 10) - now;
+            if (diff <= 0) {
+                const a = document.createElement('a');
+                a.href = '/student/assessment/take?id=' + encodeURIComponent(el.dataset.quizId);
+                a.className = 'btn btn-xs btn-primary';
+                a.textContent = 'Start →';
+                el.replaceWith(a);
+            } else {
+                const d = Math.floor(diff / 86400);
+                const h = Math.floor((diff % 86400) / 3600);
+                const m = Math.floor((diff % 3600) / 60);
+                const s = diff % 60;
+                const pad = n => String(n).padStart(2, '0');
+                el.textContent = '🔒 ' + (d > 0 ? d + 'd ' : '') + pad(h) + ':' + pad(m) + ':' + pad(s);
+            }
+        });
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

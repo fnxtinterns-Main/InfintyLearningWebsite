@@ -6,10 +6,9 @@ use App\Database;
 use App\Session;
 use App\School;
 
-Auth::requireLogin();
 $user = Auth::user();
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
-if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
+if ($user && !School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
     Session::flash('error', 'Course Store is only available inside the QuizWiz portal.');
     Helper::redirect('/dashboard');
 }
@@ -26,13 +25,31 @@ $courses = array_values(array_filter($courses, static function ($c) use ($todayD
     return empty($c['active_until']) || $c['active_until'] >= $todayDate;
 }));
 $enrolledIds = [];
-try {
-    $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
-    $st->execute([(int)$user['id']]);
-    $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
-} catch (\Throwable $e) {}
+if ($user) {
+    try {
+        $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
+        $st->execute([(int)$user['id']]);
+        $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (\Throwable $e) {}
+}
 
 $pageTitle = 'QuizWiz Store — Infinity Learning';
+$focusCourseId = (int)($_GET['course'] ?? 0);
+if ($focusCourseId > 0) {
+    foreach ($courses as $fc) {
+        if ((int)$fc['id'] === $focusCourseId) {
+            $pageTitle = $fc['title'] . ' — QuizWiz Competition';
+            $ogTitle = '🏆 Join QUIZWIZ: ' . $fc['title'];
+            $prizeLine = !empty($fc['prize_info']) ? ' Prizes: ' . $fc['prize_info'] . '.' : '';
+            $ogDescription = 'To play & compete in the QUIZWIZ competition, register and enroll now!' . $prizeLine . ' ' . ($fc['tagline'] ?: '');
+            $ogUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'infintylearning.net') . '/quizwiz/courses?course=' . $focusCourseId;
+            if (!empty($fc['thumbnail_url'])) {
+                $ogImage = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'infintylearning.net') . $fc['thumbnail_url'];
+            }
+            break;
+        }
+    }
+}
 require VIEW_PATH . '/layouts/header.php';
 ?>
 <section class="section-sm" style="background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%); color:#fff; padding:34px 0;">
@@ -93,6 +110,9 @@ require VIEW_PATH . '/layouts/header.php';
                                 <?php endif; ?>
                             </div>
                             <h3 style="margin:0 0 6px; font-size:17px;"><?= Helper::e($c['title']) ?></h3>
+                            <?php if (!empty($c['prize_info'])): ?>
+                                <div style="margin-bottom:6px;"><span class="badge" style="background:#ECFDF5; color:#065F46; font-weight:700;">🏆 <?= Helper::e($c['prize_info']) ?></span></div>
+                            <?php endif; ?>
                             <p class="muted" style="font-size:13px; margin:0 0 14px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
                             <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:12px;">
                                 <div>
@@ -106,8 +126,10 @@ require VIEW_PATH . '/layouts/header.php';
                                     <?php endif; ?>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:6px;">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
-                                    <?php if ($isEnrolled): ?>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($c['prize_info'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
+                                    <?php if (!$user): ?>
+                                        <a href="/register?type=student" class="btn btn-sm btn-primary">Register &amp; Compete →</a>
+                                    <?php elseif ($isEnrolled): ?>
                                         <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
                                     <?php elseif ($price <= 0): ?>
                                         <form method="post" action="/aiverse/enroll" style="margin:0;">
@@ -146,9 +168,10 @@ require VIEW_PATH . '/layouts/header.php';
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
-function openShareModal(courseId, title) {
+function openShareModal(courseId, title, prize) {
     const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
-    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!\n👉 ${url}`;
+    const prizeText = prize ? ` Prizes: ${prize}!` : '';
+    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!${prizeText}\n👉 ${url}`;
     document.getElementById('qwShareMsg').value = msg;
     document.getElementById('qwShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     document.getElementById('qwShareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(msg);

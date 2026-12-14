@@ -179,9 +179,21 @@ require VIEW_PATH . '/layouts/header.php';
                                                 📂 Quizzes
                                             </button>
                                             <?php if ($isQuizWiz): ?>
-                                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="shareQuizWizAdmin(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
+                                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="shareQuizWizAdmin(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>', '<?= Helper::e(addslashes($c['prize_info'] ?? '')) ?>')">
                                                     🔗 Share
                                                 </button>
+                                                <form method="POST" action="/school/courses/notify" style="display:inline; margin:0;">
+                                                    <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                                    <input type="hidden" name="course_id" value="<?= (int)$c['id'] ?>">
+                                                    <input type="hidden" name="action" value="notify_live">
+                                                    <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;" title="Notify enrolled players">🔔</button>
+                                                </form>
+                                                <form method="POST" action="/school/courses/notify" style="display:inline; margin:0;" onsubmit="return confirm('Issue certificates to Top 3 leaderboard winners for this course?');">
+                                                    <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                                    <input type="hidden" name="course_id" value="<?= (int)$c['id'] ?>">
+                                                    <input type="hidden" name="action" value="award_top3">
+                                                    <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;" title="Award Top 3 Certificates">🏆</button>
+                                                </form>
                                             <?php endif; ?>
                                             <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)">
                                                 ✏️ Edit
@@ -293,10 +305,17 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
 
             <?php if ($isQuizWiz): ?>
-            <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:12px 14px; margin-bottom:14px;">
-                <label class="label" style="color:#1E40AF; margin-bottom:4px;">🔒 Quiz Live Date &amp; Time (Paid Courses Only)</label>
-                <input type="datetime-local" name="quiz_live_at" id="inpQuizLiveAt" class="form-control">
-                <div class="muted" style="font-size:11.5px; margin-top:4px;">Leave empty to unlock quizzes immediately after purchase. Applies only when Fee &gt; ₹0.</div>
+            <div class="grid grid-2" style="gap:14px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:12px 14px; margin-bottom:14px;">
+                <div>
+                    <label class="label" style="color:#1E40AF; margin-bottom:4px;">🔒 Quiz Live Date &amp; Time (Paid Courses Only)</label>
+                    <input type="datetime-local" name="quiz_live_at" id="inpQuizLiveAt" class="form-control">
+                    <div class="muted" style="font-size:11.5px; margin-top:4px;">Leave empty to unlock immediately after purchase (Fee &gt; ₹0).</div>
+                </div>
+                <div>
+                    <label class="label" style="color:#1E40AF; margin-bottom:4px;">🏆 Prize / Reward (Optional)</label>
+                    <input type="text" name="prize_info" id="inpPrizeInfo" class="form-control" placeholder="e.g. 1st: ₹2,000 + Winner Certificate">
+                    <div class="muted" style="font-size:11.5px; margin-top:4px;">Shown on store card and social share message.</div>
+                </div>
             </div>
             <?php endif; ?>
 
@@ -454,6 +473,8 @@ function openCourseModal(course) {
         document.getElementById('inpActiveUntil').value = course.active_until || '';
         const liveInput = document.getElementById('inpQuizLiveAt');
         if (liveInput) liveInput.value = course.quiz_live_at ? course.quiz_live_at.replace(' ', 'T').slice(0, 16) : '';
+        const prizeInput = document.getElementById('inpPrizeInfo');
+        if (prizeInput) prizeInput.value = course.prize_info || '';
         document.getElementById('inpIsStarred').checked = parseInt(course.is_starred || 0, 10) === 1;
         document.getElementById('inpBadge').value = course.badge || '';
         document.getElementById('inpStatus').value = course.status || 'published';
@@ -475,6 +496,8 @@ function openCourseModal(course) {
         document.getElementById('inpFee').value = '4999.00';
         const liveInput = document.getElementById('inpQuizLiveAt');
         if (liveInput) liveInput.value = '';
+        const prizeInput = document.getElementById('inpPrizeInfo');
+        if (prizeInput) prizeInput.value = '';
         document.getElementById('inpApplyGst').checked = false;
         document.getElementById('inpActiveFrom').value = '';
         document.getElementById('inpActiveUntil').value = '';
@@ -724,9 +747,10 @@ function closeChaptersModal() {
     document.body.style.overflow = '';
     document.documentElement.style.overflow = '';
 }
-function shareQuizWizAdmin(courseId, title) {
+function shareQuizWizAdmin(courseId, title, prize) {
     const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
-    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!\n👉 ${url}`;
+    const prizeText = prize ? ` Prizes: ${prize}!` : '';
+    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!${prizeText}\n👉 ${url}`;
     document.getElementById('qwAdminShareMsg').value = msg;
     document.getElementById('qwAdminShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     document.getElementById('qwAdminShareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(msg);

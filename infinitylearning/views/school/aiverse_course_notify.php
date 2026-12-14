@@ -1,0 +1,114 @@
+<?php
+declare(strict_types=1);
+
+use App\{Auth, Aiverse, Certificate, Database, Helper, Mailer, Notification, Session};
+
+Session::start();
+Auth::requireRole('admin');
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : 0;
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Session::verifyCsrf($_POST['csrf'] ?? null)) {
+    Session::flash('error', 'Invalid request.');
+    Helper::redirect('/school/courses');
+}
+
+$courseId = (int)($_POST['course_id'] ?? 0);
+$action = $_POST['action'] ?? '';
+$course = Aiverse::getCourse($courseId);
+if (!$course || (Auth::isSchoolAdmin() && (int)($course['school_id'] ?? 0) !== $schoolId)) {
+    Session::flash('error', 'Course not found or access denied.');
+    Helper::redirect('/school/courses');
+}
+
+$db = Database::connect();
+
+if ($action === 'notify_live') {
+    $st = $db->prepare("
+        SELECT u.id, u.email, COALESCE(s.full_name, u.email) AS name
+        FROM aiverse_enrollments e
+        JOIN users u ON u.id = e.student_user_id
+        LEFT JOIN students s ON s.user_id = u.id
+        WHERE e.course_id = ?
+    ");
+    $st->execute([$courseId]);
+    $players = $st->fetchAll();
+
+    if (empty($players)) {
+        Session::flash('warning', 'No enrolled players to notify yet.');
+        Helper::redirect('/school/courses');
+    }
+
+    $liveLabel = !empty($course['quiz_live_at']) && strtotime($course['quiz_live_at']) > time()
+        ? 'goes live on ' . date('d M Y, h:i A', strtotime($course['quiz_live_at']))
+        : 'is LIVE now!';
+    $title = '⚡ QuizWiz Alert: ' . $course['title'];
+    $body = "{$course['title']} {$liveLabel} Head to your dashboard to compete!";
+
+    Notification::pushMany(array_map('intval', array_column($players, 'id')), 'quizwiz.live', $title, $body, '/dashboard');
+    $emailed = 0;
+    foreach ($players as $p) {
+        if (empty($p['email'])) continue;
+        try {
+            Mailer::send($p['email'], $title, "<p>Hi " . Helper::e($p['name']) . ",</p><p>" . Helper::e($body) . "</p><p><a href='https://infintylearning.net/dashboard'>Open QuizWiz Dashboard →</a></p>");
+            $emailed++;
+        } catch (\Throwable $e) {
+            error_log('QuizWiz notify mail failed: ' . $e->getMessage());
+        }
+    }
+    Session::flash('success', 'Notified ' . count($players) . " enrolled player(s) ({$emailed} emailed).");
+    Helper::redirect('/school/courses');
+}
+
+if ($action === 'award_top3') {
+    $lb = $db->prepare("
+        SELECT sub.student_user_id,
+               COALESCE(st.full_name, u.email) AS student_name,
+               ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score
+        FROM assessment_submissions sub
+        JOIN academic_assessments aa ON aa.id = sub.assessment_id
+        JOIN users u ON u.id = sub.student_user_id
+        LEFT JOIN students st ON st.user_id = sub.student_user_id
+        WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
+        GROUP BY sub.student_user_id, student_name
+        ORDER BY total_score DESC
+        LIMIT 3
+    ");
+    $lb->execute([$courseId]);
+    $winners = $lb->fetchAll();
+
+    if (empty($winners)) {
+        Session::flash('warning', 'No completed quiz submissions found for this course yet.');
+        Helper::redirect('/school/courses');
+    }
+
+    $ranks = ['1st Place (Winner)', '2nd Place (Runner-up)', '3rd Place'];
+    $types = ['winner', 'runner_up', 'participant'];
+    $issued = 0;
+    foreach ($winners as $idx => $w) {
+        try {
+            Certificate::generate(
+                (int)$w['student_user_id'],
+                $w['student_name'] ?: 'Participant',
+                $types[$idx] ?? 'participant',
+                $course['title'],
+                'QuizWiz Competition',
+                $ranks[$idx] ?? null
+            );
+            Notification::push(
+                (int)$w['student_user_id'],
+                'certificate.issued',
+                '🏆 QuizWiz Certificate Awarded!',
+                "Congratulations! You earned {$ranks[$idx]} in {$course['title']}.",
+                '/my-certificates'
+            );
+            $issued++;
+        } catch (\Throwable $e) {
+            error_log('QuizWiz cert issue failed: ' . $e->getMessage());
+        }
+    }
+    Session::flash('success', "Issued {$issued} Top-3 certificate(s) for {$course['title']}!");
+    Helper::redirect('/school/courses');
+}
+
+Helper::redirect('/school/courses');

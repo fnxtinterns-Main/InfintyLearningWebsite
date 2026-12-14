@@ -141,6 +141,7 @@ $routes = [
     '/school/courses/unenroll'   => '/views/school/aiverse_course_unenroll.php',
     '/school/courses/upload-quiz' => '/views/quizwiz/course_quiz_upload.php',
     '/school/courses/chapter-save' => '/views/school/chapter_save.php',
+    '/school/courses/notify'       => '/views/school/aiverse_course_notify.php',
     '/school/bundles'            => '/views/school/aiverse_bundles.php',
     '/school/bundles/save'       => '/views/school/aiverse_bundle_save.php',
     '/school/bundles/delete'     => '/views/school/aiverse_bundle_delete.php',

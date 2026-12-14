@@ -60,6 +60,15 @@ if (!empty($_FILES['working_photos']['name']) && is_array($_FILES['working_photo
 
 try {
     $res = AcademicAssessment::submitAssessment($assessmentId, $studentId, $answers, $attachments);
+    $tabSwitches = max(0, (int)($_POST['tab_switches'] ?? 0));
+    if ($tabSwitches > 0) {
+        $note = "[Fair-Play Notice: {$tabSwitches} tab switch(es) recorded during test]";
+        \App\Database::connect()->prepare("
+            UPDATE assessment_submissions
+            SET teacher_feedback = TRIM(BOTH '\n' FROM CONCAT(COALESCE(teacher_feedback, ''), '\n', ?))
+            WHERE assessment_id = ? AND student_user_id = ?
+        ")->execute([$note, $assessmentId, $studentId]);
+    }
     if (!empty($res['is_late'])) {
         Session::flash('error', 'Your assessment was submitted after the allotted duration expired and has been flagged as Late.');
     } elseif ($res['is_evaluated']) {

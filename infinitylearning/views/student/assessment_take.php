@@ -35,6 +35,11 @@ if (!empty($assessment['course_id'])) {
 }
 
 $questions = $assessment['questions'] ?? [];
+if (!empty($assessment['course_id']) && count($questions) > 1) {
+    usort($questions, static function ($a, $b) use ($studentId, $assessmentId) {
+        return crc32($studentId . ':' . $assessmentId . ':' . ($a['id'] ?? '')) <=> crc32($studentId . ':' . $assessmentId . ':' . ($b['id'] ?? ''));
+    });
+}
 
 $subStmt = $db->prepare("SELECT * FROM assessment_submissions WHERE assessment_id = ? AND student_user_id = ? LIMIT 1");
 $subStmt->execute([$assessmentId, $studentId]);
@@ -140,6 +145,8 @@ require VIEW_PATH . '/layouts/header.php';
             <form method="post" action="/student/assessment-submit-handler.php" id="assessmentForm" enctype="multipart/form-data">
                 <input type="hidden" name="assessment_id" value="<?= (int)$assessment['id'] ?>">
                 <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
+                <input type="hidden" name="tab_switches" id="tabSwitchesInput" value="0">
+                <div id="tabWarningBanner" style="display:none; margin-bottom:12px; padding:10px 14px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; border-radius:10px; font-size:13px; font-weight:600;"></div>
 
                 <div style="display:flex; flex-direction:column; gap:18px;">
                     <?php foreach ($questions as $idx => $q): ?>
@@ -406,6 +413,22 @@ require VIEW_PATH . '/layouts/header.php';
 </section>
 
 <script>
+<?php if (!empty($assessment['course_id'])): ?>
+document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+        const inp = document.getElementById('tabSwitchesInput');
+        const banner = document.getElementById('tabWarningBanner');
+        if (inp) {
+            const count = (parseInt(inp.value || '0', 10) || 0) + 1;
+            inp.value = String(count);
+            if (banner) {
+                banner.style.display = 'block';
+                banner.textContent = '⚠️ Fair-Play Notice: Leaving the test tab is recorded (' + count + ' switch' + (count === 1 ? '' : 'es') + ').';
+            }
+        }
+    }
+});
+<?php endif; ?>
 function insertMathSymbol(textareaId, symbol) {
     const el = document.getElementById(textareaId);
     if (!el) return;
