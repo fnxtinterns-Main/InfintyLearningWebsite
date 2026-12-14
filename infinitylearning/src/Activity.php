@@ -322,14 +322,16 @@ final class Activity
             $cert = null;
         }
 
-        // 8. Notify the student
-        Notification::push(
-            $studentUserId,
-            'certificate.issued',
-            'Your certificate is ready! 🏅',
-            'You received a certificate for: ' . $activity['title'],
-            '/my-certificates'
-        );
+        // 8. Notify the student only if certificate was actually generated
+        if ($cert !== null) {
+            Notification::push(
+                $studentUserId,
+                'certificate.issued',
+                'Your certificate is ready! 🏅',
+                'You received a certificate for: ' . $activity['title'],
+                '/my-certificates'
+            );
+        }
 
         return [
             'certificate' => $cert,

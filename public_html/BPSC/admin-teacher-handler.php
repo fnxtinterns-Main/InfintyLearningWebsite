@@ -20,9 +20,14 @@ if (!Auth::check() || !in_array($currentUser['role'] ?? '', ['admin', 'super_adm
     exit;
 }
 
-// Processes admin approvals, declines, or removals for faculty onboarding requests
-$action = trim($_POST['action'] ?? $_GET['action'] ?? 'list');
-$teacherId = trim($_POST['teacher_id'] ?? $_GET['teacher_id'] ?? '');
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = trim($method === 'POST' ? ($_POST['action'] ?? '') : ($_GET['action'] ?? 'list'));
+if ($method !== 'POST' && $action !== 'list') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Method Not Allowed']);
+    exit;
+}
+$teacherId = trim($_POST['teacher_id'] ?? '');
 
 switch ($action) {
     case 'approve':

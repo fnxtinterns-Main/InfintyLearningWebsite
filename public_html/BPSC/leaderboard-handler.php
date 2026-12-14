@@ -16,7 +16,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 $currentUser = Auth::user();
 $currentUserId = $currentUser['id'] ?? null;
-$currentUserDistrict = !empty($currentUser['district']) ? $currentUser['district'] : 'All';
+$currentUserDistrict = !empty($currentUser['district']) ? $currentUser['district'] : 'all';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -53,6 +53,11 @@ if ($method === 'POST') {
 }
 
 // GET Handler
+if (!Auth::check()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+    exit;
+}
 $scope = trim($_GET['scope'] ?? 'district');
 $district = trim($_GET['district'] ?? $currentUserDistrict);
 

@@ -100,11 +100,15 @@ final class QuizWiz
                     if (!empty($relMap[$relId])) {
                         $zipImagePath = 'word/' . ltrim($relMap[$relId], '/');
                         $imgContent = $zip->getFromName($zipImagePath);
-                        if ($imgContent) {
-                            $ext = pathinfo($zipImagePath, PATHINFO_EXTENSION) ?: 'jpg';
+                        if ($imgContent && @getimagesizefromstring($imgContent) !== false) {
+                            $ext = strtolower(pathinfo($zipImagePath, PATHINFO_EXTENSION));
+                            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                                $ext = 'jpg';
+                            }
                             $imgName = 'qw_' . bin2hex(random_bytes(6)) . '.' . $ext;
-                            file_put_contents($uploadDir . '/' . $imgName, $imgContent);
-                            $qData['image_url'] = '/uploads/questions/quizwiz/' . $imgName;
+                            if (file_put_contents($uploadDir . '/' . $imgName, $imgContent) !== false) {
+                                $qData['image_url'] = '/uploads/questions/quizwiz/' . $imgName;
+                            }
                         }
                     }
                 }

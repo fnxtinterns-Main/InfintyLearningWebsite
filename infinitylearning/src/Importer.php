@@ -42,7 +42,12 @@ final class Importer
         for ($i = 0; $i < $length - 2; $i++) {
             $pw .= $all[random_int(0, strlen($all) - 1)];
         }
-        return str_shuffle($pw);
+        $chars = str_split($pw);
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+        return implode('', $chars);
     }
 
     /**

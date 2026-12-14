@@ -4,6 +4,7 @@ use App\Session;
 
 $pageTitle = 'Login — Infinity Learning';
 $error = Session::flash('error');
+$success = Session::flash('success');
 require VIEW_PATH . '/layouts/header.php';
 ?>
 <section class="auth-split">
@@ -36,6 +37,9 @@ require VIEW_PATH . '/layouts/header.php';
             <h2>Login</h2>
             <p class="muted" style="margin-bottom:1.25rem">Sign in to your account</p>
 
+            <?php if ($success): ?>
+                <div class="alert alert-success"><?= Helper::e($success) ?></div>
+            <?php endif; ?>
             <?php if ($error): ?>
                 <div class="alert alert-error"><?= Helper::e($error) ?></div>
             <?php endif; ?>

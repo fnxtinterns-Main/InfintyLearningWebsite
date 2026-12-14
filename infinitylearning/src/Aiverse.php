@@ -13,6 +13,7 @@ final class Aiverse
     {
         if (self::$bootstrapped) return;
         $db = Database::connect();
+        if ($db->inTransaction()) return;
 
         // 1. Table for AI Courses
         $db->exec("
@@ -997,7 +998,9 @@ final class Aiverse
             $freeId = (int)$bundle['bogo_free_course_id'];
 
             // 1. Primary Course
-            $res1 = self::enrollStudent($studentUserId, $primaryId, 0.0, $paymentMode, false);
+            $primaryCourse = self::getCourse($primaryId);
+            $paidNow = ($paymentMode === 'razorpay' && $primaryCourse) ? self::effectiveFee($primaryCourse) : 0.0;
+            $res1 = self::enrollStudent($studentUserId, $primaryId, $paidNow, $paymentMode, false);
             $enrolled[] = $res1;
 
             // 2. Free Course with 100% discount
@@ -1048,16 +1051,18 @@ final class Aiverse
                 $netDue = max(0.0, $originalFee - $discountAmount);
                 $totalSavings += $discountAmount;
 
+                $isRzpPaid = ($paymentMode === 'razorpay');
                 $feeId = FeeManagement::recordFee([
                     'school_id'       => $schoolId,
                     'student_user_id' => $studentUserId,
                     'academic_year'   => date('Y') . '-' . (date('Y') + 1),
                     'fee_month'       => date('F Y'),
                     'fee_type'        => 'activity',
-                    'amount_due'      => $netDue,
-                    'amount_paid'     => 0.00,
+                    'amount_due'      => $originalFee,
+                    'amount_paid'     => $isRzpPaid ? $netDue : 0.00,
                     'discount'        => $discountAmount,
-                    'status'          => 'pending',
+                    'status'          => $isRzpPaid ? 'paid' : 'pending',
+                    'payment_mode'    => $paymentMode,
                     'notes'           => 'Bundle: ' . $bundle['title'] . " ({$discountPct}% Combo Discount Applied)",
                     'due_date'        => date('Y-m-d', strtotime('+14 days')),
                 ], $studentUserId);
@@ -1150,8 +1155,8 @@ final class Aiverse
 
         $enrollment = null;
         if ($feeId && $feeId > 0) {
-            $stmt = $db->prepare("SELECT * FROM `aiverse_enrollments` WHERE fee_id = ? AND status != 'cancelled' LIMIT 1");
-            $stmt->execute([$feeId]);
+            $stmt = $db->prepare("SELECT * FROM `aiverse_enrollments` WHERE fee_id = ? AND student_user_id = ? AND status != 'cancelled' LIMIT 1");
+            $stmt->execute([$feeId, $studentUserId]);
             $enrollment = $stmt->fetch();
         } 
         if (!$enrollment && $courseId && $courseId > 0) {
@@ -1162,8 +1167,8 @@ final class Aiverse
 
         if (!$enrollment) {
             if ($feeId && $feeId > 0) {
-                $delFee = $db->prepare("DELETE FROM `student_fees` WHERE id = ?");
-                return $delFee->execute([$feeId]);
+                $delFee = $db->prepare("DELETE FROM `student_fees` WHERE id = ? AND student_user_id = ?");
+                return $delFee->execute([$feeId, $studentUserId]);
             }
             return false;
         }

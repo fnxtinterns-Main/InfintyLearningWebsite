@@ -1019,6 +1019,7 @@ function fnxDeleteTask(taskId, taskCode) {
         return;
     }
     const formData = new FormData();
+    formData.append('csrf', window.FNX_CSRF || '');
     formData.append('task_id', taskId);
     formData.append('ajax', '1');
     fetch('/futurenxt-handler.php?action=delete_task&ajax=1', {

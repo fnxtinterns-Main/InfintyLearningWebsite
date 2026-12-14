@@ -207,6 +207,11 @@ final class Auth
         if (!self::check()) {
             Helper::redirect('/login');
         }
+        $u = self::user();
+        if (!$u || in_array($u['status'] ?? '', [STATUS_SUSPENDED, STATUS_REJECTED], true)) {
+            self::logout();
+            Helper::redirect('/login');
+        }
     }
 
     public static function requireRole(string ...$roles): void

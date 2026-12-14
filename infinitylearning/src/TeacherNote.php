@@ -100,11 +100,15 @@ final class TeacherNote
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public static function delete(int $noteId, int $userId, bool $isAdmin = false): bool
+    public static function delete(int $noteId, int $userId, bool $isAdmin = false, ?int $schoolId = null): bool
     {
         self::ensureTable();
         $db = Database::connect();
         if ($isAdmin) {
+            if ($schoolId !== null) {
+                $stmt = $db->prepare("DELETE FROM teacher_notes WHERE id = ? AND (school_id = ? OR teacher_user_id IN (SELECT id FROM users WHERE school_id = ?))");
+                return $stmt->execute([$noteId, $schoolId, $schoolId]);
+            }
             $stmt = $db->prepare("DELETE FROM teacher_notes WHERE id = ?");
             return $stmt->execute([$noteId]);
         }

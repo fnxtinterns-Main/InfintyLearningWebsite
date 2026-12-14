@@ -173,7 +173,6 @@ PROMPT;
                     CURLOPT_POSTFIELDS => $payload,
                     CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                     CURLOPT_TIMEOUT => 10,
-                    CURLOPT_SSL_VERIFYPEER => false,
                 ]);
                 $response = curl_exec($ch);
                 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -350,7 +349,6 @@ PROMPT;
                         CURLOPT_POSTFIELDS => $payload,
                         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                         CURLOPT_TIMEOUT => 15,
-                        CURLOPT_SSL_VERIFYPEER => false,
                     ]);
                     $response = curl_exec($ch);
                     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -408,9 +406,10 @@ PROMPT;
     {
         $db = Database::connect();
         $stmt = $db->prepare("
-            SELECT s.*, u.full_name as student_name
+            SELECT s.*, COALESCE(st.full_name, u.email) AS student_name
             FROM assessment_submissions s
             JOIN users u ON u.id = s.student_user_id
+            LEFT JOIN students st ON st.user_id = u.id
             WHERE s.assessment_id = ?
         ");
         $stmt->execute([$assessmentId]);

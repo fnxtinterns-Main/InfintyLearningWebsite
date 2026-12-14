@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $noteId = (int)($_POST['id'] ?? 0);
     if ($noteId > 0) {
-        TeacherNote::delete($noteId, (int)$user['id'], true);
+        TeacherNote::delete($noteId, (int)$user['id'], true, Auth::isSuperAdmin() ? null : $schoolId);
         Session::flash('success', 'Teacher note deleted.');
     }
     Helper::redirect('/school/teacher-notes');

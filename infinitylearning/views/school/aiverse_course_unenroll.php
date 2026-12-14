@@ -27,11 +27,24 @@ if (!$studentUserId && !$feeId) {
     Helper::redirect('/school/courses');
 }
 
+$schoolId = (int)(Auth::schoolId() ?? 0);
 try {
     $courseTitle = 'Course';
     if ($courseId) {
         $course = Aiverse::getCourse($courseId);
+        if (!$course || (!Auth::isSuperAdmin() && (int)($course['school_id'] ?? 0) !== $schoolId)) {
+            Session::flash('error', 'Course not found or access denied.');
+            Helper::redirect('/school/courses');
+        }
         $courseTitle = $course['title'] ?? 'Course';
+    }
+    if (!Auth::isSuperAdmin() && $studentUserId > 0) {
+        $sChk = \App\Database::connect()->prepare("SELECT 1 FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $sChk->execute([$studentUserId, $schoolId]);
+        if (!$sChk->fetch()) {
+            Session::flash('error', 'Scholar does not belong to your school.');
+            Helper::redirect('/school/courses');
+        }
     }
     
     $success = Aiverse::unenrollStudent($studentUserId, $courseId, $feeId);
@@ -42,8 +55,11 @@ try {
     }
 } catch (\Throwable $e) {
     error_log('Admin unenroll error: ' . $e->getMessage());
-    Session::flash('error', 'Failed to remove scholar: ' . $e->getMessage());
+    Session::flash('error', 'Failed to remove scholar.');
 }
 
 $redirect = $_POST['redirect_to'] ?? '/school/courses';
+if (!is_string($redirect) || !str_starts_with($redirect, '/school')) {
+    $redirect = '/school/courses';
+}
 Helper::redirect($redirect);

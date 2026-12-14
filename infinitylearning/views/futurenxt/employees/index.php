@@ -854,6 +854,7 @@ function fnxSendPasswordOtp() {
     if (alertBox) alertBox.style.display = 'none';
 
     const formData = new FormData();
+    formData.append('csrf', window.FNX_CSRF || '');
     formData.append('employee_id', currentResetEmpId);
     formData.append('ajax', '1');
 
@@ -935,6 +936,7 @@ function fnxConfirmPasswordReset() {
     if (alertBox) alertBox.style.display = 'none';
 
     const formData = new FormData();
+    formData.append('csrf', window.FNX_CSRF || '');
     formData.append('employee_id', currentResetEmpId);
     formData.append('otp_code', otp);
     formData.append('new_password', newPass);

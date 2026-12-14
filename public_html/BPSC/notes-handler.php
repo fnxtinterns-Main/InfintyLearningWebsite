@@ -32,6 +32,11 @@ function getStoredNotes(): array {
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
+    if (!Auth::check()) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+        exit;
+    }
     $notes = getStoredNotes();
     echo json_encode([
         'success' => true,

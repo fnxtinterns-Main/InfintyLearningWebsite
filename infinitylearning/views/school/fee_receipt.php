@@ -19,25 +19,31 @@ if (!$fee) {
     exit('Fee record not found.');
 }
 
-// Security: students can only view their own receipts; school admins only their school
-if (Auth::role() === 'student' && (int)$fee['student_user_id'] !== (int)$user['id']) {
-    http_response_code(403);
-    exit('Unauthorized access.');
-}
-if (Auth::role() === 'parent') {
+// Security: default-deny except owner student, verified parent, super admin, or same-school active admin/teacher
+$role = Auth::role();
+if (Auth::isSuperAdmin()) {
+    // allowed
+} elseif ($role === 'student') {
+    if ((int)$fee['student_user_id'] !== (int)$user['id']) {
+        http_response_code(403);
+        exit('Unauthorized access.');
+    }
+} elseif ($role === 'parent') {
     try {
         $db = \App\Database::connect();
-        $chk = $db->prepare("SELECT 1 FROM student_parents sp JOIN parents p ON p.id = sp.parent_id WHERE p.user_id = ? AND sp.student_user_id = ?");
+        $chk = $db->prepare("SELECT 1 FROM student_parents sp JOIN parents p ON p.id = sp.parent_id WHERE p.user_id = ? AND sp.student_user_id = ? LIMIT 1");
         $chk->execute([(int)$user['id'], (int)$fee['student_user_id']]);
-        if (!$chk->fetch() && !Auth::isSuperAdmin()) {
+        if (!$chk->fetch()) {
             http_response_code(403);
             exit('Unauthorized access.');
         }
     } catch (\Throwable $e) {
-        // Fallback allow if parent table isn't joined
+        http_response_code(403);
+        exit('Unauthorized access.');
     }
-}
-if (Auth::isSchoolAdmin() && !empty($user['school_id']) && !empty($fee['school_id']) && (int)$fee['school_id'] !== (int)$user['school_id']) {
+} elseif (in_array($role, ['admin', 'teacher'], true) && ($user['status'] ?? '') === 'active' && !empty($user['school_id']) && (int)($fee['school_id'] ?? 0) === (int)$user['school_id']) {
+    // allowed
+} else {
     http_response_code(403);
     exit('Unauthorized access.');
 }

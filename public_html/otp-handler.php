@@ -88,7 +88,7 @@ if ($action === 'verify') {
 
         $schoolId  = (int)($data['school_id'] ?? 0);
         $isAiverse = !empty($_SESSION['_pending_is_aiverse']) || !empty($data['is_aiverse']) || School::isAiverse($schoolId);
-        $status    = $isAiverse ? 'active' : 'pending';
+        $status    = ($isAiverse && $role === 'student') ? 'active' : 'pending';
 
         $userId = Auth::createUser([
             'email'               => $data['email'],

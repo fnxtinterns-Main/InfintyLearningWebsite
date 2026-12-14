@@ -19,7 +19,7 @@ require VIEW_PATH . '/layouts/header.php';
             </p>
 
             <ul class="auth-split-list">
-                <li><span class="feature-check">✓</span> The link expires in 1 hour</li>
+                <li><span class="feature-check">✓</span> The link expires in 10 minutes</li>
                 <li><span class="feature-check">✓</span> Your old password stays valid until you reset</li>
                 <li><span class="feature-check">✓</span> Check your spam folder if you don't see it</li>
             </ul>

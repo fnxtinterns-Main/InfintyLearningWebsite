@@ -13,6 +13,8 @@ final class Session
         $config = require BASE_PATH . '/config/config.php';
 
         // Configure Redis for sessions if enabled and extension is present
+        $origSaveHandler = ini_get('session.save_handler') ?: 'files';
+        $origSavePath = ini_get('session.save_path') ?: '';
         $redisConf = $config['redis'] ?? [];
         if (!empty($redisConf['enabled']) && !empty($redisConf['sessions']) && extension_loaded('redis')) {
             self::configureRedisSession($redisConf);
@@ -35,11 +37,14 @@ final class Session
         ]);
 
         try {
-            @session_start();
+            if (!@session_start()) {
+                throw new \RuntimeException('session_start returned false');
+            }
         } catch (Throwable $e) {
             error_log('Session start with Redis failed, falling back to files: ' . $e->getMessage());
-            ini_set('session.save_handler', 'files');
-            session_start();
+            ini_set('session.save_handler', $origSaveHandler === 'redis' ? 'files' : $origSaveHandler);
+            ini_set('session.save_path', $origSavePath);
+            @session_start();
         }
     }
 

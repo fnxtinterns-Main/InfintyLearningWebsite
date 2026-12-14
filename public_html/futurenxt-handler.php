@@ -40,7 +40,11 @@ function sendResponse(bool $success, string $message, array $extra = []): void {
     } else {
         $_SESSION['fnx_error'] = $message;
     }
-    $redirect = $_POST['redirect_url'] ?? $_SERVER['HTTP_REFERER'] ?? ($success ? '/futurenxt/dashboard' : '/futurenxt/login');
+    $fallback = $success ? '/futurenxt/dashboard' : '/futurenxt/login';
+    $redirect = (string)($_POST['redirect_url'] ?? $_SERVER['HTTP_REFERER'] ?? $fallback);
+    if (!str_starts_with($redirect, '/') || str_starts_with($redirect, '//')) {
+        $redirect = $fallback;
+    }
     $param = $success ? 'success=' . urlencode($message) : 'error=' . urlencode($message);
     $delimiter = str_contains($redirect, '?') ? '&' : '?';
     header('Location: ' . $redirect . $delimiter . $param);

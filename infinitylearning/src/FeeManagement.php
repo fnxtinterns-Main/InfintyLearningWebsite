@@ -103,43 +103,43 @@ final class FeeManagement
 
     public static function updatePayment(int $feeId, float $amountPaid, string $paymentMode, int $recordedBy, string $notes = ''): bool
     {
+        if ($amountPaid <= 0) return false;
+        self::ensureTable();
         $db = Database::connect();
-        $stmt = $db->prepare("SELECT * FROM student_fees WHERE id = ? LIMIT 1");
-        $stmt->execute([$feeId]);
-        $fee = $stmt->fetch();
-        if (!$fee) return false;
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare("SELECT * FROM student_fees WHERE id = ? FOR UPDATE");
+            $stmt->execute([$feeId]);
+            $fee = $stmt->fetch();
+            if (!$fee) {
+                $db->rollBack();
+                return false;
+            }
 
-        $newPaid = round((float)$fee['amount_paid'] + $amountPaid, 2);
-        $netDue = max(0.0, round((float)$fee['amount_due'] - (float)$fee['discount'], 2));
+            $newPaid = round((float)$fee['amount_paid'] + $amountPaid, 2);
+            $netDue = max(0.0, round((float)$fee['amount_due'] - (float)$fee['discount'], 2));
+            $status = ($newPaid >= $netDue) ? 'paid' : 'partial';
+            $receipt = $fee['receipt_number'] ?: 'REC-' . strtoupper(bin2hex(random_bytes(4)));
+            $cleanNote = trim($notes);
 
-        $status = 'partial';
-        if ($newPaid >= $netDue) {
-            $status = 'paid';
+            $update = $db->prepare("
+                UPDATE student_fees SET
+                    amount_paid = ?,
+                    status = ?,
+                    payment_mode = ?,
+                    receipt_number = ?,
+                    paid_at = NOW(),
+                    recorded_by = ?,
+                    notes = CASE WHEN ? <> '' THEN TRIM(BOTH '\n' FROM CONCAT(IFNULL(notes,''), '\n', ?)) ELSE notes END
+                WHERE id = ?
+            ");
+            $ok = $update->execute([$newPaid, $status, $paymentMode, $receipt, $recordedBy, $cleanNote, $cleanNote, $feeId]);
+            $db->commit();
+            return $ok;
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
         }
-
-        $receipt = $fee['receipt_number'] ?: 'REC-' . strtoupper(substr(uniqid(), -6));
-
-        $update = $db->prepare("
-            UPDATE student_fees SET
-                amount_paid = ?,
-                status = ?,
-                payment_mode = ?,
-                receipt_number = ?,
-                paid_at = NOW(),
-                recorded_by = ?,
-                notes = CONCAT(IFNULL(notes,''), '\n', ?)
-            WHERE id = ?
-        ");
-
-        return $update->execute([
-            $newPaid,
-            $status,
-            $paymentMode,
-            $receipt,
-            $recordedBy,
-            trim($notes),
-            $feeId
-        ]);
     }
 
     public static function list(array $filters = []): array

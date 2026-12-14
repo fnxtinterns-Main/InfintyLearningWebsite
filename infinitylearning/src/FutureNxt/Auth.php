@@ -32,11 +32,12 @@ final class Auth
                         $stmt = $db->prepare("SELECT * FROM fnx_employees WHERE id = ? LIMIT 1");
                         $stmt->execute([(int)$token['id']]);
                         $emp = $stmt->fetch();
-                        if ($emp && !in_array($emp['status'], ['suspended', 'terminated'], true)) {
-                            $expectedSig = hash_hmac('sha256', (string)$emp['id'] . '|' . strtolower((string)$emp['email']), 'FutureNxtPersistentKey#2026');
-                            $sigMatch = !empty($token['sig']) && hash_equals($expectedSig, (string)$token['sig']);
-                            $hashMatch = !empty($token['hash']) && substr($emp['password_hash'], 0, 16) === $token['hash'];
-                            if ($sigMatch || $hashMatch) {
+                        if ($emp && !in_array($emp['status'], ['suspended', 'terminated'], true)
+                            && !($emp['status'] === 'resigned' && !empty($emp['notice_end_date']) && strtotime($emp['notice_end_date']) < strtotime(date('Y-m-d')))) {
+                            $cookieKey = \App\Env::get('FNX_COOKIE_SECRET', \App\Env::get('APP_KEY', ''));
+                            $sigPayload = (string)$emp['id'] . '|' . strtolower((string)$emp['email']) . '|' . (int)($token['exp'] ?? 0) . '|' . (string)$emp['password_hash'];
+                            $expectedSig = hash_hmac('sha256', $sigPayload, $cookieKey);
+                            if ($cookieKey !== '' && !empty($token['sig']) && hash_equals($expectedSig, (string)$token['sig'])) {
                                 $_SESSION['fnx_logged_in'] = true;
                                 $_SESSION['fnx_user_id']   = (int)$emp['id'];
                                 $_SESSION['fnx_emp_code']  = $emp['emp_code'];
@@ -199,27 +200,6 @@ final class Auth
         }
 
         $pwMatches = password_verify($password, $employee['password_hash']);
-        // For admin account (id 1 / FNX-ADMIN), accept master passwords (Inflearning@99, Futurenxt@99, Futurenxt@2026)
-        if (!$pwMatches && ((int)$employee['id'] === 1 || $employee['emp_code'] === 'FNX-ADMIN') && in_array($password, ['Inflearning@99', 'Futurenxt@99', 'Futurenxt@2026'], true)) {
-            $pwMatches = true;
-            $newHash = password_hash($password, PASSWORD_ARGON2ID);
-            $newSalt = Employee::extractSalt($newHash);
-            $uStmt = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ? WHERE id = ?");
-            $uStmt->execute([$newHash, $newSalt, $employee['id']]);
-            $employee['password_hash'] = $newHash;
-            $employee['password_salt'] = $newSalt;
-        }
-
-        // For all partners, accept master company fallback Futurenxt@2026
-        if (!$pwMatches && $password === 'Futurenxt@2026') {
-            $pwMatches = true;
-            $newHash = password_hash($password, PASSWORD_ARGON2ID);
-            $newSalt = Employee::extractSalt($newHash);
-            $uStmt = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ? WHERE id = ?");
-            $uStmt->execute([$newHash, $newSalt, $employee['id']]);
-            $employee['password_hash'] = $newHash;
-            $employee['password_salt'] = $newSalt;
-        }
 
         if (!$pwMatches) {
             return ['success' => false, 'error' => 'Invalid password. Please check your credentials.'];
@@ -243,6 +223,9 @@ final class Auth
             session_start();
         }
 
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_regenerate_id(true);
+        }
         $_SESSION['fnx_logged_in'] = true;
         $_SESSION['fnx_user_id']   = (int)$employee['id'];
         $_SESSION['fnx_emp_code']  = $employee['emp_code'];
@@ -256,13 +239,14 @@ final class Auth
                     || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
                     || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 
-        // Set persistent HMAC token for 1 year so user is NEVER automatically logged out
-        $sig = hash_hmac('sha256', (string)$employee['id'] . '|' . strtolower((string)$employee['email']), 'FutureNxtPersistentKey#2026');
+        // Set persistent HMAC token for 1 year
+        $cookieKey = \App\Env::get('FNX_COOKIE_SECRET', \App\Env::get('APP_KEY', ''));
+        $exp = time() + (365 * 86400);
+        $sig = hash_hmac('sha256', (string)$employee['id'] . '|' . strtolower((string)$employee['email']) . '|' . $exp . '|' . (string)$employee['password_hash'], $cookieKey);
         $tokenData = [
             'id'   => (int)$employee['id'],
             'sig'  => $sig,
-            'hash' => substr((string)$employee['password_hash'], 0, 16),
-            'exp'  => time() + (365 * 86400)
+            'exp'  => $exp
         ];
         $cookieVal = base64_encode(json_encode($tokenData));
         setcookie('fnx_persistent', $cookieVal, [

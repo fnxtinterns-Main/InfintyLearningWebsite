@@ -24,13 +24,13 @@ $targetUserId = !empty($_POST['target_user_id']) ? (int)$_POST['target_user_id']
 $isManagingStudent = false;
 
 if ($targetUserId !== (int)$loggedInUser['id']) {
-    if (!in_array($loggedInRole, ['admin', 'school'], true)) {
+    if (!Auth::isSuperAdmin() && !Auth::isSchoolAdmin()) {
         Session::flash('error', 'Unauthorized action.');
         Helper::redirect('/profile');
     }
     $targetUser = Auth::findById($targetUserId);
-    if (!$targetUser || ($loggedInRole === 'school' && (int)$targetUser['school_id'] !== (int)$loggedInUser['school_id'])) {
-        Session::flash('error', 'Student not found or unauthorized.');
+    if (!$targetUser || (Auth::isSchoolAdmin() && (int)($targetUser['school_id'] ?? 0) !== (int)($loggedInUser['school_id'] ?? 0))) {
+        Session::flash('error', 'User not found or unauthorized.');
         Helper::redirect('/profile');
     }
     $user = $targetUser;
@@ -39,9 +39,13 @@ if ($targetUserId !== (int)$loggedInUser['id']) {
 } else {
     $user = $loggedInUser;
     $role = $loggedInRole;
+    if ($role === 'student') {
+        Session::flash('error', 'Student profiles are managed by your school administrator.');
+        Helper::redirect('/profile');
+    }
 }
 
-$redirectUrl = $isManagingStudent ? "/profile?user_id={$user['id']}" : '/profile';
+$redirectUrl = ($targetUserId !== (int)$loggedInUser['id']) ? "/profile?user_id={$user['id']}" : '/profile';
 
 // ---------- Validate ----------
 $v = new Validator();
@@ -188,7 +192,7 @@ try {
         $params[] = $user['id'];
         $db->prepare($sql)->execute($params);
 
-    } elseif ($role === 'school') {
+    } elseif (Auth::isSchoolAdmin() && (int)$user['id'] === (int)$loggedInUser['id']) {
         // ---- Update school principal info ----
         $schoolId = (int)($user['school_id'] ?? 0);
         if ($schoolId > 0) {

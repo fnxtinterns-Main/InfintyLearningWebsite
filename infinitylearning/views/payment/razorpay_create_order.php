@@ -9,6 +9,12 @@ use App\Session;
 
 header('Content-Type: application/json');
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'Method not allowed.']);
+    exit;
+}
+
 if (!Auth::check()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Please log in to initiate payment.']);
@@ -20,6 +26,11 @@ $userId = (int)$user['id'];
 
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true) ?: $_POST;
+if (!Session::verifyCsrf($data['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid security token.']);
+    exit;
+}
 
 $feeId = !empty($data['fee_id']) ? (int)$data['fee_id'] : 0;
 $courseId = !empty($data['course_id']) ? (int)$data['course_id'] : 0;
@@ -45,14 +56,19 @@ if ($feeId > 0) {
         exit;
     }
 
-    // Authorization check: student can only pay their own fee, teachers/admins can pay for any
+    // Authorization check: student can only pay their own fee, school admins only their school's fees
     if ($user['role'] === 'student' && (int)$fee['student_user_id'] !== $userId) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Unauthorized fee invoice access.']);
         exit;
     }
+    if ($user['role'] === 'teacher' || (Auth::isSchoolAdmin() && (int)($fee['school_id'] ?? 0) !== (int)$user['school_id'])) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized fee invoice access.']);
+        exit;
+    }
 
-    $pending = max(0.0, (float)$fee['amount_due'] - (float)$fee['amount_paid']);
+    $pending = max(0.0, (float)$fee['amount_due'] - (float)($fee['discount'] ?? 0) - (float)$fee['amount_paid']);
     $amountToPay = ($customAmount > 0 && $customAmount <= $pending) ? $customAmount : $pending;
     $description = 'Fee: ' . ($fee['notes'] ?: ($fee['fee_month'] . ' ' . $fee['fee_type']));
     $receiptTag = 'fee_' . $feeId . '_' . time();

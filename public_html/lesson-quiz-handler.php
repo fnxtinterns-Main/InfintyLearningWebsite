@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true) ?: $_POST;
 
-$csrf = $data['csrf'] ?? null;
+$csrf = $data['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
 if (!Session::verifyCsrf($csrf)) {
     http_response_code(403);
     echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh.']);

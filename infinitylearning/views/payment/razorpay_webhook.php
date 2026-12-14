@@ -32,14 +32,17 @@ if (!is_array($data)) {
 $event = $data['event'] ?? '';
 $webhookSecret = Razorpay::getWebhookSecret();
 
-// 1. Verify webhook signature if secret configured
-if (!empty($webhookSecret) && !empty($signature)) {
-    $expected = hash_hmac('sha256', $rawPayload, $webhookSecret);
-    if (!hash_equals($expected, $signature)) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Invalid webhook signature']);
-        exit;
-    }
+// 1. Verify webhook signature unconditionally
+if (empty($webhookSecret) || empty($signature)) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Missing webhook secret or signature']);
+    exit;
+}
+$expected = hash_hmac('sha256', $rawPayload, $webhookSecret);
+if (!hash_equals($expected, $signature)) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Invalid webhook signature']);
+    exit;
 }
 
 // 2. Handle payment events

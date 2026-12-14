@@ -7,6 +7,12 @@ use App\Session;
 
 header('Content-Type: application/json');
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'Method not allowed.']);
+    exit;
+}
+
 if (!Auth::check()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Please log in to complete payment.']);
@@ -18,6 +24,11 @@ $userId = (int)$user['id'];
 
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true) ?: $_POST;
+if (!Session::verifyCsrf($data['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid security token.']);
+    exit;
+}
 
 $orderId   = trim((string)($data['razorpay_order_id'] ?? ''));
 $paymentId = trim((string)($data['razorpay_payment_id'] ?? ''));
@@ -31,6 +42,15 @@ $amount    = !empty($data['amount']) ? (float)$data['amount'] : 0.0;
 if (empty($orderId) || empty($paymentId)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Missing Razorpay order or payment transaction tokens.']);
+    exit;
+}
+
+$txChk = \App\Database::connect()->prepare("SELECT user_id FROM payment_transactions WHERE razorpay_order_id = ? LIMIT 1");
+$txChk->execute([$orderId]);
+$txOwner = $txChk->fetchColumn();
+if ($txOwner !== false && (int)$txOwner !== $userId) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Order ownership mismatch.']);
     exit;
 }
 

@@ -119,19 +119,24 @@ final class CurriculumCloner
         $subjectId = (int)($subStmt->fetchColumn() ?: 1);
 
         $clonedCount = 0;
+        $batchRow = Batch::find($batchId);
+        $batchSchoolId = !empty($batchRow['school_id']) ? (int)$batchRow['school_id'] : null;
 
+        $db->beginTransaction();
+        try {
         foreach ($pack['lessons'] as $idx => $l) {
-            $slug = Helper::slug($l['title']) . '-' . substr(uniqid(), -4);
+            $slug = Helper::slug($l['title']) . '-' . substr(bin2hex(random_bytes(3)), 0, 5);
             $content = "<h2>{$l['title']}</h2><p>{$l['summary']}</p><p>This lesson has been cloned from the <strong>{$pack['title']}</strong> curriculum pack for your batch.</p>";
 
             $stmt = $db->prepare("
                 INSERT INTO lessons
-                (subject_id, batch_id, title, slug, summary, content, difficulty, estimated_minutes, published, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                (subject_id, batch_id, school_id, title, slug, summary, content, difficulty, estimated_minutes, published, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             ");
             $stmt->execute([
                 $subjectId,
                 $batchId,
+                $batchSchoolId,
                 $l['title'],
                 $slug,
                 $l['summary'],
@@ -145,6 +150,11 @@ final class CurriculumCloner
             // Auto-generate 10-MCQ quiz for each cloned lesson
             LessonQuiz::getOrCreateQuiz($lessonId);
             $clonedCount++;
+        }
+        $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
         }
 
         return [

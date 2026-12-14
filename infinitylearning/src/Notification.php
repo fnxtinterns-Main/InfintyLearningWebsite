@@ -34,7 +34,8 @@ final class Notification
         if (!$userIds) return;
         try {
             $db = Database::connect();
-            $db->beginTransaction();
+            $ownTx = !$db->inTransaction();
+            if ($ownTx) $db->beginTransaction();
             $stmt = $db->prepare("
                 INSERT INTO notifications (user_id, type, title, body, link)
                 VALUES (?, ?, ?, ?, ?)
@@ -42,9 +43,9 @@ final class Notification
             foreach (array_unique($userIds) as $uid) {
                 $stmt->execute([(int)$uid, $type, $title, $body, $link]);
             }
-            $db->commit();
+            if ($ownTx) $db->commit();
         } catch (\Throwable $e) {
-            if (isset($db) && $db->inTransaction()) $db->rollBack();
+            if (!empty($ownTx) && isset($db) && $db->inTransaction()) $db->rollBack();
             error_log('Notification pushMany failed: ' . $e->getMessage());
         }
     }

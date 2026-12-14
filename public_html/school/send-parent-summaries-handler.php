@@ -75,6 +75,9 @@ foreach ($parents as $p) {
 
     $toSend = [];
     foreach ($studentIds as $sid) {
+        $sChk = $db->prepare("SELECT 1 FROM users WHERE id = ? AND school_id = ? LIMIT 1");
+        $sChk->execute([$sid, $schoolId]);
+        if (!$sChk->fetch()) continue;
         if (ParentSummary::alreadySent($parentId, $sid, $weekStart)) {
             $skipped++;
             continue;

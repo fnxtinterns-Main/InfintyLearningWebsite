@@ -7,10 +7,23 @@ use App\Helper;
 
 Auth::requireLogin();
 $user = Auth::user();
-if ($user['role'] === 'student') {
+$role = $user['role'] ?? '';
+if ($role === 'student') {
     $studentId = (int)$user['id'];
-} else {
+} elseif (Auth::isSuperAdmin()) {
     $studentId = (int)($_GET['student_id'] ?? 0);
+} elseif (in_array($role, ['admin', 'teacher'], true) && ($user['status'] ?? '') === 'active' && !empty($user['school_id'])) {
+    $reqId = (int)($_GET['student_id'] ?? 0);
+    $chk = \App\Database::connect()->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student' AND school_id = ? LIMIT 1");
+    $chk->execute([$reqId, (int)$user['school_id']]);
+    $studentId = $chk->fetch() ? $reqId : 0;
+} elseif ($role === 'parent') {
+    $reqId = (int)($_GET['student_id'] ?? 0);
+    $chk = \App\Database::connect()->prepare("SELECT 1 FROM student_parents sp JOIN parents p ON p.id = sp.parent_id WHERE p.user_id = ? AND sp.student_user_id = ? LIMIT 1");
+    $chk->execute([(int)$user['id'], $reqId]);
+    $studentId = $chk->fetch() ? $reqId : 0;
+} else {
+    $studentId = 0;
 }
 
 if (!$studentId) {

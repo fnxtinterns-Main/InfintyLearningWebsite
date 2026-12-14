@@ -58,8 +58,20 @@ function getStoredQuestionBank(): array {
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
+    $user = Auth::user();
+    if (!$user) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+        exit;
+    }
+    $isStaff = in_array($user['role'] ?? '', ['admin', 'teacher'], true);
     $action = $_GET['action'] ?? 'papers';
     if ($action === 'question_bank') {
+        if (!$isStaff) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Forbidden']);
+            exit;
+        }
         $qb = getStoredQuestionBank();
         echo json_encode([
             'success' => true,
@@ -69,7 +81,7 @@ if ($method === 'GET') {
         exit;
     }
 
-    $statusFilter = $_GET['status'] ?? null;
+    $statusFilter = $isStaff ? ($_GET['status'] ?? null) : 'published';
     $papers = getStoredQuestionPapers($statusFilter);
     echo json_encode([
         'success' => true,

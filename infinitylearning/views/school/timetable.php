@@ -394,13 +394,14 @@ require VIEW_PATH . '/layouts/header.php';
 </div>
 
 <script>
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 function openSlotModal(day, period) {
     if (day) document.getElementById('modalDaySelect').value = day;
     if (period) document.getElementById('modalPeriodSelect').value = period;
     const modalCls = document.getElementById('modalClassSelect');
-    if (modalCls) modalCls.value = <?= json_encode($selectedClass) ?>;
+    if (modalCls) modalCls.value = <?= json_encode($selectedClass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const modalSec = document.getElementById('modalSectionSelect');
-    if (modalSec) modalSec.value = <?= json_encode($selectedSection) ?>;
+    if (modalSec) modalSec.value = <?= json_encode($selectedSection, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     document.getElementById('slotModal').style.display = 'flex';
 }
 function closeSlotModal() { document.getElementById('slotModal').style.display = 'none'; }
@@ -543,9 +544,9 @@ function fetchFreeTeachers() {
                 data.free.forEach(t => {
                     html += `
                         <div class="card p-2" style="background:var(--surface-2); border:1px solid #BBF7D0; border-radius:10px; padding:10px 14px;">
-                            <strong>${t.teacher_name}</strong>
+                            <strong>${escHtml(t.teacher_name)}</strong>
                             <div style="font-size:12px; color:#15803D;">✨ Free to Substitute</div>
-                            <div style="font-size:11.5px; color:var(--il-muted);">${t.primary_subject || 'General Studies'}</div>
+                            <div style="font-size:11.5px; color:var(--il-muted);">${escHtml(t.primary_subject || 'General Studies')}</div>
                         </div>
                     `;
                 });
@@ -559,9 +560,9 @@ function fetchFreeTeachers() {
                     const slot = t.busy_slot || {};
                     html += `
                         <div class="card p-2" style="background:var(--surface-2); border:1px solid var(--il-border); border-radius:10px; padding:10px 14px; opacity:0.85;">
-                            <strong>${t.teacher_name}</strong>
-                            <div style="font-size:12px; color:#B45309;">Busy in ${slot.class_level || 'Class'} (${slot.section || 'A'})</div>
-                            <div style="font-size:11.5px; color:var(--il-muted);">${slot.subject_name || ''} · ${slot.room_number ? 'Room ' + slot.room_number : ''}</div>
+                            <strong>${escHtml(t.teacher_name)}</strong>
+                            <div style="font-size:12px; color:#B45309;">Busy in ${escHtml(slot.class_level || 'Class')} (${escHtml(slot.section || 'A')})</div>
+                            <div style="font-size:11.5px; color:var(--il-muted);">${escHtml(slot.subject_name || '')} · ${slot.room_number ? 'Room ' + escHtml(slot.room_number) : ''}</div>
                         </div>
                     `;
                 });

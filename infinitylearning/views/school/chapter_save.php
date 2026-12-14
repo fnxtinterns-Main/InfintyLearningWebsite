@@ -27,6 +27,11 @@ if ($courseId <= 0 || $title === '') {
     Session::flash('error', 'Course and chapter title are required.');
     Helper::redirect('/school/courses');
 }
+$course = Aiverse::getCourse($courseId);
+if (!$course || (!Auth::isSuperAdmin() && (int)($course['school_id'] ?? 0) !== $schoolId)) {
+    Session::flash('error', 'Course not found or access denied.');
+    Helper::redirect('/school/courses');
+}
 
 try {
     Aiverse::saveChapter([

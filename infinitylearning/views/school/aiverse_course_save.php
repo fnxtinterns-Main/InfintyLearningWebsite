@@ -29,6 +29,13 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 }
 
 $courseId = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
+if ($courseId) {
+    $existing = Aiverse::getCourse($courseId);
+    if (!$existing || (!Auth::isSuperAdmin() && (int)($existing['school_id'] ?? 0) !== $schoolId)) {
+        Session::flash('error', 'Course not found or access denied.');
+        Helper::redirect('/school/courses');
+    }
+}
 $data = $_POST;
 $data['school_id'] = ($isQuizWiz || $isMathAI) ? $schoolId : null;
 

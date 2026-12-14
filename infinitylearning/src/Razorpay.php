@@ -214,7 +214,9 @@ final class Razorpay
     {
         $keySecret = self::getKeySecret();
         if (empty($keySecret)) {
-            if ((!defined('APP_ENV') || APP_ENV !== 'production') && (str_starts_with($orderId, 'order_demo_') || str_starts_with($paymentId, 'pay_demo_'))) {
+            $cfg = require APP_ROOT . '/config/config.php';
+            $isProd = (($cfg['app']['env'] ?? 'production') === 'production');
+            if (!$isProd && (str_starts_with($orderId, 'order_demo_') || str_starts_with($paymentId, 'pay_demo_'))) {
                 return true;
             }
             return false;

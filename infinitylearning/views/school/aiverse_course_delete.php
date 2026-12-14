@@ -19,14 +19,20 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 }
 
 $courseId = (int)($_POST['course_id'] ?? 0);
+$schoolId = (int)(Auth::schoolId() ?? 0);
 
 if ($courseId > 0) {
     try {
+        $existing = Aiverse::getCourse($courseId);
+        if (!$existing || (!Auth::isSuperAdmin() && (int)($existing['school_id'] ?? 0) !== $schoolId)) {
+            Session::flash('error', 'Course not found or access denied.');
+            Helper::redirect('/school/courses');
+        }
         Aiverse::deleteCourse($courseId);
         Session::flash('success', 'Course deleted successfully.');
     } catch (\Throwable $e) {
         error_log('Aiverse course delete error: ' . $e->getMessage());
-        Session::flash('error', 'Failed to delete course: ' . $e->getMessage());
+        Session::flash('error', 'Failed to delete course.');
     }
 }
 

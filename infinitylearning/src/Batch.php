@@ -63,13 +63,15 @@ final class Batch
     public static function create(array $d, int $createdBy): int
     {
         $db = Database::connect();
+        $schoolId = !empty($d['school_id']) ? (int)$d['school_id'] : (Auth::schoolId() ?: null);
         $stmt = $db->prepare("
             INSERT INTO batches
-                (uuid, name, description, subject, class_level, teacher_id, capacity, created_by)
-            VALUES (?,?,?,?,?,?,?,?)
+                (uuid, school_id, name, description, subject, class_level, teacher_id, capacity, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?)
         ");
         $stmt->execute([
             Auth::uuid(),
+            $schoolId,
             trim($d['name']),
             trim($d['description'] ?? '') ?: null,
             trim($d['subject'] ?? '') ?: null,

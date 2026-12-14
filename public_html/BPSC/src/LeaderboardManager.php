@@ -179,7 +179,6 @@ class LeaderboardManager {
             $rankedList[] = [
                 'id' => $uid,
                 'full_name' => $stu['name'] ?? 'Candidate',
-                'email' => $stu['email'] ?? '',
                 'district' => $district,
                 'cadre_label' => $levelLabel,
                 'tests_taken' => $testsTaken,

@@ -12,7 +12,7 @@ require_once APP_ROOT . '/src/autoload.php';
 use App\{Session, Auth, FeeManagement, Helper};
 
 Session::start();
-Auth::requireLogin();
+Auth::requireRole('admin', 'teacher');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     Helper::redirect('/school/fees');
@@ -24,14 +24,25 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 }
 
 $user = Auth::user();
+if (($user['status'] ?? '') !== 'active') {
+    http_response_code(403);
+    exit('Account not active.');
+}
 $userId = (int)$user['id'];
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : 0;
 $action = $_POST['action'] ?? 'assign';
 
 try {
     if ($action === 'assign') {
         $payload = $_POST;
         if (!Auth::isSuperAdmin()) {
-            $payload['school_id'] = (int)Auth::schoolId();
+            $payload['school_id'] = $schoolId;
+            $sid = (int)($payload['student_user_id'] ?? 0);
+            $chk = \App\Database::connect()->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student' AND school_id = ? LIMIT 1");
+            $chk->execute([$sid, $schoolId]);
+            if (!$chk->fetch()) {
+                throw new \RuntimeException('Student does not belong to your school.');
+            }
         }
         FeeManagement::recordFee($payload, $userId);
         Session::flash('success', 'Fee due recorded successfully.');
@@ -40,7 +51,19 @@ try {
         $amountPaid = (float)($_POST['amount_paid'] ?? 0.0);
         $mode = $_POST['payment_mode'] ?? 'upi';
         $notes = $_POST['notes'] ?? '';
-        FeeManagement::updatePayment($feeId, $amountPaid, $mode, $userId, $notes);
+        if ($feeId <= 0 || $amountPaid <= 0) {
+            throw new \RuntimeException('Invalid fee ID or payment amount.');
+        }
+        if (!Auth::isSuperAdmin()) {
+            $chk = \App\Database::connect()->prepare("SELECT 1 FROM student_fees WHERE id = ? AND school_id = ? LIMIT 1");
+            $chk->execute([$feeId, $schoolId]);
+            if (!$chk->fetch()) {
+                throw new \RuntimeException('Fee record not found in your school.');
+            }
+        }
+        if (!FeeManagement::updatePayment($feeId, $amountPaid, $mode, $userId, $notes)) {
+            throw new \RuntimeException('Fee record not found.');
+        }
         Session::flash('success', 'Payment recorded and digital receipt issued.');
     }
 } catch (\Throwable $e) {

@@ -388,7 +388,12 @@ require VIEW_PATH . '/layouts/header.php';
                                     expBox.style.display = 'block';
                                     expBox.style.background = ev.is_correct ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)';
                                     expBox.style.color = ev.is_correct ? '#166534' : '#991b1b';
-                                    expBox.innerHTML = `<strong>${ev.is_correct ? '✅ Correct!' : '❌ Incorrect.'}</strong> ` + (ev.explanation ? `<div>💡 <em>${ev.explanation}</em></div>` : '');
+                                    expBox.innerHTML = `<strong>${ev.is_correct ? '✅ Correct!' : '❌ Incorrect.'}</strong>`;
+                                    if (ev.explanation) {
+                                        const d = document.createElement('div');
+                                        d.textContent = '💡 ' + ev.explanation;
+                                        expBox.appendChild(d);
+                                    }
                                 }
                             });
 
