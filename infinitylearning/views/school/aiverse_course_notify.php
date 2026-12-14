@@ -46,6 +46,7 @@ if ($action === 'notify_live') {
     $body = "{$course['title']} {$liveLabel} Head to your dashboard to compete!";
 
     Notification::pushMany(array_map('intval', array_column($players, 'id')), 'quizwiz.live', $title, $body, '/dashboard');
+    @set_time_limit(120);
     $emailed = 0;
     foreach ($players as $p) {
         if (empty($p['email'])) continue;
@@ -84,11 +85,17 @@ if ($action === 'award_top3') {
 
     $ranks = ['1st Place (Winner)', '2nd Place (Runner-up)', '3rd Place'];
     $types = ['winner', 'runner_up', 'participant'];
+    $chkCert = $db->prepare("SELECT id FROM certificates WHERE student_user_id = ? AND event_title = ? LIMIT 1");
     $issued = 0;
     foreach ($winners as $idx => $w) {
+        $uid = (int)$w['student_user_id'];
+        $chkCert->execute([$uid, $course['title']]);
+        if ($chkCert->fetchColumn()) {
+            continue;
+        }
         try {
             Certificate::generate(
-                (int)$w['student_user_id'],
+                $uid,
                 $w['student_name'] ?: 'Participant',
                 $types[$idx] ?? 'participant',
                 $course['title'],
@@ -96,7 +103,7 @@ if ($action === 'award_top3') {
                 $ranks[$idx] ?? null
             );
             Notification::push(
-                (int)$w['student_user_id'],
+                $uid,
                 'certificate.issued',
                 '🏆 QuizWiz Certificate Awarded!',
                 "Congratulations! You earned {$ranks[$idx]} in {$course['title']}.",

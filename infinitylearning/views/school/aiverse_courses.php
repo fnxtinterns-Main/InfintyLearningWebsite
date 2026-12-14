@@ -179,7 +179,7 @@ require VIEW_PATH . '/layouts/header.php';
                                                 📂 Quizzes
                                             </button>
                                             <?php if ($isQuizWiz): ?>
-                                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="shareQuizWizAdmin(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>', '<?= Helper::e(addslashes($c['prize_info'] ?? '')) ?>')">
+                                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openShareModal(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>', '<?= Helper::e(addslashes($c['prize_info'] ?? '')) ?>')">
                                                     🔗 Share
                                                 </button>
                                                 <form method="POST" action="/school/courses/notify" style="display:inline; margin:0;">
@@ -747,41 +747,8 @@ function closeChaptersModal() {
     document.body.style.overflow = '';
     document.documentElement.style.overflow = '';
 }
-function shareQuizWizAdmin(courseId, title, prize) {
-    const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
-    const prizeText = prize ? ` Prizes: ${prize}!` : '';
-    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!${prizeText}\n👉 ${url}`;
-    document.getElementById('qwAdminShareMsg').value = msg;
-    document.getElementById('qwAdminShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
-    document.getElementById('qwAdminShareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(msg);
-    document.getElementById('qwAdminShareMail').href = 'mailto:?subject=' + encodeURIComponent('Join QUIZWIZ Competition: ' + title + ' & Win Prizes!') + '&body=' + encodeURIComponent(msg);
-    document.getElementById('qwAdminShareModal').style.display = 'flex';
-}
-function copyQwAdminShare(btn) {
-    navigator.clipboard.writeText(document.getElementById('qwAdminShareMsg').value).then(() => {
-        const old = btn.innerText;
-        btn.innerText = '✅ Copied!';
-        setTimeout(() => btn.innerText = old, 2000);
-    });
-}
 </script>
 
-<?php if ($isQuizWiz): ?>
-<div id="qwAdminShareModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:#fff; border-radius:14px; max-width:460px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.25);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="margin:0; font-size:17px;">🏆 Share QuizWiz Competition</h3>
-            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwAdminShareModal').style.display='none'">✕</button>
-        </div>
-        <textarea id="qwAdminShareMsg" rows="4" readonly style="width:100%; padding:10px; border:1px solid var(--il-border); border-radius:8px; font-size:13px; margin-bottom:12px; background:#F8FAFC;"></textarea>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <a id="qwAdminShareWa" target="_blank" rel="noopener" class="btn btn-sm" style="background:#25D366; color:#fff; text-align:center; font-weight:700;">💬 WhatsApp</a>
-            <a id="qwAdminShareFb" target="_blank" rel="noopener" class="btn btn-sm" style="background:#1877F2; color:#fff; text-align:center; font-weight:700;">📘 Facebook</a>
-            <button type="button" onclick="copyQwAdminShare(this)" class="btn btn-sm" style="background:linear-gradient(135deg,#E1306C,#F77737); color:#fff; font-weight:700;">📸 Copy for Instagram</button>
-            <a id="qwAdminShareMail" class="btn btn-sm btn-outline-primary" style="text-align:center; font-weight:700;">✉️ Email</a>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
+<?php if ($isQuizWiz) require VIEW_PATH . '/quizwiz/_share_modal.php'; ?>
 
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>
