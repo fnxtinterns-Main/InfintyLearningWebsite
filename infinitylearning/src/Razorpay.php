@@ -214,8 +214,7 @@ final class Razorpay
     {
         $keySecret = self::getKeySecret();
         if (empty($keySecret)) {
-            // If in demo/sandbox mock mode
-            if (str_starts_with($orderId, 'order_demo_') || str_starts_with($paymentId, 'pay_demo_')) {
+            if ((!defined('APP_ENV') || APP_ENV !== 'production') && (str_starts_with($orderId, 'order_demo_') || str_starts_with($paymentId, 'pay_demo_'))) {
                 return true;
             }
             return false;

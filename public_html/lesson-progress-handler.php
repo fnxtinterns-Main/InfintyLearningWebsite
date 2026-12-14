@@ -20,7 +20,18 @@ if (!Auth::check()) {
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+    exit;
+}
+
 $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+if (!Session::verifyCsrf($input['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid security token']);
+    exit;
+}
 $lessonId = (int)($input['lesson_id'] ?? 0);
 $userId = (int)Auth::id();
 
@@ -38,6 +49,7 @@ try {
     $progress = Lesson::updateProgressRate($lessonId, $userId, $percent, $status, $score);
     echo json_encode(['success' => true, 'progress' => $progress]);
 } catch (\Throwable $e) {
+    error_log('Lesson progress error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Failed to update progress']);
 }
