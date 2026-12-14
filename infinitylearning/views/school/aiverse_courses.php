@@ -178,6 +178,11 @@ require VIEW_PATH . '/layouts/header.php';
                                             <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openCourseFolderModal(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
                                                 📂 Quizzes
                                             </button>
+                                            <?php if ($isQuizWiz): ?>
+                                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="shareQuizWizAdmin(<?= (int)$c['id'] ?>, '<?= Helper::e(addslashes($c['title'])) ?>')">
+                                                    🔗 Share
+                                                </button>
+                                            <?php endif; ?>
                                             <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)">
                                                 ✏️ Edit
                                             </button>
@@ -286,6 +291,14 @@ require VIEW_PATH . '/layouts/header.php';
                     <input type="date" name="active_until" id="inpActiveUntil" class="form-control">
                 </div>
             </div>
+
+            <?php if ($isQuizWiz): ?>
+            <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:12px 14px; margin-bottom:14px;">
+                <label class="label" style="color:#1E40AF; margin-bottom:4px;">🔒 Quiz Live Date &amp; Time (Paid Courses Only)</label>
+                <input type="datetime-local" name="quiz_live_at" id="inpQuizLiveAt" class="form-control">
+                <div class="muted" style="font-size:11.5px; margin-top:4px;">Leave empty to unlock quizzes immediately after purchase. Applies only when Fee &gt; ₹0.</div>
+            </div>
+            <?php endif; ?>
 
             <div class="grid grid-3" style="gap:14px; margin-bottom:14px;">
                 <div>
@@ -439,6 +452,8 @@ function openCourseModal(course) {
         document.getElementById('inpApplyGst').checked = parseInt(course.apply_gst || 0, 10) === 1;
         document.getElementById('inpActiveFrom').value = course.active_from || '';
         document.getElementById('inpActiveUntil').value = course.active_until || '';
+        const liveInput = document.getElementById('inpQuizLiveAt');
+        if (liveInput) liveInput.value = course.quiz_live_at ? course.quiz_live_at.replace(' ', 'T').slice(0, 16) : '';
         document.getElementById('inpIsStarred').checked = parseInt(course.is_starred || 0, 10) === 1;
         document.getElementById('inpBadge').value = course.badge || '';
         document.getElementById('inpStatus').value = course.status || 'published';
@@ -458,6 +473,8 @@ function openCourseModal(course) {
         document.getElementById('inpLevel').value = 'Beginner to Intermediate';
         document.getElementById('inpDuration').value = '8 Weeks';
         document.getElementById('inpFee').value = '4999.00';
+        const liveInput = document.getElementById('inpQuizLiveAt');
+        if (liveInput) liveInput.value = '';
         document.getElementById('inpApplyGst').checked = false;
         document.getElementById('inpActiveFrom').value = '';
         document.getElementById('inpActiveUntil').value = '';
@@ -707,6 +724,40 @@ function closeChaptersModal() {
     document.body.style.overflow = '';
     document.documentElement.style.overflow = '';
 }
+function shareQuizWizAdmin(courseId, title) {
+    const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
+    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!\n👉 ${url}`;
+    document.getElementById('qwAdminShareMsg').value = msg;
+    document.getElementById('qwAdminShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    document.getElementById('qwAdminShareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(msg);
+    document.getElementById('qwAdminShareMail').href = 'mailto:?subject=' + encodeURIComponent('Join QUIZWIZ Competition: ' + title + ' & Win Prizes!') + '&body=' + encodeURIComponent(msg);
+    document.getElementById('qwAdminShareModal').style.display = 'flex';
+}
+function copyQwAdminShare(btn) {
+    navigator.clipboard.writeText(document.getElementById('qwAdminShareMsg').value).then(() => {
+        const old = btn.innerText;
+        btn.innerText = '✅ Copied!';
+        setTimeout(() => btn.innerText = old, 2000);
+    });
+}
 </script>
+
+<?php if ($isQuizWiz): ?>
+<div id="qwAdminShareModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:14px; max-width:460px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:17px;">🏆 Share QuizWiz Competition</h3>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwAdminShareModal').style.display='none'">✕</button>
+        </div>
+        <textarea id="qwAdminShareMsg" rows="4" readonly style="width:100%; padding:10px; border:1px solid var(--il-border); border-radius:8px; font-size:13px; margin-bottom:12px; background:#F8FAFC;"></textarea>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <a id="qwAdminShareWa" target="_blank" rel="noopener" class="btn btn-sm" style="background:#25D366; color:#fff; text-align:center; font-weight:700;">💬 WhatsApp</a>
+            <a id="qwAdminShareFb" target="_blank" rel="noopener" class="btn btn-sm" style="background:#1877F2; color:#fff; text-align:center; font-weight:700;">📘 Facebook</a>
+            <button type="button" onclick="copyQwAdminShare(this)" class="btn btn-sm" style="background:linear-gradient(135deg,#E1306C,#F77737); color:#fff; font-weight:700;">📸 Copy for Instagram</button>
+            <a id="qwAdminShareMail" class="btn btn-sm btn-outline-primary" style="text-align:center; font-weight:700;">✉️ Email</a>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?php require VIEW_PATH . '/layouts/footer.php'; ?>

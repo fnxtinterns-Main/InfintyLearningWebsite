@@ -51,10 +51,21 @@ $quizzesAttended = count($playedQuizzes);
 // Enrolled course quizzes + Next Quiz + Course Leaderboards
 $courseQuizzes = [];
 $courseLeaderboards = [];
+$courseLockMap = [];
 $nextQuiz = null;
 
 if (!empty($enrolledIds)) {
     $in = implode(',', array_fill(0, count($enrolledIds), '?'));
+    $lockStmt = $db->prepare("SELECT id, fee, quiz_live_at FROM aiverse_courses WHERE id IN ($in)");
+    $lockStmt->execute($enrolledIds);
+    foreach ($lockStmt->fetchAll() as $lk) {
+        $isLocked = ((float)$lk['fee'] > 0 && !empty($lk['quiz_live_at']) && strtotime($lk['quiz_live_at']) > time());
+        $courseLockMap[(int)$lk['id']] = [
+            'locked'  => $isLocked,
+            'live_at' => $lk['quiz_live_at'] ?? null,
+        ];
+    }
+
     $qStmt = $db->prepare("
         SELECT id, course_id, folder_name, title, duration_minutes, per_question_seconds, total_marks
         FROM academic_assessments
@@ -63,8 +74,10 @@ if (!empty($enrolledIds)) {
     ");
     $qStmt->execute($enrolledIds);
     foreach ($qStmt->fetchAll() as $qz) {
-        $courseQuizzes[(int)$qz['course_id']][$qz['folder_name'] ?: 'General'][] = $qz;
-        if ($nextQuiz === null && !isset($playedMap[(int)$qz['id']])) {
+        $qzCourseId = (int)$qz['course_id'];
+        $courseQuizzes[$qzCourseId][$qz['folder_name'] ?: 'General'][] = $qz;
+        $isCourseLocked = !empty($courseLockMap[$qzCourseId]['locked']);
+        if ($nextQuiz === null && !$isCourseLocked && !isset($playedMap[(int)$qz['id']])) {
             $nextQuiz = $qz;
         }
     }
@@ -196,6 +209,8 @@ require VIEW_PATH . '/layouts/header.php';
                                                         </div>
                                                         <?php if ($played): ?>
                                                             <span class="badge badge-success">Score: <?= (float)($played['score_obtained'] ?? 0) ?>/<?= (float)$q['total_marks'] ?></span>
+                                                        <?php elseif (!empty($courseLockMap[$cid]['locked'])): ?>
+                                                            <span class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">🔒 Live <?= date('d M, h:i A', strtotime($courseLockMap[$cid]['live_at'])) ?></span>
                                                         <?php else: ?>
                                                             <a href="/student/assessment/take?id=<?= (int)$q['id'] ?>" class="btn btn-xs btn-primary">Start →</a>
                                                         <?php endif; ?>

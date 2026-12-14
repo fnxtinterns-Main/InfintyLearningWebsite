@@ -110,6 +110,7 @@ final class Aiverse
             "ALTER TABLE `aiverse_courses` ADD COLUMN `apply_gst` tinyint(1) NOT NULL DEFAULT 0 AFTER `fee`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `active_from` date DEFAULT NULL AFTER `apply_gst`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `active_until` date DEFAULT NULL AFTER `active_from`",
+            "ALTER TABLE `aiverse_courses` ADD COLUMN `quiz_live_at` datetime DEFAULT NULL AFTER `active_until`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `is_starred` tinyint(1) NOT NULL DEFAULT 0 AFTER `badge`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `starred_at` datetime DEFAULT NULL AFTER `is_starred`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `thumbnail_url` varchar(500) DEFAULT NULL AFTER `includes`",
@@ -612,6 +613,7 @@ final class Aiverse
         $applyGst = !empty($d['apply_gst']) ? 1 : 0;
         $activeFrom = !empty($d['active_from']) ? trim((string)$d['active_from']) : null;
         $activeUntil = !empty($d['active_until']) ? trim((string)$d['active_until']) : null;
+        $quizLiveAt = ($fee > 0 && !empty($d['quiz_live_at'])) ? date('Y-m-d H:i:s', strtotime((string)$d['quiz_live_at'])) : null;
         $isStarred = !empty($d['is_starred']) ? 1 : 0;
         $schoolId = !empty($d['school_id']) ? (int)$d['school_id'] : null;
         $badge = trim($d['badge'] ?? 'Featured Track');
@@ -629,14 +631,14 @@ final class Aiverse
             $stmt = $db->prepare("
                 UPDATE `aiverse_courses` SET
                     title = ?, slug = ?, tagline = ?, category = ?, level = ?,
-                    duration = ?, fee = ?, apply_gst = ?, active_from = ?, active_until = ?,
+                    duration = ?, fee = ?, apply_gst = ?, active_from = ?, active_until = ?, quiz_live_at = ?,
                     badge = ?, is_starred = ?, starred_at = ?, overview = ?, curriculum = ?,
                     outcomes = ?, prerequisites = ?, includes = ?, thumbnail_url = COALESCE(?, thumbnail_url), status = ?
                 WHERE id = ?
             ");
             $stmt->execute([
                 $title, $slug, $tagline, $category, $level,
-                $duration, $fee, $applyGst, $activeFrom, $activeUntil,
+                $duration, $fee, $applyGst, $activeFrom, $activeUntil, $quizLiveAt,
                 $badge, $isStarred, $starredAt, $overview, $curriculum,
                 $outcomes, $prerequisites, $includes, $thumbnailUrl, $status, $id
             ]);
@@ -646,12 +648,12 @@ final class Aiverse
         $starredAt = $isStarred ? date('Y-m-d H:i:s') : null;
         $stmt = $db->prepare("
             INSERT INTO `aiverse_courses`
-            (school_id, title, slug, tagline, category, level, duration, fee, apply_gst, active_from, active_until, badge, is_starred, starred_at, overview, curriculum, outcomes, prerequisites, includes, thumbnail_url, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (school_id, title, slug, tagline, category, level, duration, fee, apply_gst, active_from, active_until, quiz_live_at, badge, is_starred, starred_at, overview, curriculum, outcomes, prerequisites, includes, thumbnail_url, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
             $schoolId, $title, $slug, $tagline, $category, $level,
-            $duration, $fee, $applyGst, $activeFrom, $activeUntil,
+            $duration, $fee, $applyGst, $activeFrom, $activeUntil, $quizLiveAt,
             $badge, $isStarred, $starredAt, $overview, $curriculum,
             $outcomes, $prerequisites, $includes, $thumbnailUrl, $status
         ]);

@@ -24,6 +24,15 @@ if (!empty($assessment['batch_id'])) {
         Helper::redirect('/student/assessments');
     }
 }
+if (!empty($assessment['course_id'])) {
+    $cStmt = $db->prepare("SELECT fee, quiz_live_at FROM aiverse_courses WHERE id = ? LIMIT 1");
+    $cStmt->execute([(int)$assessment['course_id']]);
+    $cRow = $cStmt->fetch();
+    if ($cRow && (float)$cRow['fee'] > 0 && !empty($cRow['quiz_live_at']) && strtotime($cRow['quiz_live_at']) > time()) {
+        \App\Session::flash('error', '🔒 This quiz will go live on ' . date('d M Y, h:i A', strtotime($cRow['quiz_live_at'])) . '.');
+        Helper::redirect('/dashboard');
+    }
+}
 
 $questions = $assessment['questions'] ?? [];
 

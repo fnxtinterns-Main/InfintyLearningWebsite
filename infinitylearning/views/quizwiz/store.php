@@ -72,8 +72,9 @@ require VIEW_PATH . '/layouts/header.php';
                         $price = Aiverse::effectiveFee($c);
                         $isEnrolled = in_array($cid, $enrolledIds, true);
                         $thumb = $c['thumbnail_url'] ?? '';
+                        $isHighlighted = ((int)($_GET['course'] ?? 0) === $cid);
                     ?>
-                    <div class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0;">
+                    <div id="course-card-<?= $cid ?>" class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0;<?= $isHighlighted ? ' border:2px solid #FF7A18; box-shadow:0 8px 24px rgba(255,122,24,0.18);' : '' ?>">
                         <?php if ($thumb): ?>
                             <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:145px; object-fit:cover;">
                         <?php else: ?>
@@ -104,17 +105,20 @@ require VIEW_PATH . '/layouts/header.php';
                                         <span style="font-size:17px; font-weight:800; color:#16A34A;">FREE</span>
                                     <?php endif; ?>
                                 </div>
-                                <?php if ($isEnrolled): ?>
-                                    <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
-                                <?php elseif ($price <= 0): ?>
-                                    <form method="post" action="/aiverse/enroll" style="margin:0;">
-                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                                        <input type="hidden" name="course_id" value="<?= $cid ?>">
-                                        <button type="submit" class="btn btn-sm btn-success">Enroll Free</button>
-                                    </form>
-                                <?php else: ?>
-                                    <button type="button" class="btn btn-sm btn-primary" onclick="buyCourse(<?= $cid ?>, this)">Buy Now</button>
-                                <?php endif; ?>
+                                <div style="display:flex; align-items:center; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
+                                    <?php if ($isEnrolled): ?>
+                                        <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
+                                    <?php elseif ($price <= 0): ?>
+                                        <form method="post" action="/aiverse/enroll" style="margin:0;">
+                                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                            <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                            <button type="submit" class="btn btn-sm btn-success">Enroll Free</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="buyCourse(<?= $cid ?>, this)">Buy Now</button>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -124,8 +128,47 @@ require VIEW_PATH . '/layouts/header.php';
     </div>
 </section>
 
+<div id="qwShareModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:14px; max-width:460px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:17px;">🏆 Share QuizWiz Competition</h3>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwShareModal').style.display='none'">✕</button>
+        </div>
+        <textarea id="qwShareMsg" rows="4" readonly style="width:100%; padding:10px; border:1px solid var(--il-border); border-radius:8px; font-size:13px; margin-bottom:12px; background:#F8FAFC;"></textarea>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <a id="qwShareWa" target="_blank" rel="noopener" class="btn btn-sm" style="background:#25D366; color:#fff; text-align:center; font-weight:700;">💬 WhatsApp</a>
+            <a id="qwShareFb" target="_blank" rel="noopener" class="btn btn-sm" style="background:#1877F2; color:#fff; text-align:center; font-weight:700;">📘 Facebook</a>
+            <button type="button" onclick="copyQwShare(this)" class="btn btn-sm" style="background:linear-gradient(135deg,#E1306C,#F77737); color:#fff; font-weight:700;">📸 Copy for Instagram</button>
+            <a id="qwShareMail" class="btn btn-sm btn-outline-primary" style="text-align:center; font-weight:700;">✉️ Email</a>
+        </div>
+    </div>
+</div>
+
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+function openShareModal(courseId, title) {
+    const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
+    const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!\n👉 ${url}`;
+    document.getElementById('qwShareMsg').value = msg;
+    document.getElementById('qwShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    document.getElementById('qwShareFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) + '&quote=' + encodeURIComponent(msg);
+    document.getElementById('qwShareMail').href = 'mailto:?subject=' + encodeURIComponent('Join QUIZWIZ Competition: ' + title + ' & Win Prizes!') + '&body=' + encodeURIComponent(msg);
+    document.getElementById('qwShareModal').style.display = 'flex';
+}
+function copyQwShare(btn) {
+    const txt = document.getElementById('qwShareMsg').value;
+    navigator.clipboard.writeText(txt).then(() => {
+        const old = btn.innerText;
+        btn.innerText = '✅ Copied! Paste anywhere';
+        setTimeout(() => btn.innerText = old, 2200);
+    });
+}
+<?php if (!empty($_GET['course'])): ?>
+document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('course-card-<?= (int)$_GET['course'] ?>');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+<?php endif; ?>
 function filterCourses() {
     const q = (document.getElementById('courseSearch').value || '').toLowerCase().trim();
     document.querySelectorAll('.course-card').forEach(card => {
