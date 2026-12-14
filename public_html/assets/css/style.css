@@ -1344,9 +1344,10 @@ table.data tr:hover td,table.table tr:hover td{background:rgba(255,122,24,.05)}
 }
 .oldman-float{
   position:relative;z-index:1;
-  max-height:420px;max-width:100%;
+  max-height:420px;max-width:100%;height:auto;
   filter:drop-shadow(0 24px 48px rgba(255,122,24,.3));
   animation:floaty 6s ease-in-out infinite;
+  will-change:transform;
 }
 
 .hero-mini-card{
@@ -1356,6 +1357,7 @@ table.data tr:hover td,table.table tr:hover td{background:rgba(255,122,24,.05)}
   background:var(--surface-1);border:1px solid var(--il-border);
   border-radius:var(--r-md);box-shadow:var(--elev-3);
   animation:floaty 5s ease-in-out infinite;
+  will-change:transform;
   white-space:nowrap;
 }
 .hero-mini-card .hero-mini-icon{font-size:1.2rem}

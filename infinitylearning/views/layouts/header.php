@@ -64,7 +64,10 @@ if ($user && !empty($user['school_id'])) {
 <?php endif; ?>
 <meta name="csrf-token" content="<?= Helper::e(Session::csrfToken()) ?>">
 <meta name="google-site-verification" content="google5ab7b0c55382f117">
-<link rel="icon" href="/assets/img/logo.png">
+<link rel="icon" href="/assets/img/logo.webp">
+<?php if ($currentPath === '/'): ?>
+<link rel="preload" as="image" href="/assets/img/oldman.webp" fetchpriority="high">
+<?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -558,7 +561,7 @@ select option {
             <?php if (!empty($schoolBranding['crest_logo'])): ?>
                 <img src="<?= htmlspecialchars($schoolBranding['crest_logo']) ?>" alt="<?= htmlspecialchars($schoolBranding['name']) ?>" class="school-crest-nav" onerror="this.style.display='none'">
             <?php endif; ?>
-            <img src="/assets/img/logo.png" alt="Infinity Learning"
+            <img src="/assets/img/logo.webp" alt="Infinity Learning" width="113" height="56"
                  onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
             <span class="brand-fallback" style="display:none">
                 <span class="brand-infinity">Infinity</span>

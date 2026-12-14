@@ -89,8 +89,8 @@ require VIEW_PATH . '/layouts/header.php';
             <div class="hero-home-art">
                 <div class="hero-glow"></div>
 
-                <img class="oldman-float" src="/assets/img/oldman.png" alt="Meet your mentor"
-                     fetchpriority="high" decoding="async"
+                <img class="oldman-float" src="/assets/img/oldman.webp" alt="Meet your mentor"
+                     width="410" height="420" fetchpriority="high" decoding="async"
                      onerror="this.style.display='none'">
 
                 <!-- Floating mini cards -->
@@ -177,12 +177,14 @@ $partners = array_filter($partners, function ($p) {
                     <div class="partner-logo">
                         <img src="/assets/img/partners/<?= Helper::e($p['file']) ?>"
                              alt="<?= Helper::e($p['name']) ?>"
+                             width="110" height="54" style="object-fit:contain;"
                              loading="lazy">
                     </div>
                 <?php endforeach; ?>
                 <?php foreach ($partners as $p): ?>
                     <div class="partner-logo" aria-hidden="true">
-                        <img src="/assets/img/partners/<?= Helper::e($p['file']) ?>" alt="">
+                        <img src="/assets/img/partners/<?= Helper::e($p['file']) ?>" alt=""
+                             width="110" height="54" style="object-fit:contain;" loading="lazy">
                     </div>
                 <?php endforeach; ?>
             </div>
