@@ -92,7 +92,7 @@ if (!empty($enrolledIds)) {
         JOIN academic_assessments aa ON aa.id = sub.assessment_id
         JOIN users u ON u.id = sub.student_user_id
         LEFT JOIN students st ON st.user_id = sub.student_user_id
-        WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
+        WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late') AND DATE(sub.submitted_at) < CURDATE()
         GROUP BY sub.student_user_id, student_name
         ORDER BY total_score DESC, attempts DESC
         LIMIT 5
@@ -190,7 +190,12 @@ require VIEW_PATH . '/layouts/header.php';
                         $lb = $courseLeaderboards[$cid] ?? [];
                     ?>
                     <div class="card" style="padding:20px;">
-                        <h3 style="margin:0 0 12px; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                            <h3 style="margin:0; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
+                            <?php if (!empty($en['batch_slot'])): ?>
+                                <span class="badge" style="background:#EEF2FF; color:#3730A3; font-weight:700;">🎫 <?= Helper::e($en['batch_slot']) ?> · Play anytime</span>
+                            <?php endif; ?>
+                        </div>
                         <div class="grid grid-2" style="gap:18px; align-items:start;">
                             <div>
                                 <?php if (empty($folders)): ?>
@@ -208,7 +213,12 @@ require VIEW_PATH . '/layouts/header.php';
                                                             <div class="muted" style="font-size:11.5px;">⏱ <?= (int)$q['duration_minutes'] ?>m<?= !empty($q['per_question_seconds']) ? ' · ' . (int)$q['per_question_seconds'] . 's/q' : '' ?></div>
                                                         </div>
                                                         <?php if ($played): ?>
-                                                            <span class="badge badge-success">Score: <?= (float)($played['score_obtained'] ?? 0) ?>/<?= (float)$q['total_marks'] ?></span>
+                                                            <?php $sameDay = !empty($played['submitted_at']) && date('Y-m-d', strtotime($played['submitted_at'])) >= date('Y-m-d'); ?>
+                                                            <?php if ($sameDay): ?>
+                                                                <span class="badge badge-info">✅ Saved (Result Tomorrow)</span>
+                                                            <?php else: ?>
+                                                                <span class="badge badge-success">Score: <?= (float)($played['score_obtained'] ?? 0) ?>/<?= (float)$q['total_marks'] ?></span>
+                                                            <?php endif; ?>
                                                         <?php elseif (!empty($courseLockMap[$cid]['locked'])): ?>
                                                             <span class="badge qw-live-countdown" data-live-ts="<?= (int)strtotime($courseLockMap[$cid]['live_at']) ?>" data-quiz-id="<?= (int)$q['id'] ?>" style="background:#FEF3C7; color:#92400E; font-weight:700;">🔒 Live <?= date('d M, h:i A', strtotime($courseLockMap[$cid]['live_at'])) ?></span>
                                                         <?php else: ?>
@@ -282,7 +292,8 @@ require VIEW_PATH . '/layouts/header.php';
                                     <td style="padding:10px 14px;"><strong><?= Helper::e($pq['title']) ?></strong></td>
                                     <td style="padding:10px 14px;" class="muted"><?= Helper::e(($pq['course_title'] ?: 'QuizWiz') . ($pq['folder_name'] ? ' / ' . $pq['folder_name'] : '')) ?></td>
                                     <td style="padding:10px 14px; font-weight:700;">
-                                        <?= $pq['score_obtained'] !== null ? ((float)$pq['score_obtained'] . ' / ' . (float)$pq['total_marks']) : 'Pending' ?>
+                                        <?php $pqSameDay = !empty($pq['course_id']) && !empty($pq['submitted_at']) && date('Y-m-d', strtotime($pq['submitted_at'])) >= date('Y-m-d'); ?>
+                                        <?= $pqSameDay ? '⏳ Tomorrow' : ($pq['score_obtained'] !== null ? ((float)$pq['score_obtained'] . ' / ' . (float)$pq['total_marks']) : 'Pending') ?>
                                     </td>
                                     <td style="padding:10px 14px;" class="muted"><?= $pq['submitted_at'] ? date('d M Y, h:i A', strtotime($pq['submitted_at'])) : '—' ?></td>
                                 </tr>
@@ -318,11 +329,16 @@ require VIEW_PATH . '/layouts/header.php';
         els.forEach(el => {
             const diff = parseInt(el.dataset.liveTs || '0', 10) - now;
             if (diff <= 0) {
-                const a = document.createElement('a');
-                a.href = '/student/assessment/take?id=' + encodeURIComponent(el.dataset.quizId);
-                a.className = 'btn btn-xs btn-primary';
-                a.textContent = 'Start →';
-                el.replaceWith(a);
+                if (!el.dataset.unlocking) {
+                    el.dataset.unlocking = '1';
+                    setTimeout(() => {
+                        const a = document.createElement('a');
+                        a.href = '/student/assessment/take?id=' + encodeURIComponent(el.dataset.quizId);
+                        a.className = 'btn btn-xs btn-primary';
+                        a.textContent = 'Start →';
+                        el.replaceWith(a);
+                    }, Math.floor(Math.random() * 2500));
+                }
             } else {
                 const d = Math.floor(diff / 86400);
                 const h = Math.floor((diff % 86400) / 3600);

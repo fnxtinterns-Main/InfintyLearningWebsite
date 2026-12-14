@@ -107,12 +107,20 @@ require VIEW_PATH . '/layouts/header.php';
         </div>
 
         <?php if ($isSubmitted): ?>
+            <?php
+                $hideUntilNextDay = !empty($assessment['course_id']) && !empty($existingSub['submitted_at'])
+                    && date('Y-m-d', strtotime($existingSub['submitted_at'])) >= date('Y-m-d');
+            ?>
             <div class="card" style="padding:32px; text-align:center;">
                 <div style="font-size:42px; margin-bottom:8px;">✅</div>
-                <h2>You have already submitted this assessment</h2>
+                <h2><?= $hideUntilNextDay ? 'Answers Saved Successfully' : 'You have already submitted this assessment' ?></h2>
                 <p class="muted">Submitted on <?= date('d M Y, H:i', strtotime($existingSub['submitted_at'])) ?></p>
 
-                <?php if ($existingSub['is_evaluated']): ?>
+                <?php if ($hideUntilNextDay): ?>
+                    <div class="alert alert-info" style="display:inline-block; margin-top:14px;">
+                        ⏳ Results and the course leaderboard will be revealed tomorrow!
+                    </div>
+                <?php elseif ($existingSub['is_evaluated']): ?>
                     <div style="margin:20px 0; background:var(--surface-0); padding:20px; border-radius:14px; display:inline-block; max-width:600px; width:100%; text-align:left;">
                         <div style="text-align:center; margin-bottom:12px;">
                             <div style="font-size:12px; text-transform:uppercase; color:var(--il-muted); font-weight:700;">Final Score Awarded</div>
@@ -339,10 +347,10 @@ require VIEW_PATH . '/layouts/header.php';
                     timeLeft--;
                     if (timeLeft <= 0) {
                         clearInterval(timerInterval);
-                        alert('Time is up! Your answers will now be submitted automatically.');
                         localStorage.removeItem(storageKey);
                         if (submitBtn) submitBtn.disabled = true;
-                        document.getElementById('assessmentForm').submit();
+                        const jitter = Math.floor(Math.random() * 3000);
+                        setTimeout(() => document.getElementById('assessmentForm').submit(), jitter);
                         return;
                     }
 

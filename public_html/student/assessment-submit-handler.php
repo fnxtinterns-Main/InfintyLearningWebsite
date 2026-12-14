@@ -69,8 +69,12 @@ try {
             WHERE assessment_id = ? AND student_user_id = ?
         ")->execute([$note, $assessmentId, $studentId]);
     }
+    $aRow = AcademicAssessment::find($assessmentId);
+    $isCourseQuiz = !empty($aRow['course_id']);
     if (!empty($res['is_late'])) {
         Session::flash('error', 'Your assessment was submitted after the allotted duration expired and has been flagged as Late.');
+    } elseif ($isCourseQuiz) {
+        Session::flash('success', '✅ Answers saved! Results and leaderboard will be published tomorrow.');
     } elseif ($res['is_evaluated']) {
         Session::flash('success', "Assessment submitted and evaluated! Your score: {$res['score']}");
     } else {

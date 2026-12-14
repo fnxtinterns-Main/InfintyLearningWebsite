@@ -113,6 +113,7 @@ final class Aiverse
             "ALTER TABLE `aiverse_courses` ADD COLUMN `active_until` date DEFAULT NULL AFTER `active_from`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `quiz_live_at` datetime DEFAULT NULL AFTER `active_until`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `prize_info` varchar(255) DEFAULT NULL AFTER `quiz_live_at`",
+            "ALTER TABLE `aiverse_enrollments` ADD COLUMN `batch_slot` varchar(64) DEFAULT NULL AFTER `notes`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `is_starred` tinyint(1) NOT NULL DEFAULT 0 AFTER `badge`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `starred_at` datetime DEFAULT NULL AFTER `is_starred`",
             "ALTER TABLE `aiverse_courses` ADD COLUMN `thumbnail_url` varchar(500) DEFAULT NULL AFTER `includes`",
@@ -916,11 +917,26 @@ final class Aiverse
             'due_date'        => date('Y-m-d', strtotime('+14 days')),
         ], $studentUserId);
 
+        // Assign 50-100 student batch (75/batch) across 6 AM - 12 PM windows
+        $cntStmt = $db->prepare("SELECT COUNT(*) FROM `aiverse_enrollments` WHERE course_id = ? AND status != 'cancelled'");
+        $cntStmt->execute([$courseId]);
+        $enrolledCount = (int)$cntStmt->fetchColumn();
+        $windows = [
+            '06:00 AM – 07:00 AM',
+            '07:00 AM – 08:00 AM',
+            '08:00 AM – 09:00 AM',
+            '09:00 AM – 10:00 AM',
+            '10:00 AM – 11:00 AM',
+            '11:00 AM – 12:00 PM',
+        ];
+        $batchNum = (int)floor($enrolledCount / 75) + 1;
+        $batchSlot = 'Batch ' . $batchNum . ' · ' . $windows[($batchNum - 1) % 6];
+
         $ins = $db->prepare("
-            INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes)
-            VALUES (?, ?, ?, 'active', ?)
+            INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes, batch_slot)
+            VALUES (?, ?, ?, 'active', ?, ?)
         ");
-        $ins->execute([$studentUserId, $courseId, $feeId, 'Enrolled in ' . $course['title']]);
+        $ins->execute([$studentUserId, $courseId, $feeId, 'Enrolled in ' . $course['title'], $batchSlot]);
         $enrollmentId = (int)$db->lastInsertId();
 
         $grantedBogo = null;

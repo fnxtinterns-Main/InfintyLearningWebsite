@@ -13,6 +13,7 @@ final class AcademicAssessment
     {
         if (self::$bootstrapped) return;
         $db = Database::connect();
+        if ($db->inTransaction()) return;
         $db->exec("
             CREATE TABLE IF NOT EXISTS `academic_assessments` (
               `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
