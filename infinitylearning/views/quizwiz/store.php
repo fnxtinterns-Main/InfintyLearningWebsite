@@ -62,26 +62,124 @@ if ($focusCourseId > 0) {
 }
 require VIEW_PATH . '/layouts/header.php';
 ?>
-<section style="background:radial-gradient(circle at 85% 20%, rgba(255,122,24,0.22), transparent 45%), linear-gradient(135deg,#0B1120 0%,#1E1B4B 55%,#0F172A 100%); color:#fff; padding:48px 0 42px; border-bottom:1px solid rgba(255,255,255,0.08);">
+<style>
+.qw-hero {
+    position: relative;
+    padding: 48px 0 42px;
+    background-color: #F5E8D7;
+    background-image:
+        radial-gradient(circle at 85% 20%, rgba(255,133,51,0.16), transparent 48%),
+        linear-gradient(135deg, rgba(245,232,215,0.92) 0%, rgba(230,208,184,0.88) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.28'/%3E%3C/svg%3E");
+    background-size: auto, auto, 240px 120px;
+    border-bottom: 1.5px solid #C49A76;
+    color: #5A4232;
+}
+.qw-hero-badge {
+    background: #FFF3E6;
+    color: #A66B3D;
+    border: 1px solid rgba(196,154,118,0.45);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 5px 12px;
+    margin-bottom: 12px;
+    display: inline-block;
+    border-radius: 999px;
+    font-size: 12px;
+}
+.qw-hero h1 {
+    margin: 0 0 10px;
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.15;
+    font-weight: 800;
+    color: #2C1D12;
+}
+.qw-hero-sub {
+    margin: 0 0 18px;
+    color: #5A4232;
+    font-size: 15.5px;
+    line-height: 1.55;
+}
+.qw-hero-pills {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+}
+.qw-hero-pill {
+    background: #FFF3E6;
+    color: #A66B3D;
+    border: 1px solid rgba(196,154,118,0.45);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-weight: 600;
+}
+.qw-hero-cta {
+    background: #FF8533;
+    color: #fff;
+    font-weight: 800;
+    padding: 12px 20px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 8px 22px rgba(255,133,51,0.32);
+    border: none;
+    text-decoration: none;
+}
+.qw-hero-cta:hover { background: #F07322; color: #fff; }
+.qw-hero-sec {
+    flex: 1;
+    background: #EAD8C4;
+    color: #3B2A20;
+    border: 1px solid #C49A76;
+    font-weight: 700;
+    text-align: center;
+}
+.qw-hero-sec:hover { background: #E1C9AE; color: #2C1D12; }
+
+:root[data-theme="dark"] .qw-hero {
+    background-color: #2B1E16;
+    background-image:
+        radial-gradient(circle at 85% 20%, rgba(255,133,51,0.22), transparent 50%),
+        linear-gradient(135deg, rgba(43,30,22,0.94) 0%, rgba(61,43,32,0.90) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.22'/%3E%3C/svg%3E");
+    border-bottom-color: #4A3528;
+    color: #D4C0B0;
+}
+:root[data-theme="dark"] .qw-hero h1 { color: #FBF3EA; }
+:root[data-theme="dark"] .qw-hero-sub { color: #D4C0B0; }
+:root[data-theme="dark"] .qw-hero-badge,
+:root[data-theme="dark"] .qw-hero-pill {
+    background: #4A3528;
+    color: #FFB380;
+    border-color: rgba(255,179,128,0.22);
+}
+:root[data-theme="dark"] .qw-hero-sec {
+    background: #4A3528;
+    color: #F0DFD0;
+    border-color: #6B4D3B;
+}
+:root[data-theme="dark"] .qw-hero-sec:hover { background: #5C4333; color: #FBF3EA; }
+</style>
+<section class="qw-hero">
     <div class="container">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:24px;">
             <div style="max-width:640px;">
-                <span class="badge" style="background:linear-gradient(90deg,#FF7A18,#F59E0B); color:#fff; font-weight:800; letter-spacing:0.06em; padding:5px 12px; margin-bottom:12px; display:inline-block;">🏆 QUIZWIZ COMPETITIONS</span>
-                <h1 style="margin:0 0 10px; font-size:clamp(28px, 4vw, 40px); line-height:1.15; font-weight:800; color:#fff;">Compete, Climb the Leaderboard &amp; Win Prizes</h1>
-                <p style="margin:0 0 18px; color:#CBD5E1; font-size:15.5px; line-height:1.55;">Join live timed quiz championships, pick your preferred 6 AM – 11 PM slot, and earn Top-3 podium certificates.</p>
-                <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px; color:#E2E8F0;">
-                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">⏱️ Fair-Play Timed Tests</span>
-                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">🕒 6 AM – 11 PM Batches</span>
-                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">🏅 Instant Certificates</span>
+                <span class="qw-hero-badge">🏆 QUIZWIZ COMPETITIONS</span>
+                <h1>Compete, Climb the Leaderboard &amp; Win Prizes</h1>
+                <p class="qw-hero-sub">Join live timed quiz championships, pick your preferred 6 AM – 11 PM slot, and earn Top-3 podium certificates.</p>
+                <div class="qw-hero-pills">
+                    <span class="qw-hero-pill">⏱️ Fair-Play Timed Tests</span>
+                    <span class="qw-hero-pill">🕒 6 AM – 11 PM Batches</span>
+                    <span class="qw-hero-pill">🏅 Instant Certificates</span>
                 </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px; min-width:220px;">
                 <?php if (!$user): ?>
-                    <a href="/register" class="btn" style="background:linear-gradient(90deg,#FF7A18,#F97316); color:#fff; font-weight:800; padding:12px 20px; border-radius:10px; text-align:center; box-shadow:0 8px 24px rgba(255,122,24,0.35);">🚀 Register for QuizWiz</a>
+                    <a href="/register" class="btn qw-hero-cta">🚀 Register for QuizWiz</a>
                 <?php endif; ?>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <a href="/daily-quiz" class="btn btn-sm" style="flex:1; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.28); font-weight:700; text-align:center;">⚡ Daily Quiz</a>
-                    <a href="/puzzles" class="btn btn-sm" style="flex:1; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.28); font-weight:700; text-align:center;">🧩 Brain Puzzles</a>
+                    <a href="/daily-quiz" class="btn btn-sm qw-hero-sec">⚡ Daily Quiz</a>
+                    <a href="/puzzles" class="btn btn-sm qw-hero-sec">🧩 Brain Puzzles</a>
                 </div>
             </div>
         </div>
