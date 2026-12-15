@@ -88,7 +88,8 @@ if ($action === 'verify') {
 
         $schoolId  = (int)($data['school_id'] ?? 0);
         $isAiverse = !empty($_SESSION['_pending_is_aiverse']) || !empty($data['is_aiverse']) || School::isAiverse($schoolId);
-        $status    = ($isAiverse && $role === 'student') ? 'active' : 'pending';
+        $isQuizWiz = !empty($data['quizwiz_only']) || School::isQuizWiz($schoolId);
+        $status    = (($isAiverse || $isQuizWiz) && $role === 'student') ? 'active' : 'pending';
 
         $userId = Auth::createUser([
             'email'               => $data['email'],
@@ -123,7 +124,7 @@ if ($action === 'verify') {
                 $data['full_name'],
                 $data['gender'] !== '' ? $data['gender'] : null,
                 $data['age'] !== null && $data['age'] !== '' ? (int)$data['age'] : null,
-                $isAiverse ? 'AIVERSE' : null,
+                !empty($data['school_name']) ? $data['school_name'] : ($isAiverse ? 'AIVERSE' : null),
                 $data['school_board'] ?: ($isAiverse ? 'AI Academy' : null),
                 $data['current_class'] ?: ($isAiverse ? 'AIverse Cohort 2026' : null),
                 $data['academic_year'] ?: ($isAiverse ? '2026-2027' : null),
@@ -231,6 +232,14 @@ if ($action === 'verify') {
             $_SESSION['_pending_is_aiverse']
         );
 
+        if ($isQuizWiz && $role === 'student') {
+            $createdUser = Auth::findById($userId);
+            if ($createdUser) {
+                Auth::establishSession($createdUser);
+                Session::flash('success', 'Welcome to QuizWiz! Your account is active — pick a course to compete.');
+                Helper::redirect('/');
+            }
+        }
         if ($isAiverse) {
             Session::flash('success', 'Registration successful! Welcome to AIVERSE. Please log in to explore your AI courses.');
         } else {

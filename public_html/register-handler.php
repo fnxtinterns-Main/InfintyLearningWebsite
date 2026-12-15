@@ -33,7 +33,10 @@ if (!RateLimiter::hit($ip, 'register', 50, 3600)) {
     Helper::redirect('/register');
 }
 
-$role = $_POST['role'] ?? 'student';
+$host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+$isQuizWizOnly = ($host === 'quizwiz.infintylearning.net') || !empty($_POST['quizwiz_only']);
+
+$role = $isQuizWizOnly ? 'student' : ($_POST['role'] ?? 'student');
 if (!in_array($role, ['student','teacher'], true)) {
     Session::flash('error', 'Invalid role.');
     Helper::redirect('/register');
@@ -67,6 +70,7 @@ $data = [
     'age'                   => $_POST['age'] ?? null,
     'city'                  => trim($_POST['city'] ?? ''),
     'state'                 => trim($_POST['state'] ?? ''),
+    'school_name'           => trim($_POST['school_name'] ?? ''),
     'district'              => trim($_POST['district'] ?? ''),
     'pincode'               => trim($_POST['pincode'] ?? ''),
     'school_board'          => trim($_POST['school_board'] ?? ''),
@@ -91,6 +95,14 @@ $data = [
 ];
 
 // Validate school
+if ($isQuizWizOnly && ($data['school_id'] <= 0 || !School::isQuizWiz($data['school_id']))) {
+    foreach (School::activeForDropdown() as $s) {
+        if (School::isQuizWiz((int)$s['id'])) {
+            $data['school_id'] = (int)$s['id'];
+            break;
+        }
+    }
+}
 if ($data['school_id'] <= 0) {
     Helper::flashOld($_POST);
     Session::flash('error', 'Please select your school or program.');
@@ -106,6 +118,13 @@ if (!$school || $school['status'] !== 'active') {
 $isAiverse = School::isAiverse($data['school_id']);
 $data['is_aiverse'] = $isAiverse ? 1 : 0;
 
+if ($isQuizWizOnly && $data['password'] === '') {
+    $genPw = bin2hex(random_bytes(8)) . 'Qw1!';
+    $data['password'] = $genPw;
+    $data['password_confirm'] = $genPw;
+}
+$data['quizwiz_only'] = $isQuizWizOnly ? 1 : 0;
+
 // Validate fields
 $v = new Validator();
 $v->required('full_name', $data['full_name'], 'Full name')
@@ -113,10 +132,13 @@ $v->required('full_name', $data['full_name'], 'Full name')
   ->required('email', $data['email'], 'Email')
   ->email('email', $data['email'])
   ->required('phone', $data['phone'], 'Phone')
-  ->phone('phone', $data['phone'])
-  ->required('password', $data['password'], 'Password')
-  ->password('password', $data['password'])
-  ->matches('password_confirm', $data['password_confirm'], $data['password']);
+  ->phone('phone', $data['phone']);
+
+if (!$isQuizWizOnly) {
+    $v->required('password', $data['password'], 'Password')
+      ->password('password', $data['password'])
+      ->matches('password_confirm', $data['password_confirm'], $data['password']);
+}
 
 $isQuizWiz = !empty($data['school_id']) && School::isQuizWiz((int)$data['school_id']);
 $isMathAI  = !empty($data['school_id']) && School::isMathAI((int)$data['school_id']);
@@ -124,7 +146,12 @@ if ($role === 'student') {
     if (!$isAiverse && !$isQuizWiz && !$isMathAI) {
         $v->required('registration_number', $data['registration_number'], 'Registration number');
     }
-    if ($isAiverse) {
+    if ($isQuizWizOnly) {
+        $v->required('current_class', $data['current_class'], 'Class')
+          ->required('school_name', $data['school_name'], 'School')
+          ->required('city', $data['city'], 'City')
+          ->required('state', $data['state'], 'State');
+    } elseif ($isAiverse) {
         $v->required('state', $data['state'], 'State')
           ->required('district', $data['district'], 'District')
           ->required('city', $data['city'], 'City')

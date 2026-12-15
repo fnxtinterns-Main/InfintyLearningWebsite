@@ -3,15 +3,141 @@ use App\Helper;
 use App\Session;
 use App\School;
 
-$type = $_GET['type'] ?? 'student';
+$host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+$isQuizWizPortal = ($host === 'quizwiz.infintylearning.net');
+
+$type = $isQuizWizPortal ? 'student' : ($_GET['type'] ?? 'student');
 $type = in_array($type, ['student','teacher'], true) ? $type : 'student';
-$pageTitle = ucfirst($type) . ' Registration — Infinity Learning';
+$pageTitle = $isQuizWizPortal ? 'QuizWiz Registration' : (ucfirst($type) . ' Registration — Infinity Learning');
 $error = Session::flash('error');
 
 $schools = School::activeForDropdown();
+$quizWizSchoolId = 0;
+foreach ($schools as $s) {
+    if (School::isQuizWiz((int)$s['id'])) {
+        $quizWizSchoolId = (int)$s['id'];
+        break;
+    }
+}
 
 require VIEW_PATH . '/layouts/header.php';
 ?>
+<?php if ($isQuizWizPortal): ?>
+<section class="auth-split">
+    <div class="auth-split-side">
+        <div class="auth-split-side-inner">
+            <a href="/" class="auth-split-brand">
+                <span class="brand-infinity">Quiz<span style="color:#FF7A18;">Wiz</span></span>
+                <span class="brand-learning">BY INFINITY LEARNING</span>
+            </a>
+            <h2>Register for QuizWiz</h2>
+            <p class="auth-split-sub">
+                Quick 30-second signup for QuizWiz competitions, daily quizzes, and leaderboard prizes.
+            </p>
+            <ul class="auth-split-list">
+                <li><span class="feature-check">✓</span> Compete in timed live quiz championships</li>
+                <li><span class="feature-check">✓</span> Choose your preferred 6 AM – 11 PM slot</li>
+                <li><span class="feature-check">✓</span> Win prizes &amp; Top-3 podium certificates</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="auth-split-main">
+        <div class="auth-card" style="max-width:560px">
+            <h2>QuizWiz Registration</h2>
+            <p class="muted" style="margin-bottom:1rem">
+                Enter your details below. We'll verify your phone with a quick OTP.
+            </p>
+
+            <?php if ($error): ?>
+                <div class="alert alert-error"><?= Helper::e($error) ?></div>
+            <?php endif; ?>
+
+            <?php if ($quizWizSchoolId <= 0): ?>
+                <div class="alert alert-warning">
+                    QuizWiz portal is not active yet. Please contact support.
+                </div>
+            <?php endif; ?>
+
+            <form method="post" action="/register-handler.php">
+                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                <input type="hidden" name="role" value="student">
+                <input type="hidden" name="quizwiz_only" value="1">
+                <input type="hidden" name="school_id" value="<?= $quizWizSchoolId ?>">
+
+                <div class="form-group">
+                    <label>Name *</label>
+                    <input type="text" name="full_name" required value="<?= Helper::old('full_name') ?>" placeholder="Your full name">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Email *</label>
+                        <input type="email" name="email" required value="<?= Helper::old('email') ?>" placeholder="you@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Phone *</label>
+                        <input type="tel" name="phone" required placeholder="+91XXXXXXXXXX" value="<?= Helper::old('phone') ?>">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Class *</label>
+                        <select name="current_class" required>
+                            <option value="">— select class —</option>
+                            <option value="Kindergarten" <?= Helper::old('current_class') === 'Kindergarten' ? 'selected' : '' ?>>Kindergarten / Pre-K</option>
+                            <?php for ($g = 1; $g <= 12; $g++): ?>
+                                <?php $gVal = "Grade {$g}"; ?>
+                                <option value="<?= $gVal ?>" <?= Helper::old('current_class') === $gVal ? 'selected' : '' ?>>Class <?= $g ?></option>
+                            <?php endfor; ?>
+                            <option value="College / Other" <?= Helper::old('current_class') === 'College / Other' ? 'selected' : '' ?>>College / Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>School *</label>
+                        <input type="text" name="school_name" required value="<?= Helper::old('school_name') ?>" placeholder="Your school name">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>City *</label>
+                        <input type="text" name="city" required value="<?= Helper::old('city') ?>" placeholder="e.g. Mumbai, Patna">
+                    </div>
+                    <div class="form-group">
+                        <label>State *</label>
+                        <input type="text" name="state" required value="<?= Helper::old('state') ?>" placeholder="e.g. Maharashtra, Bihar">
+                    </div>
+                </div>
+
+                <div style="background:var(--surface-2, #F8FAFC); border:1px solid var(--border, #E2E8F0); border-radius:10px; padding:14px 16px; margin:16px 0;">
+                    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+                        <input type="checkbox" name="accept_terms" id="qwAcceptTerms" value="1" required style="width:18px; height:18px; margin-top:2px; accent-color:#FF7A18; cursor:pointer;">
+                        <label for="qwAcceptTerms" style="font-size:12.5px; line-height:1.45; cursor:pointer; margin:0;">
+                            I agree to the <a href="/terms" target="_blank" style="font-weight:700; text-decoration:underline;">Terms</a>, <a href="/privacy" target="_blank" style="font-weight:700; text-decoration:underline;">Privacy Policy</a>, and <a href="/refund-policy" target="_blank" style="font-weight:700; text-decoration:underline;">Refund Policy</a>. <span style="color:#DC2626;">*</span>
+                        </label>
+                    </div>
+                    <div style="display:flex; align-items:flex-start; gap:10px;">
+                        <input type="checkbox" name="parent_consent" id="qwParentConsent" value="1" required style="width:18px; height:18px; margin-top:2px; accent-color:#FF7A18; cursor:pointer;">
+                        <label for="qwParentConsent" style="font-size:12.5px; line-height:1.45; cursor:pointer; margin:0;">
+                            <strong>Parent / Guardian Consent (DPDP 2023):</strong> Parent or legal guardian consents to student participation in QuizWiz. <span style="color:#DC2626;">*</span>
+                        </label>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block btn-lg"<?= $quizWizSchoolId <= 0 ? ' disabled' : '' ?>>
+                    Verify OTP &amp; Register →
+                </button>
+            </form>
+
+            <p class="auth-switch">
+                Already registered? <a href="/login">Login here</a>
+            </p>
+        </div>
+    </div>
+</section>
+<?php require VIEW_PATH . '/layouts/footer.php'; return; endif; ?>
 <section class="auth-split">
     <div class="auth-split-side">
         <div class="auth-split-side-inner">

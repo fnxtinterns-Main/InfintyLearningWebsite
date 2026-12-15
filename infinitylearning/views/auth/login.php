@@ -2,7 +2,9 @@
 use App\Helper;
 use App\Session;
 
-$pageTitle = 'Login — Infinity Learning';
+$host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+$isQuizWizHost = ($host === 'quizwiz.infintylearning.net');
+$pageTitle = $isQuizWizHost ? 'Login — QuizWiz' : 'Login — Infinity Learning';
 $error = Session::flash('error');
 $success = Session::flash('success');
 require VIEW_PATH . '/layouts/header.php';
@@ -11,18 +13,31 @@ require VIEW_PATH . '/layouts/header.php';
     <div class="auth-split-side">
         <div class="auth-split-side-inner">
             <a href="/" class="auth-split-brand">
-                <span class="brand-infinity">Infinity</span>
-                <span class="brand-learning">L E A R N I N G</span>
+                <?php if ($isQuizWizHost): ?>
+                    <span class="brand-infinity">Quiz<span style="color:#FF7A18;">Wiz</span></span>
+                    <span class="brand-learning">BY INFINITY LEARNING</span>
+                <?php else: ?>
+                    <span class="brand-infinity">Infinity</span>
+                    <span class="brand-learning">L E A R N I N G</span>
+                <?php endif; ?>
             </a>
-            <h2>Welcome back 👋</h2>
+            <h2><?= $isQuizWizHost ? 'Ready to compete? 🏆' : 'Welcome back 👋' ?></h2>
             <p class="auth-split-sub">
-                One login. Every subject, activity, certificate — and everyone in your school.
+                <?= $isQuizWizHost
+                    ? 'Sign in to join your scheduled QuizWiz slot, view leaderboards, and download certificates.'
+                    : 'One login. Every subject, activity, certificate — and everyone in your school.' ?>
             </p>
 
             <ul class="auth-split-list">
-                <li><span class="feature-check">✓</span> Track attendance and lessons</li>
-                <li><span class="feature-check">✓</span> Compete in school and global events</li>
-                <li><span class="feature-check">✓</span> Download achievements as PDFs</li>
+                <?php if ($isQuizWizHost): ?>
+                    <li><span class="feature-check">✓</span> Live timed QuizWiz competitions</li>
+                    <li><span class="feature-check">✓</span> Daily quizzes &amp; brain puzzles</li>
+                    <li><span class="feature-check">✓</span> Top-3 podium certificates &amp; prizes</li>
+                <?php else: ?>
+                    <li><span class="feature-check">✓</span> Track attendance and lessons</li>
+                    <li><span class="feature-check">✓</span> Compete in school and global events</li>
+                    <li><span class="feature-check">✓</span> Download achievements as PDFs</li>
+                <?php endif; ?>
             </ul>
 
             <div class="auth-split-quote">
@@ -62,7 +77,11 @@ require VIEW_PATH . '/layouts/header.php';
             </form>
 
             <p class="auth-switch">
-                New here? <a href="/register?type=student">Sign up as student</a> or <a href="/register?type=teacher">teacher</a>.
+                <?php if ($isQuizWizHost): ?>
+                    New to QuizWiz? <a href="/register">Register here</a>.
+                <?php else: ?>
+                    New here? <a href="/register?type=student">Sign up as student</a> or <a href="/register?type=teacher">teacher</a>.
+                <?php endif; ?>
             </p>
         </div>
     </div>

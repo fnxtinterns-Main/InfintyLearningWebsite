@@ -55,17 +55,27 @@ if ($focusCourseId > 0) {
 }
 require VIEW_PATH . '/layouts/header.php';
 ?>
-<section class="section-sm" style="background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%); color:#fff; padding:34px 0;">
+<section style="background:radial-gradient(circle at 85% 20%, rgba(255,122,24,0.22), transparent 45%), linear-gradient(135deg,#0B1120 0%,#1E1B4B 55%,#0F172A 100%); color:#fff; padding:48px 0 42px; border-bottom:1px solid rgba(255,255,255,0.08);">
     <div class="container">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-            <div>
-                <span class="badge" style="background:#FF7A18; color:#fff; font-weight:700; margin-bottom:8px;">QUIZWIZ STORE</span>
-                <h1 style="margin:0; font-size:28px; color:#fff;">Courses &amp; Test Series</h1>
-                <p style="margin:6px 0 0; color:#CBD5E1; font-size:14px;">Enroll with Razorpay to unlock timed tests, folders, and instant results.</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:24px;">
+            <div style="max-width:640px;">
+                <span class="badge" style="background:linear-gradient(90deg,#FF7A18,#F59E0B); color:#fff; font-weight:800; letter-spacing:0.06em; padding:5px 12px; margin-bottom:12px; display:inline-block;">🏆 QUIZWIZ COMPETITIONS</span>
+                <h1 style="margin:0 0 10px; font-size:clamp(28px, 4vw, 40px); line-height:1.15; font-weight:800; color:#fff;">Compete, Climb the Leaderboard &amp; Win Prizes</h1>
+                <p style="margin:0 0 18px; color:#CBD5E1; font-size:15.5px; line-height:1.55;">Join live timed quiz championships, pick your preferred 6 AM – 11 PM slot, and earn Top-3 podium certificates.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px; color:#E2E8F0;">
+                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">⏱️ Fair-Play Timed Tests</span>
+                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">🕒 6 AM – 11 PM Batches</span>
+                    <span style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); padding:5px 11px; border-radius:999px;">🏅 Instant Certificates</span>
+                </div>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <a href="/quizwiz/daily-quiz" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.35); font-weight:700;">⚡ Today's Daily Quiz</a>
-                <a href="/quizwiz/puzzles" class="btn btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.35); font-weight:700;">🧩 Brain Puzzles</a>
+            <div style="display:flex; flex-direction:column; gap:10px; min-width:220px;">
+                <?php if (!$user): ?>
+                    <a href="/register" class="btn" style="background:linear-gradient(90deg,#FF7A18,#F97316); color:#fff; font-weight:800; padding:12px 20px; border-radius:10px; text-align:center; box-shadow:0 8px 24px rgba(255,122,24,0.35);">🚀 Register for QuizWiz</a>
+                <?php endif; ?>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <a href="/daily-quiz" class="btn btn-sm" style="flex:1; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.28); font-weight:700; text-align:center;">⚡ Daily Quiz</a>
+                    <a href="/puzzles" class="btn btn-sm" style="flex:1; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.28); font-weight:700; text-align:center;">🧩 Brain Puzzles</a>
+                </div>
             </div>
         </div>
     </div>
@@ -84,7 +94,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted" style="margin:0;">Admins can add courses from <code>/school/courses</code>.</p>
             </div>
         <?php else: ?>
-            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(285px, 1fr)); gap:18px;">
+            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:22px;">
                 <?php foreach ($courses as $c): ?>
                     <?php
                         $cid = (int)$c['id'];
@@ -94,9 +104,9 @@ require VIEW_PATH . '/layouts/header.php';
                         $thumb = $c['thumbnail_url'] ?? '';
                         $isHighlighted = ((int)($_GET['course'] ?? 0) === $cid);
                     ?>
-                    <div id="course-card-<?= $cid ?>" class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0;<?= $isHighlighted ? ' border:2px solid #FF7A18; box-shadow:0 8px 24px rgba(255,122,24,0.18);' : '' ?>">
+                    <div id="course-card-<?= $cid ?>" class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:16px; transition:transform .18s ease, box-shadow .18s ease;<?= $isHighlighted ? ' border:2px solid #FF7A18; box-shadow:0 12px 28px rgba(255,122,24,0.22);' : ' box-shadow:0 4px 18px rgba(15,23,42,0.06);' ?>">
                         <?php if ($thumb): ?>
-                            <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:145px; object-fit:cover;">
+                            <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:185px; object-fit:cover; display:block;">
                         <?php else: ?>
                             <div style="height:86px; background:linear-gradient(135deg,#FF7A18,#F59E0B); display:flex; align-items:center; justify-content:space-between; padding:0 18px; color:#fff;">
                                 <span style="font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:0.04em;"><?= Helper::e($c['category'] ?? 'QuizWiz') ?></span>
@@ -147,7 +157,7 @@ require VIEW_PATH . '/layouts/header.php';
                                 <div style="display:flex; align-items:center; gap:6px;">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($c['prize_info'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
                                     <?php if (!$user): ?>
-                                        <a href="/register?type=student" class="btn btn-sm btn-primary">Register &amp; Compete →</a>
+                                        <a href="/register" class="btn btn-sm btn-primary">Register &amp; Compete →</a>
                                     <?php elseif ($isEnrolled): ?>
                                         <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
                                     <?php elseif ($price <= 0): ?>

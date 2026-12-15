@@ -6,7 +6,9 @@ use App\Notification;
 
 $user = Auth::user();
 $role = Auth::role();
+$currentHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$isQuizWizSite = ($currentHost === 'quizwiz.infintylearning.net') || str_starts_with($currentPath, '/quizwiz');
 $isActive = fn(string $p) => $currentPath === $p ? ' class="active"' : '';
 
 $displayName = '';
@@ -557,26 +559,46 @@ select option {
 <a href="#mainContent" class="skip-link">Skip to main content</a>
 <nav class="navbar">
     <div class="nav-brand">
-        <a href="/" aria-label="Infinity Learning home" class="brand-link" style="display:flex; align-items:center; gap:8px;">
-            <?php if (!empty($schoolBranding['crest_logo'])): ?>
-                <img src="<?= htmlspecialchars($schoolBranding['crest_logo']) ?>" alt="<?= htmlspecialchars($schoolBranding['name']) ?>" class="school-crest-nav" onerror="this.style.display='none'">
-            <?php endif; ?>
-            <img src="/assets/img/logo.webp" alt="Infinity Learning" width="113" height="56"
-                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-            <span class="brand-fallback" style="display:none">
-                <span class="brand-infinity">Infinity</span>
-                <span class="brand-learning">L E A R N I N G</span>
-            </span>
-            <?php if (!empty($schoolBranding['name'])): ?>
-                <span class="school-nav-pill">
-                    <?= htmlspecialchars($schoolBranding['name']) ?>
+        <a href="/" aria-label="<?= $isQuizWizSite ? 'QuizWiz home' : 'Infinity Learning home' ?>" class="brand-link" style="display:flex; align-items:center; gap:8px;">
+            <?php if ($isQuizWizSite): ?>
+                <img src="/assets/img/partners/quizwiz.jpeg" alt="QuizWiz" width="38" height="38" style="border-radius:10px; object-fit:cover; box-shadow:0 2px 8px rgba(0,0,0,0.12);" onerror="this.style.display='none'">
+                <span style="display:flex; flex-direction:column; line-height:1.1;">
+                    <span style="font-weight:800; font-size:1.05rem; letter-spacing:-0.02em; color:var(--il-text);">Quiz<span style="color:#FF7A18;">Wiz</span></span>
+                    <span style="font-size:10px; font-weight:600; color:var(--text-muted, #64748B); letter-spacing:0.04em;">BY INFINITY LEARNING</span>
                 </span>
+            <?php else: ?>
+                <?php if (!empty($schoolBranding['crest_logo'])): ?>
+                    <img src="<?= htmlspecialchars($schoolBranding['crest_logo']) ?>" alt="<?= htmlspecialchars($schoolBranding['name']) ?>" class="school-crest-nav" onerror="this.style.display='none'">
+                <?php endif; ?>
+                <img src="/assets/img/logo.webp" alt="Infinity Learning" width="113" height="56"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                <span class="brand-fallback" style="display:none">
+                    <span class="brand-infinity">Infinity</span>
+                    <span class="brand-learning">L E A R N I N G</span>
+                </span>
+                <?php if (!empty($schoolBranding['name'])): ?>
+                    <span class="school-nav-pill">
+                        <?= htmlspecialchars($schoolBranding['name']) ?>
+                    </span>
+                <?php endif; ?>
             <?php endif; ?>
         </a>
     </div>
     <button class="nav-toggle" aria-label="Toggle menu">☰</button>
     <div class="nav-links">
-        <?php if ($isAiverse): ?>
+        <?php if ($isQuizWizSite): ?>
+            <a href="/"<?= $isActive('/') ?>>🛒 Courses</a>
+            <a href="/daily-quiz"<?= $isActive('/daily-quiz') ?>>⚡ Daily Quiz</a>
+            <a href="/puzzles"<?= $isActive('/puzzles') ?>>🧩 Brain Puzzles</a>
+            <?php if ($user): ?>
+                <a href="/dashboard"<?= $isActive('/dashboard') ?>>📊 My Portal</a>
+                <?php if ($role === 'student'): ?>
+                    <a href="/student/assessments"<?= $isActive('/student/assessments') ?>>📝 My Tests</a>
+                <?php elseif ($role === 'admin'): ?>
+                    <a href="<?= Auth::isSchoolAdmin() ? '/school' : '/admin' ?>">⚙️ Manage</a>
+                <?php endif; ?>
+            <?php endif; ?>
+        <?php elseif ($isAiverse): ?>
             <?php if ($role === 'admin'): ?>
                 <a href="/school"<?= $isActive('/school') ?>>📊 Console</a>
                 <a href="/school/courses"<?= $isActive('/school/courses') ?>>🤖 AI Courses</a>
