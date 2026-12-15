@@ -744,8 +744,16 @@ require __DIR__ . '/../layouts/header.php';
                         <input type="text" id="editListAadhar" name="aadhar_number" class="fnx-input" placeholder="12 digits">
                     </div>
                     <div>
+                        <label class="fnx-form-label">Aadhaar Document Upload (PDF/Image) <span id="editListAadharDocLink" style="font-weight:600;"></span></label>
+                        <input type="file" id="editListAadharDoc" name="aadhar_doc" class="fnx-input" accept=".pdf,image/*">
+                    </div>
+                    <div>
                         <label class="fnx-form-label">PAN Card Number</label>
                         <input type="text" id="editListPan" name="pan_number" class="fnx-input" style="text-transform:uppercase;" placeholder="10 characters">
+                    </div>
+                    <div>
+                        <label class="fnx-form-label">PAN Document Upload (PDF/Image) <span id="editListPanDocLink" style="font-weight:600;"></span></label>
+                        <input type="file" id="editListPanDoc" name="pan_doc" class="fnx-input" accept=".pdf,image/*">
                     </div>
                 </div>
             </div>
@@ -786,6 +794,12 @@ function openEditEmployeeModal(emp) {
     document.getElementById('editListUpi').value = emp.upi_id || '';
     document.getElementById('editListAadhar').value = emp.aadhar_number || emp.aadhar_no || '';
     document.getElementById('editListPan').value = emp.pan_number || emp.pan_no || '';
+    document.getElementById('editListAadharDoc').value = '';
+    document.getElementById('editListPanDoc').value = '';
+    const aLink = document.getElementById('editListAadharDocLink');
+    const pLink = document.getElementById('editListPanDocLink');
+    if (aLink) aLink.innerHTML = emp.aadhar_doc_path ? `· <a href="${emp.aadhar_doc_path}" target="_blank" style="color:var(--fnx-orange);text-decoration:underline;">View current</a>` : '';
+    if (pLink) pLink.innerHTML = emp.pan_doc_path ? `· <a href="${emp.pan_doc_path}" target="_blank" style="color:var(--fnx-orange);text-decoration:underline;">View current</a>` : '';
     fnxOpenModal('editEmployeeListModal');
 }
 
