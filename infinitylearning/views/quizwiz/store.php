@@ -65,14 +65,17 @@ require VIEW_PATH . '/layouts/header.php';
 <style>
 .qw-hero {
     position: relative;
-    padding: 48px 0 42px;
+    padding: clamp(32px, 4vw, 48px) clamp(24px, 4.5vw, 56px);
+    border-radius: 18px;
+    margin-top: 20px;
     background-color: #F5E8D7;
     background-image:
         radial-gradient(circle at 85% 20%, rgba(255,133,51,0.16), transparent 48%),
         linear-gradient(135deg, rgba(245,232,215,0.92) 0%, rgba(230,208,184,0.88) 100%),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.28'/%3E%3C/svg%3E");
     background-size: auto, auto, 240px 120px;
-    border-bottom: 1.5px solid #C49A76;
+    border: 1.5px solid #C49A76;
+    box-shadow: 0 10px 28px rgba(44,29,18,0.08);
     color: #5A4232;
 }
 .qw-hero-badge {
@@ -142,7 +145,8 @@ require VIEW_PATH . '/layouts/header.php';
         radial-gradient(circle at 85% 20%, rgba(255,133,51,0.22), transparent 50%),
         linear-gradient(135deg, rgba(43,30,22,0.94) 0%, rgba(61,43,32,0.90) 100%),
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.22'/%3E%3C/svg%3E");
-    border-bottom-color: #4A3528;
+    border-color: #4A3528;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.32);
     color: #D4C0B0;
 }
 :root[data-theme="dark"] .qw-hero h1 { color: #FBF3EA; }
