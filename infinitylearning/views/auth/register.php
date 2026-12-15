@@ -83,6 +83,17 @@ require VIEW_PATH . '/layouts/header.php';
 
                 <div class="form-row">
                     <div class="form-group">
+                        <label>Password *</label>
+                        <input type="password" name="password" required minlength="8" placeholder="At least 8 chars (letters + numbers)">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm Password *</label>
+                        <input type="password" name="password_confirm" required placeholder="Re-enter password">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
                         <label>Class *</label>
                         <select name="current_class" required>
                             <option value="">— select class —</option>
@@ -236,6 +247,7 @@ require VIEW_PATH . '/layouts/header.php';
                         <input type="tel" name="phone" required placeholder="+91XXXXXXXXXX" value="<?= Helper::old('phone') ?>">
                     </div>
                 </div>
+
                 <small class="muted" style="display:block;margin-top:-.5rem;margin-bottom:.85rem">
                     We'll send a 6-digit OTP to this number to verify it.
                 </small>

@@ -117,12 +117,6 @@ if (!$school || $school['status'] !== 'active') {
 
 $isAiverse = School::isAiverse($data['school_id']);
 $data['is_aiverse'] = $isAiverse ? 1 : 0;
-
-if ($isQuizWizOnly && $data['password'] === '') {
-    $genPw = bin2hex(random_bytes(8)) . 'Qw1!';
-    $data['password'] = $genPw;
-    $data['password_confirm'] = $genPw;
-}
 $data['quizwiz_only'] = $isQuizWizOnly ? 1 : 0;
 
 // Validate fields
@@ -132,13 +126,10 @@ $v->required('full_name', $data['full_name'], 'Full name')
   ->required('email', $data['email'], 'Email')
   ->email('email', $data['email'])
   ->required('phone', $data['phone'], 'Phone')
-  ->phone('phone', $data['phone']);
-
-if (!$isQuizWizOnly) {
-    $v->required('password', $data['password'], 'Password')
-      ->password('password', $data['password'])
-      ->matches('password_confirm', $data['password_confirm'], $data['password']);
-}
+  ->phone('phone', $data['phone'])
+  ->required('password', $data['password'], 'Password')
+  ->password('password', $data['password'])
+  ->matches('password_confirm', $data['password_confirm'], $data['password']);
 
 $isQuizWiz = !empty($data['school_id']) && School::isQuizWiz((int)$data['school_id']);
 $isMathAI  = !empty($data['school_id']) && School::isMathAI((int)$data['school_id']);
