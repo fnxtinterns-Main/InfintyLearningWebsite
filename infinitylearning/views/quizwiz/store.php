@@ -221,14 +221,14 @@ require VIEW_PATH . '/layouts/header.php';
 
 <?php require VIEW_PATH . '/quizwiz/_share_modal.php'; ?>
 
-<div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.82); z-index:9999; align-items:center; justify-content:center; padding:20px;">
-    <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.4);">
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #E2E8F0;">
-            <strong id="qwPosterTitle" style="font-size:15px;">Course Poster</strong>
+<div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+    <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); z-index:100000;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #E2E8F0; background:#fff;">
+            <strong id="qwPosterTitle" style="font-size:15px; color:#0F172A;">Course Poster</strong>
             <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwPosterModal').style.display='none'">✕ Close</button>
         </div>
-        <div style="background:#0F172A; display:flex; align-items:center; justify-content:center; max-height:80vh; overflow:auto;">
-            <img id="qwPosterImg" src="" alt="Poster" style="max-width:100%; max-height:78vh; object-fit:contain; display:block;">
+        <div style="background:#0F172A; display:flex; align-items:center; justify-content:center; max-height:80vh; overflow:auto; padding:12px;">
+            <img id="qwPosterImg" src="" alt="Poster" style="max-width:100%; max-height:76vh; object-fit:contain; display:block; border-radius:6px;">
         </div>
     </div>
 </div>
@@ -236,9 +236,11 @@ require VIEW_PATH . '/layouts/header.php';
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
 function openPosterModal(src, title) {
+    const modal = document.getElementById('qwPosterModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
     document.getElementById('qwPosterImg').src = src;
     document.getElementById('qwPosterTitle').textContent = title || 'Course Poster';
-    document.getElementById('qwPosterModal').style.display = 'flex';
+    modal.style.display = 'flex';
 }
 <?php if (!empty($_GET['course'])): ?>
 document.addEventListener('DOMContentLoaded', () => {
