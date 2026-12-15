@@ -209,7 +209,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted" style="margin:0;">Admins can add courses from <code>/school/courses</code>.</p>
             </div>
         <?php else: ?>
-            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:22px;">
+            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:22px;">
                 <?php foreach ($courses as $c): ?>
                     <?php
                         $cid = (int)$c['id'];
@@ -284,8 +284,8 @@ require VIEW_PATH . '/layouts/header.php';
                                     </form>
                                 <?php endif; ?>
                             <?php endif; ?>
-                            <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:12px;">
-                                <div>
+                            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid var(--il-border); padding-top:12px;">
+                                <div style="flex-shrink:0;">
                                     <?php if ($price > 0): ?>
                                         <span style="font-size:19px; font-weight:800; color:var(--il-text);">₹<?= number_format($price, 2) ?></span>
                                         <?php if (!empty($c['apply_gst'])): ?>
@@ -295,21 +295,21 @@ require VIEW_PATH . '/layouts/header.php';
                                         <span style="font-size:17px; font-weight:800; color:#16A34A;">FREE</span>
                                     <?php endif; ?>
                                 </div>
-                                <div style="display:flex; align-items:center; gap:6px;">
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:100%;">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($c['prize_info'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
                                     <?php if (!$user): ?>
-                                        <a href="/register" class="btn btn-sm btn-primary">Register &amp; Compete →</a>
+                                        <a href="/register" class="btn btn-sm btn-primary" style="white-space:nowrap;">Register &amp; Compete →</a>
                                     <?php elseif ($isEnrolled): ?>
-                                        <a href="/dashboard" class="btn btn-sm btn-outline-primary">Open Tests →</a>
+                                        <a href="/dashboard" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;">Open Tests →</a>
                                     <?php elseif ($price <= 0): ?>
                                         <form method="post" action="/aiverse/enroll" style="margin:0;" onsubmit="this.querySelector('[name=batch_slot]').value = document.getElementById('slotSelect_<?= $cid ?>')?.value || '';">
                                             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                             <input type="hidden" name="course_id" value="<?= $cid ?>">
                                             <input type="hidden" name="batch_slot" value="">
-                                            <button type="submit" class="btn btn-sm btn-success">Enroll Free</button>
+                                            <button type="submit" class="btn btn-sm btn-success" style="white-space:nowrap;">Enroll Free</button>
                                         </form>
                                     <?php else: ?>
-                                        <button type="button" class="btn btn-sm btn-primary" onclick="buyCourse(<?= $cid ?>, this)">Buy Now</button>
+                                        <button type="button" class="btn btn-sm btn-primary" style="white-space:nowrap;" onclick="buyCourse(<?= $cid ?>, this)">Buy Now</button>
                                     <?php endif; ?>
                                 </div>
                             </div>
