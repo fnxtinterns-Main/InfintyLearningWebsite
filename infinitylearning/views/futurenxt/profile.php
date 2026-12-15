@@ -327,6 +327,11 @@ require __DIR__ . '/layouts/header.php';
             </div>
         </div>
     </div>
+
+    <?php
+        $targetEmployee = $me;
+        require __DIR__ . '/_profile_activity.php';
+    ?>
 </div>
 
 <?php if (Auth::isAdminOrExec()): ?>

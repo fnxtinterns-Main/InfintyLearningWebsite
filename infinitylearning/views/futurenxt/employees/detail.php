@@ -395,6 +395,12 @@ require __DIR__ . '/../layouts/header.php';
             <?php endif; ?>
         </div>
     </div>
+
+    <?php
+        $targetEmployee = $employee;
+        $profileEmpTasks = $tasks;
+        require __DIR__ . '/../_profile_activity.php';
+    ?>
 </div>
 
 <?php if (Auth::isAdminOrExec()): ?>

@@ -29,6 +29,13 @@ if ($myTasksOnly || !Auth::isManagerOrAbove()) {
 }
 
 $tasks = Task::list($filters);
+$perPage = 10;
+$totalTasks = count($tasks);
+$totalPages = max(1, (int)ceil($totalTasks / $perPage));
+$currentPage = max(1, min($totalPages, (int)($_GET['page'] ?? 1)));
+$offset = ($currentPage - 1) * $perPage;
+$pagedTasks = array_slice($tasks, $offset, $perPage);
+
 $taskStats = Task::getStats();
 $allEmployees = Employee::list(['status' => 'active']);
 
@@ -89,7 +96,7 @@ require __DIR__ . '/../layouts/header.php';
                 </a>
             </div>
             <div style="font-size:12.5px; color:var(--fnx-muted);">
-                Showing <strong><?= count($tasks) ?></strong> <?= $statusFilter === 'approved' ? 'approved' : 'active' ?> task(s)
+                Showing <?= $totalTasks > 0 ? ($offset + 1) . '–' . min($offset + $perPage, $totalTasks) . ' of ' : '' ?><strong><?= $totalTasks ?></strong> <?= $statusFilter === 'approved' ? 'approved' : 'active' ?> task(s)
             </div>
         </div>
     </div>
@@ -114,14 +121,14 @@ require __DIR__ . '/../layouts/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($tasks)): ?>
+                    <?php if (empty($pagedTasks)): ?>
                         <tr>
                             <td colspan="7" style="text-align:center; padding:36px; color:var(--fnx-muted);">
                                 No tasks found matching this criteria.
                             </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($tasks as $t): 
+                        <?php foreach ($pagedTasks as $t): 
                             $assignees = $t['assignees'] ?? [];
                             $isAssignedToMe = false;
                             foreach ($assignees as $asgn) {
@@ -309,6 +316,36 @@ require __DIR__ . '/../layouts/header.php';
                 </tbody>
             </table>
         </div>
+        <?php if ($totalPages > 1): ?>
+            <?php
+                $baseParams = [];
+                if ($statusFilter !== '') $baseParams['status'] = $statusFilter;
+                if ($myTasksOnly) $baseParams['my'] = '1';
+                $pageUrl = static function (int $p) use ($baseParams): string {
+                    return '/futurenxt/tasks?' . http_build_query(array_merge($baseParams, ['page' => $p]));
+                };
+            ?>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 18px; border-top:1px solid var(--fnx-border);">
+                <div style="font-size:12.5px; color:var(--fnx-muted);">
+                    Page <strong><?= $currentPage ?></strong> of <strong><?= $totalPages ?></strong>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <?php if ($currentPage > 1): ?>
+                        <a href="<?= htmlspecialchars($pageUrl($currentPage - 1)) ?>" class="fnx-btn fnx-btn-outline" style="padding:5px 11px; font-size:12px;">← Prev</a>
+                    <?php endif; ?>
+                    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                        <?php if ($p === 1 || $p === $totalPages || abs($p - $currentPage) <= 2): ?>
+                            <a href="<?= htmlspecialchars($pageUrl($p)) ?>" class="fnx-btn <?= $p === $currentPage ? 'fnx-btn-orange' : 'fnx-btn-outline' ?>" style="padding:5px 11px; font-size:12px;"><?= $p ?></a>
+                        <?php elseif ($p === 2 || $p === $totalPages - 1): ?>
+                            <span style="padding:0 4px; color:var(--fnx-muted);">…</span>
+                        <?php endif; ?>
+                    <?php endfor; ?>
+                    <?php if ($currentPage < $totalPages): ?>
+                        <a href="<?= htmlspecialchars($pageUrl($currentPage + 1)) ?>" class="fnx-btn fnx-btn-outline" style="padding:5px 11px; font-size:12px;">Next →</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
