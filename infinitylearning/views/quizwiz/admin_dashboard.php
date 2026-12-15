@@ -5,16 +5,17 @@ use App\Helper;
 
 $db = Database::connect();
 Aiverse::ensureSchema();
+\App\FeeManagement::ensureSchema();
 
 $totalStudents = (int)$db->query("SELECT COUNT(*) FROM users WHERE school_id = " . (int)$schoolId . " AND role = 'student'")->fetchColumn();
 $totalCourses  = (int)$db->query("SELECT COUNT(*) FROM aiverse_courses WHERE school_id = " . (int)$schoolId . " AND status = 'published'")->fetchColumn();
 
 $summaryStmt = $db->prepare("
     SELECT COUNT(*) AS total_purchases,
-           COALESCE(SUM(COALESCE(f.amount, c.fee)), 0) AS total_revenue
+           COALESCE(SUM(COALESCE(sf.amount_paid, c.fee)), 0) AS total_revenue
     FROM aiverse_enrollments ae
     JOIN aiverse_courses c ON c.id = ae.course_id
-    LEFT JOIN fees f ON f.id = ae.fee_id
+    LEFT JOIN student_fees sf ON sf.id = ae.fee_id
     WHERE c.school_id = ? AND ae.status != 'cancelled'
 ");
 $summaryStmt->execute([$schoolId]);
@@ -80,12 +81,12 @@ $slotCounts = array_values($slotMap);
 // 4. Recent purchases
 $recentStmt = $db->prepare("
     SELECT COALESCE(s.full_name, u.email) AS student_name, u.email, c.title AS course_title,
-           ae.batch_slot, COALESCE(f.amount, c.fee) AS amount_paid, ae.created_at
+           ae.batch_slot, COALESCE(sf.amount_paid, c.fee) AS amount_paid, ae.created_at
     FROM aiverse_enrollments ae
     JOIN aiverse_courses c ON c.id = ae.course_id
     JOIN users u ON u.id = ae.student_user_id
     LEFT JOIN students s ON s.user_id = u.id
-    LEFT JOIN fees f ON f.id = ae.fee_id
+    LEFT JOIN student_fees sf ON sf.id = ae.fee_id
     WHERE c.school_id = ? AND ae.status != 'cancelled'
     ORDER BY ae.created_at DESC
     LIMIT 15
