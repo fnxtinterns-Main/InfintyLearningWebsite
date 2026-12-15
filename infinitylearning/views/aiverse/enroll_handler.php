@@ -42,6 +42,14 @@ try {
         Helper::redirect($backUrl);
     }
 
+    if ($action === 'request_slot_change') {
+        $requestedSlot = trim((string)($_POST['batch_slot'] ?? ''));
+        $reason = trim((string)($_POST['reason'] ?? ''));
+        Aiverse::requestSlotChange($studentId, $courseId, $requestedSlot, $reason);
+        Session::flash('success', '📩 Time-slot change request (' . $requestedSlot . ') sent to Admin for approval.');
+        Helper::redirect($backUrl);
+    }
+
     if ($action === 'update_slot') {
         $chosenSlot = trim((string)($_POST['batch_slot'] ?? ''));
         $savedSlot = Aiverse::updateEnrollmentSlot($studentId, $courseId, $chosenSlot);

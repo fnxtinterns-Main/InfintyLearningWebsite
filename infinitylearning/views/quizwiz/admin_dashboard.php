@@ -1,11 +1,46 @@
 <?php
 use App\Aiverse;
+use App\Auth;
 use App\Database;
 use App\Helper;
+use App\Session;
 
 $db = Database::connect();
 Aiverse::ensureSchema();
 \App\FeeManagement::ensureTable();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'review_slot_request') {
+    if (Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        try {
+            $reqId = (int)($_POST['request_id'] ?? 0);
+            $decision = (string)($_POST['decision'] ?? '');
+            $updatedSlot = Aiverse::reviewSlotChangeRequest($reqId, $decision, (int)Auth::id());
+            Session::flash('success', $decision === 'approved'
+                ? '✓ Slot change approved (' . $updatedSlot . ').'
+                : 'Slot change request rejected.');
+        } catch (\Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+    } else {
+        Session::flash('error', 'Security token expired.');
+    }
+    Helper::redirect('/school');
+}
+
+$slotRequests = $db->prepare("
+    SELECT r.*, COALESCE(s.full_name, u.email) AS student_name, u.email, c.title AS course_title
+    FROM aiverse_slot_requests r
+    JOIN aiverse_courses c ON c.id = r.course_id
+    JOIN users u ON u.id = r.student_user_id
+    LEFT JOIN students s ON s.user_id = u.id
+    WHERE c.school_id = ? AND r.status = 'pending'
+    ORDER BY r.created_at ASC
+");
+$slotRequests->execute([$schoolId]);
+$pendingSlotRequests = $slotRequests->fetchAll();
+
+$flashSuccess = Session::flash('success');
+$flashError   = Session::flash('error');
 
 $totalStudents = (int)$db->query("SELECT COUNT(*) FROM users WHERE school_id = " . (int)$schoolId . " AND role = 'student'")->fetchColumn();
 $totalCourses  = (int)$db->query("SELECT COUNT(*) FROM aiverse_courses WHERE school_id = " . (int)$schoolId . " AND status = 'published'")->fetchColumn();
@@ -111,6 +146,66 @@ require VIEW_PATH . '/layouts/header.php';
                 <a href="/school/results" class="btn btn-sm btn-outline-primary">🏆 Results</a>
             </div>
         </div>
+
+        <?php if (!empty($flashSuccess)): ?>
+            <div class="alert alert-success" style="margin-bottom:14px;"><?= Helper::e($flashSuccess) ?></div>
+        <?php endif; ?>
+        <?php if (!empty($flashError)): ?>
+            <div class="alert alert-error" style="margin-bottom:14px;"><?= Helper::e($flashError) ?></div>
+        <?php endif; ?>
+
+        <?php if (!empty($pendingSlotRequests)): ?>
+            <div class="card" style="padding:18px; margin-bottom:20px; border-left:4px solid #F59E0B;">
+                <h3 style="margin:0 0 12px;">🕒 Pending Time-Slot Change Requests (<?= count($pendingSlotRequests) ?>)</h3>
+                <div style="overflow-x:auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Course</th>
+                                <th>Current → Requested</th>
+                                <th>Availability</th>
+                                <th>Reason</th>
+                                <th style="text-align:right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($pendingSlotRequests as $sr): ?>
+                                <?php
+                                    $reqCounts = Aiverse::slotCountsForCourse((int)$sr['course_id']);
+                                    $reqUsed = (int)($reqCounts[$sr['requested_slot']] ?? 0);
+                                    $reqAvail = $reqUsed < 50;
+                                ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= Helper::e($sr['student_name']) ?></strong>
+                                        <div class="muted" style="font-size:11.5px;"><?= Helper::e($sr['email']) ?></div>
+                                    </td>
+                                    <td><?= Helper::e($sr['course_title']) ?></td>
+                                    <td>
+                                        <span class="muted" style="font-size:12px;"><?= Helper::e(explode(' (Batch', (string)($sr['current_slot'] ?: 'None'))[0]) ?></span>
+                                        → <strong><?= Helper::e($sr['requested_slot']) ?></strong>
+                                    </td>
+                                    <td>
+                                        <span class="badge <?= $reqAvail ? 'badge-success' : 'badge-danger' ?>"><?= $reqUsed ?>/50 <?= $reqAvail ? 'Available' : 'Full' ?></span>
+                                    </td>
+                                    <td class="muted" style="font-size:12px;"><?= Helper::e($sr['reason'] ?: '—') ?></td>
+                                    <td style="text-align:right; white-space:nowrap;">
+                                        <form method="post" action="/school" style="display:inline-flex; gap:6px; margin:0;">
+                                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                            <input type="hidden" name="action" value="review_slot_request">
+                                            <input type="hidden" name="request_id" value="<?= (int)$sr['id'] ?>">
+                                            <button type="submit" name="decision" value="approved" class="btn btn-xs btn-success"<?= !$reqAvail ? ' disabled' : '' ?>>✓ Approve</button>
+                                            <button type="submit" name="decision" value="rejected" class="btn btn-xs btn-outline-danger">✕ Reject</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <div class="grid grid-4">
             <div class="stat"><span class="ico">🛒</span><span class="n"><?= (int)$summary['total_purchases'] ?></span><span class="l">Total Purchases</span></div>

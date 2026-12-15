@@ -103,6 +103,17 @@ if (!empty($enrolledIds)) {
     }
 }
 
+$pendingSlotReqs = [];
+if (!empty($enrolledIds)) {
+    try {
+        $srStmt = $db->prepare("SELECT course_id, requested_slot FROM aiverse_slot_requests WHERE student_user_id = ? AND status = 'pending'");
+        $srStmt->execute([$userId]);
+        foreach ($srStmt->fetchAll() as $sr) {
+            $pendingSlotReqs[(int)$sr['course_id']] = (string)$sr['requested_slot'];
+        }
+    } catch (\Throwable $e) {}
+}
+
 $pageTitle = 'QuizWiz Student Dashboard — Infinity Learning';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -191,28 +202,61 @@ require VIEW_PATH . '/layouts/header.php';
                     ?>
                     <div class="card" style="padding:20px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                            <h3 style="margin:0; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
-                            <?php
-                                $dashSlotCounts = Aiverse::slotCountsForCourse($cid);
-                                $currSlot = (string)($en['batch_slot'] ?? '');
-                                $currSlotBase = $currSlot !== '' ? explode(' (Batch', $currSlot)[0] : '';
-                            ?>
-                            <form method="post" action="/aiverse/enroll" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0;">
-                                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                                <input type="hidden" name="action" value="update_slot">
-                                <input type="hidden" name="course_id" value="<?= $cid ?>">
-                                <span class="muted" style="font-size:12px; font-weight:700;">🕒 Test Slot:</span>
-                                <select name="batch_slot" class="form-control" style="font-size:12px; padding:4px 8px; width:auto;">
-                                    <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
-                                        <?php
-                                            $isCur = ($currSlotBase === $sl);
-                                            $isFull = !$isCur && (($dashSlotCounts[$sl] ?? 0) >= 50);
-                                        ?>
-                                        <option value="<?= Helper::e($sl) ?>"<?= $isCur ? ' selected' : '' ?><?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-xs btn-outline-primary">Save Slot</button>
-                            </form>
+                            <div>
+                                <h3 style="margin:0; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
+                                <?php
+                                    $dashSlotCounts = Aiverse::slotCountsForCourse($cid);
+                                    $currSlot = (string)($en['batch_slot'] ?? '');
+                                    $currSlotBase = $currSlot !== '' ? trim(explode(' (Batch', $currSlot)[0]) : '';
+                                    $inMySlot = Aiverse::isWithinSlot($currSlot);
+                                    $pendingReqSlot = $pendingSlotReqs[$cid] ?? '';
+                                ?>
+                                <?php if ($currSlotBase !== ''): ?>
+                                    <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                                        <span class="badge" style="background:<?= $inMySlot ? '#DCFCE7' : '#EEF2FF' ?>; color:<?= $inMySlot ? '#166534' : '#3730A3' ?>; font-weight:700;">
+                                            🕒 Allotted Slot: <?= Helper::e($currSlotBase) ?><?= $inMySlot ? ' (Active Now)' : '' ?>
+                                        </span>
+                                        <?php if ($pendingReqSlot !== ''): ?>
+                                            <span class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">
+                                                ⏳ Requested: <?= Helper::e($pendingReqSlot) ?> (Pending Admin)
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($currSlotBase === ''): ?>
+                                <form method="post" action="/aiverse/enroll" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0;">
+                                    <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                    <input type="hidden" name="action" value="update_slot">
+                                    <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                    <span class="muted" style="font-size:12px; font-weight:700;">🕒 Pick Slot:</span>
+                                    <select name="batch_slot" class="form-control" style="font-size:12px; padding:4px 8px; width:auto;">
+                                        <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                            <?php $isFull = (($dashSlotCounts[$sl] ?? 0) >= 50); ?>
+                                            <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="submit" class="btn btn-xs btn-primary">Save Slot</button>
+                                </form>
+                            <?php elseif ($pendingReqSlot === ''): ?>
+                                <form method="post" action="/aiverse/enroll" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0;">
+                                    <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                    <input type="hidden" name="action" value="request_slot_change">
+                                    <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                    <select name="batch_slot" class="form-control" style="font-size:12px; padding:4px 8px; width:auto;" required>
+                                        <option value="">Request slot change...</option>
+                                        <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                            <?php
+                                                if ($currSlotBase === $sl) continue;
+                                                $isFull = (($dashSlotCounts[$sl] ?? 0) >= 50);
+                                            ?>
+                                            <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <input type="text" name="reason" class="form-control" placeholder="Reason (optional)" style="font-size:12px; padding:4px 8px; width:140px;">
+                                    <button type="submit" class="btn btn-xs btn-outline-primary">Ask Admin</button>
+                                </form>
+                            <?php endif; ?>
                         </div>
                         <div class="grid grid-2" style="gap:18px; align-items:start;">
                             <div>
@@ -239,6 +283,8 @@ require VIEW_PATH . '/layouts/header.php';
                                                             <?php endif; ?>
                                                         <?php elseif (!empty($courseLockMap[$cid]['locked'])): ?>
                                                             <span class="badge qw-live-countdown" data-live-ts="<?= (int)strtotime($courseLockMap[$cid]['live_at']) ?>" data-quiz-id="<?= (int)$q['id'] ?>" style="background:#FEF3C7; color:#92400E; font-weight:700;">🔒 Live <?= date('d M, h:i A', strtotime($courseLockMap[$cid]['live_at'])) ?></span>
+                                                        <?php elseif (empty($inMySlot)): ?>
+                                                            <span class="badge" style="background:#F1F5F9; color:#475569; font-weight:700;" title="You can only play during your allotted time slot">🕒 Slot <?= Helper::e($currSlotBase ?: 'Required') ?></span>
                                                         <?php else: ?>
                                                             <a href="/student/assessment/take?id=<?= (int)$q['id'] ?>" class="btn btn-xs btn-primary">Start →</a>
                                                         <?php endif; ?>

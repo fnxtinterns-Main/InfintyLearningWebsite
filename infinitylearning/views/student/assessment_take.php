@@ -32,6 +32,22 @@ if (!empty($assessment['course_id'])) {
         \App\Session::flash('error', '🔒 This quiz will go live on ' . date('d M Y, h:i A', strtotime($cRow['quiz_live_at'])) . '.');
         Helper::redirect('/dashboard');
     }
+    $enStmt = $db->prepare("SELECT batch_slot FROM aiverse_enrollments WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");
+    $enStmt->execute([$studentId, (int)$assessment['course_id']]);
+    $enRow = $enStmt->fetch();
+    if (!$enRow) {
+        \App\Session::flash('error', 'You are not enrolled in this course.');
+        Helper::redirect('/dashboard');
+    }
+    $subGraceChk = $db->prepare("SELECT status FROM assessment_submissions WHERE assessment_id = ? AND student_user_id = ? LIMIT 1");
+    $subGraceChk->execute([$assessmentId, $studentId]);
+    $subStatus = (string)($subGraceChk->fetchColumn() ?: '');
+    $grace = ($subStatus === 'in_progress') ? 300 : 0;
+    if ($subStatus !== 'submitted' && $subStatus !== 'evaluated' && !\App\Aiverse::isWithinSlot($enRow['batch_slot'] ?? null, null, $grace)) {
+        $slotLabel = !empty($enRow['batch_slot']) ? explode(' (Batch', (string)$enRow['batch_slot'])[0] : 'your allotted slot';
+        \App\Session::flash('error', '🕒 You can only play during your allotted time slot (' . $slotLabel . '). Request a slot change from Admin if needed.');
+        Helper::redirect('/dashboard');
+    }
 }
 
 $questions = $assessment['questions'] ?? [];
@@ -154,6 +170,9 @@ require VIEW_PATH . '/layouts/header.php';
                 <input type="hidden" name="assessment_id" value="<?= (int)$assessment['id'] ?>">
                 <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
                 <input type="hidden" name="tab_switches" id="tabSwitchesInput" value="0">
+                <div style="margin-bottom:12px; padding:10px 14px; background:#FFF7ED; border:1px solid #FED7AA; color:#9A3412; border-radius:10px; font-size:12.5px; font-weight:600;">
+                    🔒 Proctored Exam: Do <strong>NOT</strong> switch tabs, minimize, or leave this window — doing so will automatically submit and complete your test.
+                </div>
                 <div id="tabWarningBanner" style="display:none; margin-bottom:12px; padding:10px 14px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; border-radius:10px; font-size:13px; font-weight:600;"></div>
 
                 <div style="display:flex; flex-direction:column; gap:18px;">
@@ -421,21 +440,40 @@ require VIEW_PATH . '/layouts/header.php';
 </section>
 
 <script>
-<?php if (!empty($assessment['course_id'])): ?>
-document.addEventListener('visibilitychange', function() {
-    if (document.hidden) {
+<?php if (!$isSubmitted): ?>
+(function() {
+    const formEl = document.getElementById('assessmentForm');
+    if (!formEl) return;
+    let isSubmitting = false;
+    formEl.addEventListener('submit', function() { isSubmitting = true; });
+
+    function autoCompleteOnLeave(reason) {
+        if (isSubmitting) return;
+        const active = document.activeElement;
+        if (reason === 'blur' && active && active.tagName === 'INPUT' && active.type === 'file') return;
+        isSubmitting = true;
         const inp = document.getElementById('tabSwitchesInput');
+        if (inp) inp.value = String((parseInt(inp.value || '0', 10) || 0) + 1);
         const banner = document.getElementById('tabWarningBanner');
-        if (inp) {
-            const count = (parseInt(inp.value || '0', 10) || 0) + 1;
-            inp.value = String(count);
-            if (banner) {
-                banner.style.display = 'block';
-                banner.textContent = '⚠️ Fair-Play Notice: Leaving the test tab is recorded (' + count + ' switch' + (count === 1 ? '' : 'es') + ').';
-            }
+        if (banner) {
+            banner.style.display = 'block';
+            banner.textContent = '⚠️ Tab switch / window minimize detected — submitting your test automatically...';
         }
+        try { localStorage.removeItem('il_assessment_<?= (int)$assessment['id'] ?>_<?= (int)$studentId ?>'); } catch (e) {}
+        const submitBtn = document.getElementById('finalSubmitBtn');
+        if (submitBtn) submitBtn.disabled = true;
+        formEl.submit();
     }
-});
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) autoCompleteOnLeave('visibility');
+    });
+    window.addEventListener('blur', function() {
+        setTimeout(function() {
+            if (!document.hasFocus()) autoCompleteOnLeave('blur');
+        }, 150);
+    });
+})();
 <?php endif; ?>
 function insertMathSymbol(textareaId, symbol) {
     const el = document.getElementById(textareaId);

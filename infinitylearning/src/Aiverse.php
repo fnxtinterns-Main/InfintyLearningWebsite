@@ -73,6 +73,84 @@ final class Aiverse
         return $batchSlot;
     }
 
+    /** Check whether current time (or $nowTs) falls within the student's allotted 1-hour slot window. */
+    public static function isWithinSlot(?string $batchSlot, ?int $nowTs = null, int $graceSeconds = 0): bool
+    {
+        if (!$batchSlot) return false;
+        $base = trim(explode(' (Batch', $batchSlot)[0]);
+        $parts = preg_split('/\s*[–-]\s*/u', $base);
+        if (!$parts || count($parts) !== 2) return false;
+        $now = $nowTs ?? time();
+        $today = date('Y-m-d', $now);
+        $start = strtotime($today . ' ' . trim($parts[0]));
+        $end   = strtotime($today . ' ' . trim($parts[1]));
+        if ($start === false || $end === false) return false;
+        return $now >= $start && $now <= ($end + $graceSeconds);
+    }
+
+    /** Student requests a time-slot change for an enrolled course (reviewed by admin). */
+    public static function requestSlotChange(int $studentUserId, int $courseId, string $requestedSlot, string $reason = ''): void
+    {
+        self::ensureSchema();
+        if (!in_array($requestedSlot, self::TIME_SLOTS, true)) {
+            throw new \RuntimeException('Invalid time slot selected.');
+        }
+        $db = Database::connect();
+        $chk = $db->prepare("SELECT id, batch_slot FROM `aiverse_enrollments` WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");
+        $chk->execute([$studentUserId, $courseId]);
+        $en = $chk->fetch();
+        if (!$en) {
+            throw new \RuntimeException('Active enrollment not found for this course.');
+        }
+        $currentBase = !empty($en['batch_slot']) ? trim(explode(' (Batch', (string)$en['batch_slot'])[0]) : '';
+        if ($currentBase === $requestedSlot) {
+            throw new \RuntimeException('You are already allotted the ' . $requestedSlot . ' slot.');
+        }
+        $counts = self::slotCountsForCourse($courseId);
+        if (($counts[$requestedSlot] ?? 0) >= 50) {
+            throw new \RuntimeException('Requested time slot (' . $requestedSlot . ') is already full.');
+        }
+        $pend = $db->prepare("SELECT id FROM `aiverse_slot_requests` WHERE student_user_id = ? AND course_id = ? AND status = 'pending' LIMIT 1");
+        $pend->execute([$studentUserId, $courseId]);
+        $pid = (int)$pend->fetchColumn();
+        $reasonClean = mb_substr(trim($reason), 0, 250);
+        if ($pid > 0) {
+            $db->prepare("UPDATE `aiverse_slot_requests` SET requested_slot = ?, reason = ?, current_slot = ? WHERE id = ?")
+               ->execute([$requestedSlot, $reasonClean ?: null, $en['batch_slot'], $pid]);
+        } else {
+            $db->prepare("INSERT INTO `aiverse_slot_requests` (student_user_id, course_id, current_slot, requested_slot, reason) VALUES (?,?,?,?,?)")
+               ->execute([$studentUserId, $courseId, $en['batch_slot'], $requestedSlot, $reasonClean ?: null]);
+        }
+    }
+
+    /** Admin approves or rejects a pending slot-change request. */
+    public static function reviewSlotChangeRequest(int $requestId, string $decision, int $adminUserId): string
+    {
+        self::ensureSchema();
+        if (!in_array($decision, ['approved', 'rejected'], true)) {
+            throw new \RuntimeException('Invalid decision.');
+        }
+        $db = Database::connect();
+        $stmt = $db->prepare("SELECT * FROM `aiverse_slot_requests` WHERE id = ? AND status = 'pending' LIMIT 1");
+        $stmt->execute([$requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            throw new \RuntimeException('Pending slot request not found.');
+        }
+        if ($decision === 'approved') {
+            $counts = self::slotCountsForCourse((int)$req['course_id']);
+            if (($counts[$req['requested_slot']] ?? 0) >= 50) {
+                throw new \RuntimeException('Cannot approve: ' . $req['requested_slot'] . ' is now full (50/50).');
+            }
+            $newBatchSlot = $req['requested_slot'] . ' (Batch 1)';
+            $db->prepare("UPDATE `aiverse_enrollments` SET batch_slot = ? WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled'")
+               ->execute([$newBatchSlot, (int)$req['student_user_id'], (int)$req['course_id']]);
+        }
+        $db->prepare("UPDATE `aiverse_slot_requests` SET status = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?")
+           ->execute([$decision, $adminUserId, $requestId]);
+        return (string)$req['requested_slot'];
+    }
+
     public static function ensureSchema(): void
     {
         if (self::$bootstrapped) return;
@@ -120,6 +198,24 @@ final class Aiverse
               KEY `idx_ae_student` (`student_user_id`),
               KEY `idx_ae_course` (`course_id`),
               KEY `idx_ae_fee` (`fee_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `aiverse_slot_requests` (
+              `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT,
+              `student_user_id` bigint(20) UNSIGNED NOT NULL,
+              `course_id` int(11) UNSIGNED NOT NULL,
+              `current_slot` varchar(80) DEFAULT NULL,
+              `requested_slot` varchar(80) NOT NULL,
+              `reason` varchar(255) DEFAULT NULL,
+              `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+              `reviewed_by` bigint(20) UNSIGNED DEFAULT NULL,
+              `reviewed_at` datetime DEFAULT NULL,
+              `created_at` datetime DEFAULT current_timestamp(),
+              PRIMARY KEY (`id`),
+              KEY `idx_asr_status` (`status`),
+              KEY `idx_asr_student` (`student_user_id`, `course_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
 

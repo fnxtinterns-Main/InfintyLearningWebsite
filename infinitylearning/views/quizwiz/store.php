@@ -263,25 +263,27 @@ require VIEW_PATH . '/layouts/header.php';
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
-                                <?php else: ?>
+                                <?php elseif ($currentSlotBase === ''): ?>
                                     <form method="post" action="/aiverse/enroll" style="margin-bottom:12px;">
                                         <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                         <input type="hidden" name="action" value="update_slot">
                                         <input type="hidden" name="course_id" value="<?= $cid ?>">
-                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Your Test Time Slot</label>
+                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Select Your Test Time Slot</label>
                                         <div style="display:flex; gap:6px; align-items:center;">
                                             <select name="batch_slot" class="form-control" style="font-size:12px; padding:5px 8px; flex:1;">
                                                 <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
-                                                    <?php
-                                                        $isCurrent = ($currentSlotBase === $sl);
-                                                        $isFull = !$isCurrent && (($slotCounts[$sl] ?? 0) >= 50);
-                                                    ?>
-                                                    <option value="<?= Helper::e($sl) ?>"<?= $isCurrent ? ' selected' : '' ?><?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                                    <?php $isFull = (($slotCounts[$sl] ?? 0) >= 50); ?>
+                                                    <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
                                                 <?php endforeach; ?>
                                             </select>
-                                            <button type="submit" class="btn btn-xs btn-outline-primary">Save</button>
+                                            <button type="submit" class="btn btn-xs btn-primary">Save</button>
                                         </div>
                                     </form>
+                                <?php else: ?>
+                                    <div style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; background:#EEF2FF; padding:8px 10px; border-radius:8px;">
+                                        <span style="font-size:12px; font-weight:700; color:#3730A3;">🕒 Slot: <?= Helper::e($currentSlotBase) ?></span>
+                                        <a href="/dashboard" style="font-size:11.5px; font-weight:700; color:#FF7A18; text-decoration:underline;">Request Change →</a>
+                                    </div>
                                 <?php endif; ?>
                             <?php endif; ?>
                             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid var(--il-border); padding-top:12px;">
