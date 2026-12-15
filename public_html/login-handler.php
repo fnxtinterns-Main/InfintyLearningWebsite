@@ -28,8 +28,9 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
     Helper::redirect('/login');
 }
 
-$email    = trim($_POST['email'] ?? '');
-$password = $_POST['password'] ?? '';
+$email      = trim($_POST['email'] ?? '');
+$password   = $_POST['password'] ?? '';
+$rememberMe = !empty($_POST['remember_me']);
 
 $v = new Validator();
 $v->required('email', $email, 'Email')->email('email', $email)
@@ -46,7 +47,7 @@ if (!RateLimiter::hit($key, 'login', 5, 900)) {
     Helper::redirect('/login');
 }
 
-$result = Auth::login($email, $password);
+$result = Auth::login($email, $password, $rememberMe);
 
 if (!$result['success']) {
     Session::flash('error', $result['error']);

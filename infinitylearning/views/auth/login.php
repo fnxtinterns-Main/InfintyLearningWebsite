@@ -73,6 +73,10 @@ require VIEW_PATH . '/layouts/header.php';
                     </div>
                     <input type="password" name="password" required placeholder="••••••••">
                 </div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin:-4px 0 14px; cursor:pointer;">
+                    <input type="checkbox" name="remember_me" value="1" checked style="width:16px; height:16px; accent-color:var(--il-brand, #FF7A18);">
+                    Remember me (stay signed in)
+                </label>
                 <button type="submit" class="btn btn-primary btn-block btn-lg">Login</button>
             </form>
 

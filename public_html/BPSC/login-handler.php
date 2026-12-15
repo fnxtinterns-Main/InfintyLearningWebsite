@@ -42,8 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $identifier = trim($_POST['identifier'] ?? $_POST['email'] ?? $_POST['username'] ?? '');
-$password = $_POST['password'] ?? '';
-$role = trim($_POST['role'] ?? ROLE_STUDENT);
+$password   = $_POST['password'] ?? '';
+$role       = trim($_POST['role'] ?? ROLE_STUDENT);
+$rememberMe = !isset($_POST['remember_me']) ? true : !in_array($_POST['remember_me'], ['0', 'false', false, 0, ''], true);
 
 if (empty($identifier) || empty($password)) {
     if ($isAjax) {
@@ -59,7 +60,7 @@ if (empty($identifier) || empty($password)) {
 }
 
 // Perform authentication attempt
-$result = Auth::attempt($identifier, $password, $role);
+$result = Auth::attempt($identifier, $password, $role, $rememberMe);
 
 if (!$isAjax) {
     if ($result['success']) {

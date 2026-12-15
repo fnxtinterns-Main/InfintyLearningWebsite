@@ -222,6 +222,11 @@ unset($_SESSION['fnx_error'], $_SESSION['fnx_success']);
                     </div>
                 </div>
 
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--fnx-text); margin:2px 0 14px; cursor:pointer;">
+                    <input type="checkbox" name="remember_me" value="1" checked style="width:16px; height:16px; accent-color:#FF7A18;">
+                    Remember me (stay signed in)
+                </label>
+
                 <button type="submit" class="btn-submit">
                     Sign In to Portal →
                 </button>

@@ -55,10 +55,11 @@ function sendResponse(bool $success, string $message, array $extra = []): void {
 // PUBLIC ACTIONS (LOGIN / LOGOUT)
 // -------------------------------------------------------------
 if ($action === 'login') {
-    $identity = trim((string)($_POST['identity'] ?? $_POST['login_identifier'] ?? ''));
-    $password = trim((string)($_POST['password'] ?? ''));
+    $identity   = trim((string)($_POST['identity'] ?? $_POST['login_identifier'] ?? ''));
+    $password   = trim((string)($_POST['password'] ?? ''));
+    $rememberMe = !isset($_POST['remember_me']) ? false : !empty($_POST['remember_me']);
 
-    $res = Auth::login($identity, $password);
+    $res = Auth::login($identity, $password, $rememberMe);
     if ($res['success']) {
         $dest = $_SESSION['fnx_redirect_after_login'] ?? '/futurenxt/dashboard';
         unset($_SESSION['fnx_redirect_after_login']);

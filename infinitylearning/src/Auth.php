@@ -90,7 +90,7 @@ final class Auth
         return $stmt->fetch() ?: null;
     }
 
-    public static function login(string $email, string $password): array
+    public static function login(string $email, string $password, bool $rememberMe = true): array
     {
         $user = self::findByEmail($email);
         if (!$user) {
@@ -120,6 +120,11 @@ final class Auth
         $isPending = ($user['status'] === STATUS_PENDING);
 
         self::establishSession($user);
+        if ($rememberMe) {
+            self::setRememberCookie($user);
+        } else {
+            self::clearRememberCookie();
+        }
         self::updateLastLogin((int)$user['id']);
 
         return [
@@ -156,11 +161,91 @@ final class Auth
             }
         }
         session_destroy();
+        self::clearRememberCookie();
+    }
+
+    private static function rememberCookieSecret(): string
+    {
+        $key = (string)Env::get('APP_KEY', '');
+        if ($key !== '' && $key !== 'default-random-secret-key-32ch') {
+            return $key;
+        }
+        return hash('sha256', __DIR__ . '|' . (string)Env::get('DB_PASS', 'il_remember_secret'));
+    }
+
+    private static function rememberCookieDomain(): string
+    {
+        $host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+        return ($host === 'infintylearning.net' || str_ends_with($host, '.infintylearning.net'))
+            ? '.infintylearning.net'
+            : '';
+    }
+
+    private static function isHttpsRequest(): bool
+    {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    }
+
+    public static function setRememberCookie(array $user): void
+    {
+        $exp = time() + (365 * 86400);
+        $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . $exp . '|' . (string)($user['password_hash'] ?? '');
+        $sig = hash_hmac('sha256', $payload, self::rememberCookieSecret());
+        $val = base64_encode(json_encode(['id' => (int)$user['id'], 'exp' => $exp, 'sig' => $sig]));
+        setcookie('il_remember', $val, [
+            'expires'  => $exp,
+            'path'     => '/',
+            'domain'   => self::rememberCookieDomain(),
+            'secure'   => self::isHttpsRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    public static function clearRememberCookie(): void
+    {
+        $domain = self::rememberCookieDomain();
+        $secure = self::isHttpsRequest();
+        setcookie('il_remember', '', ['expires' => time() - 86400, 'path' => '/', 'domain' => $domain, 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+        if ($domain !== '') {
+            setcookie('il_remember', '', ['expires' => time() - 86400, 'path' => '/', 'domain' => '', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
+        }
+        unset($_COOKIE['il_remember']);
     }
 
     public static function check(): bool
     {
-        return !empty($_SESSION['logged_in']) && !empty($_SESSION['user_id']);
+        if (!empty($_SESSION['logged_in']) && !empty($_SESSION['user_id'])) {
+            return true;
+        }
+        if (empty($_COOKIE['il_remember'])) {
+            return false;
+        }
+        $raw = base64_decode((string)$_COOKIE['il_remember'], true);
+        if (!$raw) {
+            return false;
+        }
+        $tok = json_decode($raw, true);
+        if (!is_array($tok) || empty($tok['id']) || empty($tok['sig']) || (int)($tok['exp'] ?? 0) <= time()) {
+            return false;
+        }
+        try {
+            $user = self::findById((int)$tok['id']);
+            if (!$user || in_array($user['status'] ?? '', [STATUS_SUSPENDED, STATUS_REJECTED], true)) {
+                return false;
+            }
+            $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . (int)$tok['exp'] . '|' . (string)($user['password_hash'] ?? '');
+            $expected = hash_hmac('sha256', $payload, self::rememberCookieSecret());
+            if (!hash_equals($expected, (string)$tok['sig'])) {
+                return false;
+            }
+            self::establishSession($user);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public static function user(): ?array

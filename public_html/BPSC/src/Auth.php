@@ -17,7 +17,7 @@ class Auth {
     /**
      * Authenticate user using Email/Identifier & Password
      */
-    public static function attempt(string $identifier, string $password, string $expectedRole = ROLE_STUDENT): array {
+    public static function attempt(string $identifier, string $password, string $expectedRole = ROLE_STUDENT, bool $rememberMe = true): array {
         $identifier = trim($identifier);
 
         if (empty($identifier) || empty($password)) {
@@ -103,23 +103,13 @@ class Auth {
                     } catch (\Throwable $e) {}
                 }
 
-                $authData = [
-                    'id' => $user['id'],
-                    'user_id' => $user['id'],
-                    'name' => $user['name'],
-                    'email' => $user['email'],
-                    'phone' => $user['phone'] ?? '',
-                    'role' => $targetRole,
-                    'level_label' => $user['level_label'] ?? 'Classes 6–8',
-                    'district' => $user['district'] ?? 'Patna',
-                    'badge' => self::getBadgeForRole($targetRole),
-                    'subLabel' => $user['name'] . ' · ' . ($user['level_label'] ?? ucfirst($targetRole) . ' Terminal'),
-                    'subscription' => $user['subscription'],
-                    'achievements' => $user['achievements'],
-                    'auth_source' => 'registered_account'
-                ];
-
+                $authData = self::buildAuthData($user, $targetRole);
                 self::setSession($authData);
+                if ($rememberMe) {
+                    self::setRememberCookie($user);
+                } else {
+                    self::clearRememberCookie();
+                }
                 return [
                     'success' => true,
                     'user' => $authData,
@@ -146,17 +136,103 @@ class Auth {
         $_SESSION['bpsc_logged_in'] = true;
     }
 
+    private static function buildAuthData(array $user, string $targetRole): array {
+        return [
+            'id' => $user['id'],
+            'user_id' => $user['id'],
+            'name' => $user['name'],
+            'email' => $user['email'],
+            'phone' => $user['phone'] ?? '',
+            'role' => $targetRole,
+            'level_label' => $user['level_label'] ?? 'Classes 6–8',
+            'district' => $user['district'] ?? 'Patna',
+            'badge' => self::getBadgeForRole($targetRole),
+            'subLabel' => $user['name'] . ' · ' . ($user['level_label'] ?? ucfirst($targetRole) . ' Terminal'),
+            'subscription' => $user['subscription'],
+            'achievements' => $user['achievements'],
+            'auth_source' => 'registered_account'
+        ];
+    }
+
+    private static function rememberSecret(): string {
+        $envKey = getenv('APP_KEY') ?: '';
+        return $envKey !== '' ? $envKey : hash('sha256', __DIR__ . '|bpsc_remember_secret');
+    }
+
+    private static function isHttps(): bool {
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    }
+
+    private static function setRememberCookie(array $user): void {
+        $exp = time() + (365 * 86400);
+        $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . $exp . '|' . (string)($user['password_hash'] ?? '');
+        $sig = hash_hmac('sha256', $payload, self::rememberSecret());
+        $val = base64_encode(json_encode(['id' => (int)$user['id'], 'email' => (string)$user['email'], 'exp' => $exp, 'sig' => $sig]));
+        setcookie('bpsc_remember', $val, [
+            'expires'  => $exp,
+            'path'     => '/',
+            'secure'   => self::isHttps(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    private static function clearRememberCookie(): void {
+        setcookie('bpsc_remember', '', [
+            'expires'  => time() - 86400,
+            'path'     => '/',
+            'secure'   => self::isHttps(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        unset($_COOKIE['bpsc_remember']);
+    }
+
     public static function check(): bool {
-        return !empty($_SESSION['bpsc_logged_in']) && !empty($_SESSION['bpsc_user']);
+        if (!empty($_SESSION['bpsc_logged_in']) && !empty($_SESSION['bpsc_user'])) {
+            return true;
+        }
+        if (empty($_COOKIE['bpsc_remember'])) {
+            return false;
+        }
+        $raw = base64_decode((string)$_COOKIE['bpsc_remember'], true);
+        $tok = $raw ? json_decode($raw, true) : null;
+        if (!is_array($tok) || empty($tok['id']) || empty($tok['email']) || empty($tok['sig']) || (int)($tok['exp'] ?? 0) <= time()) {
+            return false;
+        }
+        try {
+            $user = UserManager::findByIdentifier((string)$tok['email']);
+            if (!$user || (int)$user['id'] !== (int)$tok['id']) {
+                return false;
+            }
+            $status = strtolower((string)($user['status'] ?? 'active'));
+            if (in_array($status, ['suspended', 'declined', 'removed'], true)) {
+                return false;
+            }
+            $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . (int)$tok['exp'] . '|' . (string)($user['password_hash'] ?? '');
+            $expected = hash_hmac('sha256', $payload, self::rememberSecret());
+            if (!hash_equals($expected, (string)$tok['sig'])) {
+                return false;
+            }
+            $user = UserManager::formatUserData($user);
+            $targetRole = strtolower(trim((string)($user['role'] ?? ROLE_STUDENT)));
+            self::setSession(self::buildAuthData($user, $targetRole));
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public static function user(): ?array {
-        return $_SESSION['bpsc_user'] ?? null;
+        return self::check() ? ($_SESSION['bpsc_user'] ?? null) : null;
     }
 
     public static function logout(): void {
         unset($_SESSION['bpsc_user']);
         unset($_SESSION['bpsc_logged_in']);
+        self::clearRememberCookie();
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }

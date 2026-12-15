@@ -236,6 +236,7 @@ if ($action === 'verify') {
             $createdUser = Auth::findById($userId);
             if ($createdUser) {
                 Auth::establishSession($createdUser);
+                Auth::setRememberCookie($createdUser);
                 Session::flash('success', 'Welcome to QuizWiz! Your account is active — pick a course to compete.');
                 Helper::redirect('/');
             }

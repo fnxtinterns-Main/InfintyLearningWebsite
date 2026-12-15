@@ -161,7 +161,7 @@ final class Auth
         }
     }
 
-    public static function login(string $identity, string $password): array
+    public static function login(string $identity, string $password, bool $rememberMe = true): array
     {
         $identity = trim($identity);
         if ($identity === '' || $password === '') {
@@ -239,23 +239,34 @@ final class Auth
                     || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
                     || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 
-        // Set persistent HMAC token for 1 year
-        $cookieKey = \App\Env::get('FNX_COOKIE_SECRET', \App\Env::get('APP_KEY', ''));
-        $exp = time() + (365 * 86400);
-        $sig = hash_hmac('sha256', (string)$employee['id'] . '|' . strtolower((string)$employee['email']) . '|' . $exp . '|' . (string)$employee['password_hash'], $cookieKey);
-        $tokenData = [
-            'id'   => (int)$employee['id'],
-            'sig'  => $sig,
-            'exp'  => $exp
-        ];
-        $cookieVal = base64_encode(json_encode($tokenData));
-        setcookie('fnx_persistent', $cookieVal, [
-            'expires'  => time() + (365 * 86400),
-            'path'     => '/',
-            'httponly' => true,
-            'secure'   => $isSecure,
-            'samesite' => 'Lax'
-        ]);
+        // Set persistent HMAC token for 1 year when Remember Me is enabled
+        if ($rememberMe) {
+            $cookieKey = \App\Env::get('FNX_COOKIE_SECRET', \App\Env::get('APP_KEY', ''));
+            $exp = time() + (365 * 86400);
+            $sig = hash_hmac('sha256', (string)$employee['id'] . '|' . strtolower((string)$employee['email']) . '|' . $exp . '|' . (string)$employee['password_hash'], $cookieKey);
+            $tokenData = [
+                'id'   => (int)$employee['id'],
+                'sig'  => $sig,
+                'exp'  => $exp
+            ];
+            $cookieVal = base64_encode(json_encode($tokenData));
+            setcookie('fnx_persistent', $cookieVal, [
+                'expires'  => time() + (365 * 86400),
+                'path'     => '/',
+                'httponly' => true,
+                'secure'   => $isSecure,
+                'samesite' => 'Lax'
+            ]);
+        } else {
+            setcookie('fnx_persistent', '', [
+                'expires'  => time() - 86400,
+                'path'     => '/',
+                'httponly' => true,
+                'secure'   => $isSecure,
+                'samesite' => 'Lax'
+            ]);
+            unset($_COOKIE['fnx_persistent']);
+        }
 
         // Update last login
         try {

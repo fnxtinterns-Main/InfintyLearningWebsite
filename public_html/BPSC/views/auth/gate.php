@@ -93,6 +93,11 @@ $cadreLevels = UserManager::getCadreLevels();
 
           <input type="hidden" name="role" id="loginRoleInput" value="student">
 
+          <label class="flex items-center gap-2 text-xs font-semibold text-brand-muted cursor-pointer">
+            <input type="checkbox" name="remember_me" id="loginRememberMe" value="1" checked class="w-4 h-4 accent-brand-orange rounded">
+            <span>Remember me (stay signed in)</span>
+          </label>
+
           <button type="submit" id="loginSubmitBtn" class="w-full py-3 bg-brand-orange hover:bg-brand-orangeHover text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
             <span>Log In</span>
             <span>→</span>
