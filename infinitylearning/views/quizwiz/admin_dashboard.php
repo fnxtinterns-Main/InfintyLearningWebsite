@@ -1,0 +1,213 @@
+<?php
+use App\Aiverse;
+use App\Database;
+use App\Helper;
+
+$db = Database::connect();
+Aiverse::ensureSchema();
+
+$totalStudents = (int)$db->query("SELECT COUNT(*) FROM users WHERE school_id = " . (int)$schoolId . " AND role = 'student'")->fetchColumn();
+$totalCourses  = (int)$db->query("SELECT COUNT(*) FROM aiverse_courses WHERE school_id = " . (int)$schoolId . " AND status = 'published'")->fetchColumn();
+
+$summaryStmt = $db->prepare("
+    SELECT COUNT(*) AS total_purchases,
+           COALESCE(SUM(COALESCE(f.amount, c.fee)), 0) AS total_revenue
+    FROM aiverse_enrollments ae
+    JOIN aiverse_courses c ON c.id = ae.course_id
+    LEFT JOIN fees f ON f.id = ae.fee_id
+    WHERE c.school_id = ? AND ae.status != 'cancelled'
+");
+$summaryStmt->execute([$schoolId]);
+$summary = $summaryStmt->fetch() ?: ['total_purchases' => 0, 'total_revenue' => 0];
+
+// 1. Purchases per course
+$courseStmt = $db->prepare("
+    SELECT c.title, COUNT(ae.id) AS bought_count
+    FROM aiverse_courses c
+    LEFT JOIN aiverse_enrollments ae ON ae.course_id = c.id AND ae.status != 'cancelled'
+    WHERE c.school_id = ?
+    GROUP BY c.id, c.title
+    ORDER BY bought_count DESC, c.id DESC
+    LIMIT 12
+");
+$courseStmt->execute([$schoolId]);
+$courseRows = $courseStmt->fetchAll();
+$courseLabels = array_map(fn($r) => (string)$r['title'], $courseRows);
+$courseCounts = array_map(fn($r) => (int)$r['bought_count'], $courseRows);
+
+// 2. Daily purchases (last 14 days)
+$dailyStmt = $db->prepare("
+    SELECT DATE(ae.created_at) AS d, COUNT(*) AS cnt
+    FROM aiverse_enrollments ae
+    JOIN aiverse_courses c ON c.id = ae.course_id
+    WHERE c.school_id = ? AND ae.status != 'cancelled' AND ae.created_at >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
+    GROUP BY DATE(ae.created_at)
+    ORDER BY d ASC
+");
+$dailyStmt->execute([$schoolId]);
+$dailyMap = [];
+foreach ($dailyStmt->fetchAll() as $dr) {
+    $dailyMap[(string)$dr['d']] = (int)$dr['cnt'];
+}
+$dailyLabels = [];
+$dailyCounts = [];
+for ($i = 13; $i >= 0; $i--) {
+    $dKey = date('Y-m-d', strtotime("-{$i} days"));
+    $dailyLabels[] = date('d M', strtotime($dKey));
+    $dailyCounts[] = $dailyMap[$dKey] ?? 0;
+}
+
+// 3. Purchases by time slot
+$slotMap = array_fill_keys(Aiverse::TIME_SLOTS, 0);
+$slotStmt = $db->prepare("
+    SELECT ae.batch_slot
+    FROM aiverse_enrollments ae
+    JOIN aiverse_courses c ON c.id = ae.course_id
+    WHERE c.school_id = ? AND ae.status != 'cancelled' AND ae.batch_slot IS NOT NULL
+");
+$slotStmt->execute([$schoolId]);
+foreach ($slotStmt->fetchAll(\PDO::FETCH_COLUMN) as $bs) {
+    foreach (Aiverse::TIME_SLOTS as $sl) {
+        if (str_starts_with((string)$bs, $sl)) {
+            $slotMap[$sl]++;
+            break;
+        }
+    }
+}
+$slotLabels = array_map(fn($s) => explode(' – ', $s)[0], array_keys($slotMap));
+$slotCounts = array_values($slotMap);
+
+// 4. Recent purchases
+$recentStmt = $db->prepare("
+    SELECT COALESCE(s.full_name, u.email) AS student_name, u.email, c.title AS course_title,
+           ae.batch_slot, COALESCE(f.amount, c.fee) AS amount_paid, ae.created_at
+    FROM aiverse_enrollments ae
+    JOIN aiverse_courses c ON c.id = ae.course_id
+    JOIN users u ON u.id = ae.student_user_id
+    LEFT JOIN students s ON s.user_id = u.id
+    LEFT JOIN fees f ON f.id = ae.fee_id
+    WHERE c.school_id = ? AND ae.status != 'cancelled'
+    ORDER BY ae.created_at DESC
+    LIMIT 15
+");
+$recentStmt->execute([$schoolId]);
+$recentPurchases = $recentStmt->fetchAll();
+
+$pageTitle = 'QuizWiz Admin — Sales & Enrollments';
+require VIEW_PATH . '/layouts/header.php';
+?>
+<div class="admin-shell">
+    <?php require VIEW_PATH . '/school/_sidebar.php'; ?>
+    <div>
+        <div class="dashboard-header" style="align-items:center;">
+            <div>
+                <span class="kicker">🏆 QUIZWIZ ADMIN</span>
+                <h1 style="margin-top:2px;">Course Purchases &amp; Analytics</h1>
+                <p class="muted" style="margin-top:4px;">Live enrollment counts, revenue, and 6 AM – 11 PM time-slot distribution.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/school/courses" class="btn btn-sm btn-primary">📚 Manage Courses</a>
+                <a href="/school/results" class="btn btn-sm btn-outline-primary">🏆 Results</a>
+            </div>
+        </div>
+
+        <div class="grid grid-4">
+            <div class="stat"><span class="ico">🛒</span><span class="n"><?= (int)$summary['total_purchases'] ?></span><span class="l">Total Purchases</span></div>
+            <div class="stat" style="border-left-color:#16A34A"><span class="ico">💰</span><span class="n">₹<?= number_format((float)$summary['total_revenue'], 0) ?></span><span class="l">Total Revenue</span></div>
+            <div class="stat" style="border-left-color:#2563EB"><span class="ico">👩‍🎓</span><span class="n"><?= $totalStudents ?></span><span class="l">Registered Students</span></div>
+            <div class="stat" style="border-left-color:#7C2D5C"><span class="ico">📚</span><span class="n"><?= $totalCourses ?></span><span class="l">Published Courses</span></div>
+        </div>
+
+        <div class="grid grid-2 mt-3">
+            <div class="chart-card">
+                <h3>📊 Students Bought per Course</h3>
+                <p class="chart-sub">Total active enrollments by course.</p>
+                <div class="chart-wrap">
+                    <canvas id="qw-chart-courses"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <h3>📈 Daily Purchases (Last 14 Days)</h3>
+                <p class="chart-sub">New enrollments per day.</p>
+                <div class="chart-wrap">
+                    <canvas id="qw-chart-daily"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-card mt-3">
+            <h3>🕒 Students by Time Slot (6 AM – 11 PM)</h3>
+            <p class="chart-sub">Distribution of enrolled students across hourly slots (50 max per batch).</p>
+            <div class="chart-wrap" style="height:240px;">
+                <canvas id="qw-chart-slots"></canvas>
+            </div>
+        </div>
+
+        <div class="card mt-3" style="padding:18px;">
+            <h3 style="margin:0 0 12px;">🧾 Recent Course Purchases</h3>
+            <?php if (empty($recentPurchases)): ?>
+                <p class="muted" style="margin:0;">No course purchases yet.</p>
+            <?php else: ?>
+                <div style="overflow-x:auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Course</th>
+                                <th>Time Slot</th>
+                                <th>Amount</th>
+                                <th>Purchased</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($recentPurchases as $rp): ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= Helper::e($rp['student_name']) ?></strong>
+                                        <div class="muted" style="font-size:11.5px;"><?= Helper::e($rp['email']) ?></div>
+                                    </td>
+                                    <td><?= Helper::e($rp['course_title']) ?></td>
+                                    <td><span class="badge" style="background:#EEF2FF; color:#3730A3;"><?= Helper::e(explode(' (Batch', (string)($rp['batch_slot'] ?: 'Not set'))[0]) ?></span></td>
+                                    <td><strong><?= (float)$rp['amount_paid'] > 0 ? '₹' . number_format((float)$rp['amount_paid'], 2) : 'FREE' ?></strong></td>
+                                    <td class="muted" style="font-size:12px;"><?= date('d M Y, h:i A', strtotime((string)$rp['created_at'])) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    if (typeof Chart === 'undefined') return;
+    new Chart(document.getElementById('qw-chart-courses'), {
+        type: 'bar',
+        data: {
+            labels: <?= json_encode($courseLabels) ?>,
+            datasets: [{ label: 'Students Bought', data: <?= json_encode($courseCounts) ?>, backgroundColor: '#FF7A18', borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+    new Chart(document.getElementById('qw-chart-daily'), {
+        type: 'line',
+        data: {
+            labels: <?= json_encode($dailyLabels) ?>,
+            datasets: [{ label: 'Purchases', data: <?= json_encode($dailyCounts) ?>, borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.14)', fill: true, tension: 0.3 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+    new Chart(document.getElementById('qw-chart-slots'), {
+        type: 'bar',
+        data: {
+            labels: <?= json_encode($slotLabels) ?>,
+            datasets: [{ label: 'Students', data: <?= json_encode($slotCounts) ?>, backgroundColor: '#16A34A', borderRadius: 4 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+})();
+</script>
+<?php require VIEW_PATH . '/layouts/footer.php'; ?>

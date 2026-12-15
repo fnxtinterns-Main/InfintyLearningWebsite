@@ -14,6 +14,10 @@ if (School::isAiverse($schoolId)) {
     require VIEW_PATH . '/aiverse/admin_dashboard.php';
     return;
 }
+if (School::isQuizWiz($schoolId)) {
+    require VIEW_PATH . '/quizwiz/admin_dashboard.php';
+    return;
+}
 
 $stats           = School::stats($schoolId);
 $userSplit       = Analytics::schoolUserSplit($schoolId);

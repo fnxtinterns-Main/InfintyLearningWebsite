@@ -190,11 +190,29 @@ require VIEW_PATH . '/layouts/header.php';
                         $lb = $courseLeaderboards[$cid] ?? [];
                     ?>
                     <div class="card" style="padding:20px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
                             <h3 style="margin:0; font-size:18px;"><?= Helper::e($en['course_title']) ?></h3>
-                            <?php if (!empty($en['batch_slot'])): ?>
-                                <span class="badge" style="background:#EEF2FF; color:#3730A3; font-weight:700;">🎫 <?= Helper::e($en['batch_slot']) ?> · Play anytime</span>
-                            <?php endif; ?>
+                            <?php
+                                $dashSlotCounts = Aiverse::slotCountsForCourse($cid);
+                                $currSlot = (string)($en['batch_slot'] ?? '');
+                                $currSlotBase = $currSlot !== '' ? explode(' (Batch', $currSlot)[0] : '';
+                            ?>
+                            <form method="post" action="/aiverse/enroll" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0;">
+                                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                <input type="hidden" name="action" value="update_slot">
+                                <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                <span class="muted" style="font-size:12px; font-weight:700;">🕒 Test Slot:</span>
+                                <select name="batch_slot" class="form-control" style="font-size:12px; padding:4px 8px; width:auto;">
+                                    <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                        <?php
+                                            $isCur = ($currSlotBase === $sl);
+                                            $isFull = !$isCur && (($dashSlotCounts[$sl] ?? 0) >= 50);
+                                        ?>
+                                        <option value="<?= Helper::e($sl) ?>"<?= $isCur ? ' selected' : '' ?><?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-xs btn-outline-primary">Save Slot</button>
+                            </form>
                         </div>
                         <div class="grid grid-2" style="gap:18px; align-items:start;">
                             <div>

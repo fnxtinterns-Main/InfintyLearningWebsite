@@ -25,13 +25,20 @@ $courses = array_values(array_filter($courses, static function ($c) use ($todayD
     return empty($c['active_until']) || $c['active_until'] >= $todayDate;
 }));
 $enrolledIds = [];
+$enrolledSlotMap = [];
 if ($user) {
     try {
-        $st = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ?");
+        $st = $db->prepare("SELECT course_id, batch_slot FROM aiverse_enrollments WHERE student_user_id = ? AND status != 'cancelled'");
         $st->execute([(int)$user['id']]);
-        $enrolledIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        foreach ($st->fetchAll() as $er) {
+            $ecid = (int)$er['course_id'];
+            $enrolledIds[] = $ecid;
+            $enrolledSlotMap[$ecid] = (string)($er['batch_slot'] ?? '');
+        }
     } catch (\Throwable $e) {}
 }
+$flashSuccess = Session::flash('success');
+$flashError   = Session::flash('error');
 
 $pageTitle = 'QuizWiz Store — Infinity Learning';
 $focusCourseId = (int)($_GET['course'] ?? 0);
@@ -83,6 +90,12 @@ require VIEW_PATH . '/layouts/header.php';
 
 <section class="section-sm">
     <div class="container">
+        <?php if (!empty($flashSuccess)): ?>
+            <div class="alert alert-success" style="margin-bottom:16px;"><?= Helper::e($flashSuccess) ?></div>
+        <?php endif; ?>
+        <?php if (!empty($flashError)): ?>
+            <div class="alert alert-error" style="margin-bottom:16px;"><?= Helper::e($flashError) ?></div>
+        <?php endif; ?>
         <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
             <input type="text" id="courseSearch" class="form-control" placeholder="Search QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
             <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> active courses</div>
@@ -106,7 +119,10 @@ require VIEW_PATH . '/layouts/header.php';
                     ?>
                     <div id="course-card-<?= $cid ?>" class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:16px; transition:transform .18s ease, box-shadow .18s ease;<?= $isHighlighted ? ' border:2px solid #FF7A18; box-shadow:0 12px 28px rgba(255,122,24,0.22);' : ' box-shadow:0 4px 18px rgba(15,23,42,0.06);' ?>">
                         <?php if ($thumb): ?>
-                            <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:185px; object-fit:cover; display:block;">
+                            <div onclick="openPosterModal('<?= Helper::e($thumb) ?>', <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>)" title="Click to view full poster" style="position:relative; width:100%; height:200px; background:#FFF8EB; cursor:zoom-in; overflow:hidden; border-bottom:1px solid var(--il-border);">
+                                <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:100%; object-fit:contain; display:block; transition:transform .2s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
+                                <span style="position:absolute; right:8px; bottom:8px; background:rgba(15,23,42,0.72); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px;">🔍 View Poster</span>
+                            </div>
                         <?php else: ?>
                             <div style="height:86px; background:linear-gradient(135deg,#FF7A18,#F59E0B); display:flex; align-items:center; justify-content:space-between; padding:0 18px; color:#fff;">
                                 <span style="font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:0.04em;"><?= Helper::e($c['category'] ?? 'QuizWiz') ?></span>
@@ -127,21 +143,44 @@ require VIEW_PATH . '/layouts/header.php';
                                 <div style="margin-bottom:6px;"><span class="badge" style="background:#ECFDF5; color:#065F46; font-weight:700;">🏆 <?= Helper::e($c['prize_info']) ?></span></div>
                             <?php endif; ?>
                             <p class="muted" style="font-size:13px; margin:0 0 12px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
-                            <?php if ($user && !$isEnrolled): ?>
-                                <?php $slotCounts = Aiverse::slotCountsForCourse($cid); ?>
-                                <div style="margin-bottom:12px;">
-                                    <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Choose Preferred Time Slot (50/batch)</label>
-                                    <select id="slotSelect_<?= $cid ?>" class="form-control" style="font-size:12.5px; padding:6px 8px;">
-                                        <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
-                                            <?php
-                                                $sc = $slotCounts[$sl] ?? 0;
-                                                $bNum = (int)floor($sc / 50) + 1;
-                                                $inBatch = $sc % 50;
-                                            ?>
-                                            <option value="<?= Helper::e($sl) ?>"><?= Helper::e($sl) ?> (Batch <?= $bNum ?> · <?= $inBatch ?>/50)</option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
+                            <?php if ($user): ?>
+                                <?php
+                                    $slotCounts = Aiverse::slotCountsForCourse($cid);
+                                    $currentSlot = $enrolledSlotMap[$cid] ?? '';
+                                    $currentSlotBase = $currentSlot !== '' ? explode(' (Batch', $currentSlot)[0] : '';
+                                    $defaultSelected = false;
+                                ?>
+                                <?php if (!$isEnrolled): ?>
+                                    <div style="margin-bottom:12px;">
+                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Choose Preferred Time Slot</label>
+                                        <select id="slotSelect_<?= $cid ?>" class="form-control" style="font-size:12.5px; padding:6px 8px;">
+                                            <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                                <?php $isFull = (($slotCounts[$sl] ?? 0) >= 50); ?>
+                                                <?php $sel = (!$isFull && !$defaultSelected) ? ($defaultSelected = true) : false; ?>
+                                                <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : ($sel ? ' selected' : '') ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php else: ?>
+                                    <form method="post" action="/aiverse/enroll" style="margin-bottom:12px;">
+                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                        <input type="hidden" name="action" value="update_slot">
+                                        <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Your Test Time Slot</label>
+                                        <div style="display:flex; gap:6px; align-items:center;">
+                                            <select name="batch_slot" class="form-control" style="font-size:12px; padding:5px 8px; flex:1;">
+                                                <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                                    <?php
+                                                        $isCurrent = ($currentSlotBase === $sl);
+                                                        $isFull = !$isCurrent && (($slotCounts[$sl] ?? 0) >= 50);
+                                                    ?>
+                                                    <option value="<?= Helper::e($sl) ?>"<?= $isCurrent ? ' selected' : '' ?><?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn btn-xs btn-outline-primary">Save</button>
+                                        </div>
+                                    </form>
+                                <?php endif; ?>
                             <?php endif; ?>
                             <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--il-border); padding-top:12px;">
                                 <div>
@@ -182,8 +221,25 @@ require VIEW_PATH . '/layouts/header.php';
 
 <?php require VIEW_PATH . '/quizwiz/_share_modal.php'; ?>
 
+<div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.82); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+    <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.4);">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #E2E8F0;">
+            <strong id="qwPosterTitle" style="font-size:15px;">Course Poster</strong>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwPosterModal').style.display='none'">✕ Close</button>
+        </div>
+        <div style="background:#0F172A; display:flex; align-items:center; justify-content:center; max-height:80vh; overflow:auto;">
+            <img id="qwPosterImg" src="" alt="Poster" style="max-width:100%; max-height:78vh; object-fit:contain; display:block;">
+        </div>
+    </div>
+</div>
+
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+function openPosterModal(src, title) {
+    document.getElementById('qwPosterImg').src = src;
+    document.getElementById('qwPosterTitle').textContent = title || 'Course Poster';
+    document.getElementById('qwPosterModal').style.display = 'flex';
+}
 <?php if (!empty($_GET['course'])): ?>
 document.addEventListener('DOMContentLoaded', () => {
     const el = document.getElementById('course-card-<?= (int)$_GET['course'] ?>');

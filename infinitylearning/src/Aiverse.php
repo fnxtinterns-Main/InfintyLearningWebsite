@@ -47,6 +47,32 @@ final class Aiverse
         return $counts;
     }
 
+    /** Allow an enrolled student to select or change their preferred time slot (max 50 per slot). */
+    public static function updateEnrollmentSlot(int $studentUserId, int $courseId, string $chosenSlot): string
+    {
+        self::ensureSchema();
+        if (!in_array($chosenSlot, self::TIME_SLOTS, true)) {
+            throw new \RuntimeException('Invalid time slot selected.');
+        }
+        $db = Database::connect();
+        $chk = $db->prepare("SELECT id, batch_slot FROM `aiverse_enrollments` WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");
+        $chk->execute([$studentUserId, $courseId]);
+        $existing = $chk->fetch();
+        if (!$existing) {
+            throw new \RuntimeException('Active enrollment not found for this course.');
+        }
+        if (!empty($existing['batch_slot']) && str_starts_with((string)$existing['batch_slot'], $chosenSlot)) {
+            return (string)$existing['batch_slot'];
+        }
+        $counts = self::slotCountsForCourse($courseId);
+        if (($counts[$chosenSlot] ?? 0) >= 50) {
+            throw new \RuntimeException('Selected time slot (' . $chosenSlot . ') is full. Please pick another slot.');
+        }
+        $batchSlot = $chosenSlot . ' (Batch 1)';
+        $db->prepare("UPDATE `aiverse_enrollments` SET batch_slot = ? WHERE id = ?")->execute([$batchSlot, (int)$existing['id']]);
+        return $batchSlot;
+    }
+
     public static function ensureSchema(): void
     {
         if (self::$bootstrapped) return;
@@ -956,10 +982,22 @@ final class Aiverse
         ], $studentUserId);
 
         // Fixed 50-student batches per chosen time slot (6 AM - 11 PM)
-        $slot = ($chosenSlot && in_array($chosenSlot, self::TIME_SLOTS, true)) ? $chosenSlot : self::TIME_SLOTS[0];
-        $cntStmt = $db->prepare("SELECT COUNT(*) FROM `aiverse_enrollments` WHERE course_id = ? AND status != 'cancelled' AND batch_slot LIKE ?");
-        $cntStmt->execute([$courseId, $slot . '%']);
-        $slotCount = (int)$cntStmt->fetchColumn();
+        $counts = self::slotCountsForCourse($courseId);
+        if ($chosenSlot && in_array($chosenSlot, self::TIME_SLOTS, true)) {
+            if (($counts[$chosenSlot] ?? 0) >= 50) {
+                throw new \RuntimeException('Selected time slot (' . $chosenSlot . ') is full. Please choose another slot.');
+            }
+            $slot = $chosenSlot;
+        } else {
+            $slot = self::TIME_SLOTS[0];
+            foreach (self::TIME_SLOTS as $candidate) {
+                if (($counts[$candidate] ?? 0) < 50) {
+                    $slot = $candidate;
+                    break;
+                }
+            }
+        }
+        $slotCount = (int)($counts[$slot] ?? 0);
         $batchNum = (int)floor($slotCount / 50) + 1;
         $batchSlot = $slot . ' (Batch ' . $batchNum . ')';
 
