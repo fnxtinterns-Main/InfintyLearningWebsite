@@ -253,16 +253,12 @@ require VIEW_PATH . '/layouts/header.php';
                                     $defaultSelected = false;
                                 ?>
                                 <?php if (!$isEnrolled): ?>
-                                    <div style="margin-bottom:12px;">
-                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Choose Preferred Time Slot</label>
-                                        <select id="slotSelect_<?= $cid ?>" class="form-control" style="font-size:12.5px; padding:6px 8px;">
-                                            <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
-                                                <?php $isFull = (($slotCounts[$sl] ?? 0) >= 50); ?>
-                                                <?php $sel = (!$isFull && !$defaultSelected) ? ($defaultSelected = true) : false; ?>
-                                                <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : ($sel ? ' selected' : '') ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
+                                    <?php
+                                        $fullSlots = [];
+                                        foreach (Aiverse::TIME_SLOTS as $sl) {
+                                            if (($slotCounts[$sl] ?? 0) >= 50) $fullSlots[] = $sl;
+                                        }
+                                    ?>
                                 <?php elseif ($currentSlotBase === ''): ?>
                                     <form method="post" action="/aiverse/enroll" style="margin-bottom:12px;">
                                         <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
@@ -304,14 +300,16 @@ require VIEW_PATH . '/layouts/header.php';
                                     <?php elseif ($isEnrolled): ?>
                                         <a href="/dashboard" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;">Open Tests →</a>
                                     <?php elseif ($price <= 0): ?>
-                                        <form method="post" action="/aiverse/enroll" style="margin:0;" onsubmit="this.querySelector('[name=batch_slot]').value = document.getElementById('slotSelect_<?= $cid ?>')?.value || '';">
+                                        <form id="freeEnrollForm_<?= $cid ?>" method="post" action="/aiverse/enroll" style="margin:0;">
                                             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                             <input type="hidden" name="course_id" value="<?= $cid ?>">
                                             <input type="hidden" name="batch_slot" value="">
-                                            <button type="submit" class="btn btn-sm btn-success" style="white-space:nowrap;">Enroll Free</button>
+                                            <button type="button" class="btn btn-sm btn-success" style="white-space:nowrap;"
+                                                onclick="openSlotPickerModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, 'FREE', true, this, <?= htmlspecialchars(json_encode($fullSlots ?? []), ENT_QUOTES, 'UTF-8') ?>)">Enroll Free</button>
                                         </form>
                                     <?php else: ?>
-                                        <button type="button" class="btn btn-sm btn-primary" style="white-space:nowrap;" onclick="buyCourse(<?= $cid ?>, this)">Buy Now</button>
+                                        <button type="button" class="btn btn-sm btn-primary" style="white-space:nowrap;"
+                                            onclick="openSlotPickerModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode('₹' . number_format($price, 2)), ENT_QUOTES, 'UTF-8') ?>, false, this, <?= htmlspecialchars(json_encode($fullSlots ?? []), ENT_QUOTES, 'UTF-8') ?>)">Buy Now</button>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -324,6 +322,31 @@ require VIEW_PATH . '/layouts/header.php';
 </section>
 
 <?php require VIEW_PATH . '/quizwiz/_share_modal.php'; ?>
+
+<div id="qwSlotModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.82); z-index:99999; align-items:center; justify-content:center; padding:18px;">
+    <div style="background:#fff; color:#0F172A; border-radius:16px; max-width:460px; width:100%; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.4); z-index:100000;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:17px;">🕒 Select Your Competition Time Slot</h3>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwSlotModal').style.display='none'">✕</button>
+        </div>
+        <div id="qwSlotCourseInfo" style="font-size:13.5px; font-weight:700; color:#FF7A18; margin-bottom:10px;"></div>
+        <div style="background:#FFF7ED; border:1px solid #FED7AA; color:#9A3412; border-radius:10px; padding:10px 12px; font-size:12.5px; line-height:1.45; margin-bottom:14px;">
+            ⚠️ You can <strong>only play during your selected 1-hour slot</strong>. Changing slots after purchase requires Admin approval.
+        </div>
+        <label class="label" style="font-size:12.5px; font-weight:700; display:block; margin-bottom:6px;">Choose Time Slot (6:00 AM – 11:00 PM) *</label>
+        <select id="qwModalSlotSelect" class="form-control" style="width:100%; padding:10px; font-size:13.5px; margin-bottom:14px;">
+            <option value="">— Select your preferred time slot —</option>
+            <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                <option value="<?= Helper::e($sl) ?>"><?= Helper::e($sl) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <div id="qwSlotError" style="display:none; color:#DC2626; font-size:12.5px; font-weight:600; margin-bottom:10px;"></div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('qwSlotModal').style.display='none'">Cancel</button>
+            <button type="button" id="qwSlotConfirmBtn" class="btn btn-sm btn-primary" onclick="confirmSlotAndProceed()">Confirm Slot &amp; Proceed →</button>
+        </div>
+    </div>
+</div>
 
 <div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:99999; align-items:center; justify-content:center; padding:20px;">
     <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); z-index:100000;">
@@ -358,9 +381,51 @@ function filterCourses() {
         card.style.display = card.dataset.title.includes(q) ? 'flex' : 'none';
     });
 }
-async function buyCourse(courseId, btn) {
-    const slotEl = document.getElementById('slotSelect_' + courseId);
-    const chosenSlot = slotEl ? slotEl.value : '';
+let qwPendingPurchase = null;
+function openSlotPickerModal(courseId, title, priceLabel, isFree, triggerBtn, fullSlots) {
+    const modal = document.getElementById('qwSlotModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    qwPendingPurchase = { courseId, isFree, triggerBtn };
+    document.getElementById('qwSlotCourseInfo').textContent = title + ' · ' + priceLabel;
+    const errEl = document.getElementById('qwSlotError');
+    errEl.style.display = 'none';
+    const sel = document.getElementById('qwModalSlotSelect');
+    sel.value = '';
+    const fullSet = new Set(Array.isArray(fullSlots) ? fullSlots : []);
+    Array.from(sel.options).forEach(opt => {
+        if (!opt.value) return;
+        const isFull = fullSet.has(opt.value);
+        opt.disabled = isFull;
+        opt.textContent = opt.value + (isFull ? ' (Full)' : '');
+        opt.style.color = isFull ? '#94A3B8' : '';
+        opt.style.backgroundColor = isFull ? '#F1F5F9' : '';
+    });
+    modal.style.display = 'flex';
+}
+function confirmSlotAndProceed() {
+    if (!qwPendingPurchase) return;
+    const sel = document.getElementById('qwModalSlotSelect');
+    const errEl = document.getElementById('qwSlotError');
+    const chosenSlot = sel.value;
+    if (!chosenSlot) {
+        errEl.textContent = 'Please select a time slot before proceeding.';
+        errEl.style.display = 'block';
+        return;
+    }
+    const { courseId, isFree, triggerBtn } = qwPendingPurchase;
+    document.getElementById('qwSlotModal').style.display = 'none';
+    if (isFree) {
+        const form = document.getElementById('freeEnrollForm_' + courseId);
+        if (form) {
+            form.querySelector('[name=batch_slot]').value = chosenSlot;
+            form.submit();
+        }
+    } else {
+        buyCourse(courseId, triggerBtn, chosenSlot);
+    }
+}
+async function buyCourse(courseId, btn, preselectedSlot) {
+    const chosenSlot = preselectedSlot || '';
     const orig = btn.innerText;
     btn.disabled = true;
     btn.innerText = 'Starting...';
