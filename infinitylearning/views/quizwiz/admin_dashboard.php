@@ -5,7 +5,7 @@ use App\Helper;
 
 $db = Database::connect();
 Aiverse::ensureSchema();
-\App\FeeManagement::ensureSchema();
+\App\FeeManagement::ensureTable();
 
 $totalStudents = (int)$db->query("SELECT COUNT(*) FROM users WHERE school_id = " . (int)$schoolId . " AND role = 'student'")->fetchColumn();
 $totalCourses  = (int)$db->query("SELECT COUNT(*) FROM aiverse_courses WHERE school_id = " . (int)$schoolId . " AND status = 'published'")->fetchColumn();
