@@ -15,7 +15,10 @@
 </div>
 <script>
 function openShareModal(courseId, title, prize) {
-    const url = window.location.origin + '/quizwiz/courses?course=' + courseId;
+    const isProd = /(^|\.)infintylearning\.net$/i.test(window.location.hostname);
+    const url = isProd
+        ? 'https://quizwiz.infintylearning.net/?course=' + courseId
+        : window.location.origin + '/quizwiz/courses?course=' + courseId;
     const prizeText = prize ? ` Prizes: ${prize}!` : '';
     const msg = `🏆 To play & compete in the QUIZWIZ competition ("${title}"), register and enroll now! Beat the timer, climb the leaderboard, and win exciting prizes!${prizeText}\n👉 ${url}`;
     document.getElementById('qwShareMsg').value = msg;

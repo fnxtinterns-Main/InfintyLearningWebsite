@@ -65,6 +65,29 @@ Session::start();
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 $uri = parse_url($requestUri, PHP_URL_PATH) ?: '/';
 $uri = rtrim($uri, '/') ?: '/';
+$host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$qs = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+
+// Redirect legacy main-domain /quizwiz/* and /futurenxt/* GET URLs to dedicated subdomains
+if (($host === 'infintylearning.net' || $host === 'www.infintylearning.net') && ($method === 'GET' || $method === 'HEAD')) {
+    if ($uri === '/quizwiz' || $uri === '/quizwiz/courses' || $uri === '/quizwiz/store') {
+        header('Location: https://quizwiz.infintylearning.net/' . $qs, true, 301);
+        exit;
+    }
+    if (str_starts_with($uri, '/quizwiz/')) {
+        header('Location: https://quizwiz.infintylearning.net' . substr($uri, 8) . $qs, true, 301);
+        exit;
+    }
+    if ($uri === '/futurenxt') {
+        header('Location: https://futurenxt.infintylearning.net/' . $qs, true, 301);
+        exit;
+    }
+    if (str_starts_with($uri, '/futurenxt/')) {
+        header('Location: https://futurenxt.infintylearning.net' . substr($uri, 10) . $qs, true, 301);
+        exit;
+    }
+}
 
 $routes = [
        // Public
@@ -259,6 +282,34 @@ $routes = [
     '/futurenxt/announcements'      => '/views/futurenxt/notices/index.php',
     '/futurenxt/profile'            => '/views/futurenxt/profile.php',
 ];
+
+// ---- Subdomain route overrides ----
+if ($host === 'quizwiz.infintylearning.net') {
+    $routes = array_merge($routes, [
+        '/'            => '/views/quizwiz/store.php',
+        '/courses'     => '/views/quizwiz/store.php',
+        '/store'       => '/views/quizwiz/store.php',
+        '/daily-quiz'  => '/views/quizwiz/daily_quiz.php',
+        '/puzzles'     => '/views/quizwiz/puzzles.php',
+        '/upload-quiz' => '/views/quizwiz/course_quiz_upload.php',
+    ]);
+} elseif ($host === 'futurenxt.infintylearning.net') {
+    $routes = array_merge($routes, [
+        '/'                 => '/views/futurenxt/dashboard.php',
+        '/login'            => '/views/futurenxt/auth/login.php',
+        '/dashboard'        => '/views/futurenxt/dashboard.php',
+        '/employees'        => '/views/futurenxt/employees/index.php',
+        '/employees/view'   => '/views/futurenxt/employees/detail.php',
+        '/employees/detail' => '/views/futurenxt/employees/detail.php',
+        '/tasks'            => '/views/futurenxt/tasks/index.php',
+        '/daily-updates'    => '/views/futurenxt/daily_updates/index.php',
+        '/leaves'           => '/views/futurenxt/leaves/index.php',
+        '/wfh'              => '/views/futurenxt/wfh/index.php',
+        '/notices'          => '/views/futurenxt/notices/index.php',
+        '/announcements'    => '/views/futurenxt/notices/index.php',
+        '/profile'          => '/views/futurenxt/profile.php',
+    ]);
+}
 
 // ---- Route to view file ----
 if (isset($routes[$uri]) && file_exists(APP_ROOT . $routes[$uri])) {

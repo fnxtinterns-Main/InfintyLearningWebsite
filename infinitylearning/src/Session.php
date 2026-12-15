@@ -27,10 +27,16 @@ final class Session
                     || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
                     || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 
+        $host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
+        $cookieDomain = ($host === 'infintylearning.net' || str_ends_with($host, '.infintylearning.net'))
+            ? '.infintylearning.net'
+            : '';
+
         session_name($config['session']['name'] ?? 'il_session');
         session_set_cookie_params([
             'lifetime' => (int)($config['session']['lifetime'] ?? 2592000),
             'path'     => '/',
+            'domain'   => $cookieDomain,
             'httponly' => true,
             'secure'   => $isSecure,
             'samesite' => 'Lax',

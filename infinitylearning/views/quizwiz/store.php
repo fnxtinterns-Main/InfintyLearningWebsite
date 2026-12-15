@@ -43,9 +43,11 @@ if ($focusCourseId > 0) {
             $prizeLine = !empty($fc['prize_info']) ? ' Prizes: ' . $fc['prize_info'] . '.' : '';
             $ogDescription = 'To play & compete in the QUIZWIZ competition, register and enroll now!' . $prizeLine . ' ' . ($fc['tagline'] ?: '');
             $baseUrl = defined('APP_URL') ? rtrim((string)APP_URL, '/') : 'https://infintylearning.net';
-            $ogUrl = $baseUrl . '/quizwiz/courses?course=' . $focusCourseId;
+            $isProdDomain = str_contains($baseUrl, 'infintylearning.net');
+            $qwBaseUrl = $isProdDomain ? 'https://quizwiz.infintylearning.net' : $baseUrl;
+            $ogUrl = $qwBaseUrl . ($isProdDomain ? '/?course=' : '/quizwiz/courses?course=') . $focusCourseId;
             if (!empty($fc['thumbnail_url'])) {
-                $ogImage = $baseUrl . $fc['thumbnail_url'];
+                $ogImage = $qwBaseUrl . $fc['thumbnail_url'];
             }
             break;
         }

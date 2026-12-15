@@ -136,7 +136,7 @@ final class EmailNotifier
 
             $subject = "Welcome to FutureNxt Technologies — Official Portal Access & Credentials";
 
-            $loginUrl = "https://infintylearning.net/futurenxt/login";
+            $loginUrl = "https://futurenxt.infintylearning.net/login";
             $roleName = ucfirst(str_replace('_', ' ', (string)($partner['role'] ?? 'Partner')));
 
             $html = "
@@ -165,7 +165,7 @@ final class EmailNotifier
                             <tr>
                                 <td style=\"padding:7px 0; color:#6B7280; width:140px; font-weight:600;\">Portal URL:</td>
                                 <td style=\"padding:7px 0;\">
-                                    <a href=\"{$loginUrl}\" style=\"color:#FF7A18; font-weight:700; text-decoration:none;\">https://infintylearning.net/futurenxt/login</a>
+                                    <a href=\"{$loginUrl}\" style=\"color:#FF7A18; font-weight:700; text-decoration:none;\">https://futurenxt.infintylearning.net/login</a>
                                 </td>
                             </tr>
                             <tr>
@@ -385,7 +385,7 @@ final class EmailNotifier
                             Please complete deliverables and upload your documentation PDF directly on the portal to submit for management review.
                         </p>
                         <div style=\"margin-top:20px;\">
-                            <a href=\"https://infintylearning.net/futurenxt/tasks\" style=\"display:inline-block; background:#FF7A18; color:#FFFFFF; padding:10px 20px; border-radius:8px; text-decoration:none; font-weight:700; font-size:13.5px;\">
+                            <a href=\"https://futurenxt.infintylearning.net/tasks\" style=\"display:inline-block; background:#FF7A18; color:#FFFFFF; padding:10px 20px; border-radius:8px; text-decoration:none; font-weight:700; font-size:13.5px;\">
                                 Open Task &amp; Submit PDF →
                             </a>
                         </div>
@@ -494,7 +494,7 @@ final class EmailNotifier
             }
 
             $subject = "FutureNxt Security Alert: Your Account Password Has Been Updated";
-            $loginUrl = "https://infintylearning.net/futurenxt/login";
+            $loginUrl = "https://futurenxt.infintylearning.net/login";
             $nowIst = date('d M Y, h:i A') . ' IST';
 
             $html = "
@@ -567,7 +567,7 @@ final class EmailNotifier
 
             $priorityBadge = ucfirst(strtolower((string)($task['priority'] ?? 'medium')));
             $subject = "Task Assigned: [{$task['task_code']}] {$task['title']} ({$priorityBadge} Priority)";
-            $taskUrl = "https://infintylearning.net/futurenxt/tasks";
+            $taskUrl = "https://futurenxt.infintylearning.net/tasks";
 
             $assigneeIds = array_values(array_unique(array_filter(array_map('intval', $assigneeIds))));
             if (empty($assigneeIds)) return 0;
@@ -665,7 +665,7 @@ final class EmailNotifier
             $isApproved = ($status === 'approved');
             $statusLabel = $isApproved ? 'Approved ✓' : 'Revision Needed ⚠️';
             $subject = "Task Update: [{$task['task_code']}] {$task['title']} — {$statusLabel}";
-            $taskUrl = "https://infintylearning.net/futurenxt/tasks";
+            $taskUrl = "https://futurenxt.infintylearning.net/tasks";
 
             // Find all assignees
             $aStmt = $db->prepare("
