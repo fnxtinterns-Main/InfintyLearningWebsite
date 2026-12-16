@@ -152,4 +152,14 @@ final class Helper
         $yearsElapsed = max(0, $currentYear - $createdYear);
         return $baseAge + $yearsElapsed;
     }
+
+    public static function quizWizUrl(string $path = '/'): string
+    {
+        $baseUrl = defined('APP_URL') ? rtrim((string)APP_URL, '/') : 'https://infintylearning.net';
+        $path = '/' . ltrim($path, '/');
+        if (str_contains($baseUrl, 'infintylearning.net')) {
+            return 'https://quizwiz.infintylearning.net' . $path;
+        }
+        return $baseUrl . ($path === '/' ? '/quizwiz/courses' : '/quizwiz' . $path);
+    }
 }

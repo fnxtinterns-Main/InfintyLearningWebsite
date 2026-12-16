@@ -365,11 +365,16 @@ final class Razorpay
                     }
                 } catch (\Throwable $e) {}
             } elseif ($courseId > 0 && $userId > 0) {
-                try {
-                    if (class_exists('\\App\\Aiverse')) {
-                        \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, !empty($meta['batch_slot']) ? (string)$meta['batch_slot'] : null);
+                if (class_exists('\\App\\Aiverse')) {
+                    $chosenSlot = !empty($meta['batch_slot']) ? (string)$meta['batch_slot'] : null;
+                    try {
+                        \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, $chosenSlot);
+                    } catch (\Throwable $e) {
+                        error_log("Razorpay enroll fallback for user {$userId}, course {$courseId}: " . $e->getMessage());
+                        // If chosen slot filled mid-checkout, assign next open slot so paid user is never left unenrolled
+                        \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, null);
                     }
-                } catch (\Throwable $e) {}
+                }
             }
 
             $db->commit();

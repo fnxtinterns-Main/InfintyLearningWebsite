@@ -155,8 +155,8 @@ class Auth {
     }
 
     private static function rememberSecret(): string {
-        $envKey = getenv('APP_KEY') ?: '';
-        return $envKey !== '' ? $envKey : hash('sha256', __DIR__ . '|bpsc_remember_secret');
+        $envKey = (string)(getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? ''));
+        return ($envKey !== '' && $envKey !== 'default-random-secret-key-32ch') ? $envKey : '';
     }
 
     private static function isHttps(): bool {
@@ -166,9 +166,11 @@ class Auth {
     }
 
     private static function setRememberCookie(array $user): void {
+        $secret = self::rememberSecret();
+        if ($secret === '') return;
         $exp = time() + (365 * 86400);
         $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . $exp . '|' . (string)($user['password_hash'] ?? '');
-        $sig = hash_hmac('sha256', $payload, self::rememberSecret());
+        $sig = hash_hmac('sha256', $payload, $secret);
         $val = base64_encode(json_encode(['id' => (int)$user['id'], 'email' => (string)$user['email'], 'exp' => $exp, 'sig' => $sig]));
         setcookie('bpsc_remember', $val, [
             'expires'  => $exp,
@@ -211,8 +213,12 @@ class Auth {
             if (in_array($status, ['suspended', 'declined', 'removed'], true)) {
                 return false;
             }
+            $secret = self::rememberSecret();
+            if ($secret === '') {
+                return false;
+            }
             $payload = (int)$user['id'] . '|' . strtolower((string)$user['email']) . '|' . (int)$tok['exp'] . '|' . (string)($user['password_hash'] ?? '');
-            $expected = hash_hmac('sha256', $payload, self::rememberSecret());
+            $expected = hash_hmac('sha256', $payload, $secret);
             if (!hash_equals($expected, (string)$tok['sig'])) {
                 return false;
             }

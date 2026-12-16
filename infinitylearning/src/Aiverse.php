@@ -61,8 +61,8 @@ final class Aiverse
         if (!$existing) {
             throw new \RuntimeException('Active enrollment not found for this course.');
         }
-        if (!empty($existing['batch_slot']) && str_starts_with((string)$existing['batch_slot'], $chosenSlot)) {
-            return (string)$existing['batch_slot'];
+        if (!empty($existing['batch_slot'])) {
+            throw new \RuntimeException('Your time slot is already allotted. Please submit a slot change request to Admin.');
         }
         $counts = self::slotCountsForCourse($courseId);
         if (($counts[$chosenSlot] ?? 0) >= 50) {

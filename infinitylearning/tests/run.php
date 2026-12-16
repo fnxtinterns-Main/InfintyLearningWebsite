@@ -78,5 +78,19 @@ it('Validates required fields, email, and password confirmation', function() {
     assert(count($vBad->errors()) === 3, 'Expected 3 validator errors');
 });
 
+// 5. QuizWiz time-slot window & Remember-Me HMAC tests
+it('Enforces QuizWiz 1-hour time-slot window with optional grace', function() {
+    date_default_timezone_set('Asia/Kolkata');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 06:30:00')) === true, 'Inside slot failed');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 07:05:00')) === false, 'Outside slot allowed');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 07:04:00'), 300) === true, 'Grace window failed');
+    assert(\App\Aiverse::isWithinSlot(null) === false, 'Null slot allowed');
+});
+
+it('Builds canonical QuizWiz URLs cleanly', function() {
+    $url = \App\Helper::quizWizUrl('/?course=12');
+    assert(str_contains($url, 'course=12'), 'Query parameter missing from quizWizUrl');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

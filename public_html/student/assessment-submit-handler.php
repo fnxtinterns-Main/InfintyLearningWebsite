@@ -28,6 +28,25 @@ $studentId = (int)$user['id'];
 $assessmentId = (int)($_POST['assessment_id'] ?? 0);
 $answers = $_POST['answers'] ?? [];
 
+$assessmentRow = AcademicAssessment::find($assessmentId);
+if ($assessmentRow && !empty($assessmentRow['course_id'])) {
+    $db = \App\Database::connect();
+    $cStmt = $db->prepare("SELECT fee, quiz_live_at FROM aiverse_courses WHERE id = ? LIMIT 1");
+    $cStmt->execute([(int)$assessmentRow['course_id']]);
+    $cRow = $cStmt->fetch();
+    if ($cRow && (float)$cRow['fee'] > 0 && !empty($cRow['quiz_live_at']) && strtotime($cRow['quiz_live_at']) > time()) {
+        Session::flash('error', '🔒 This quiz is not live yet.');
+        Helper::redirect('/dashboard');
+    }
+    $enStmt = $db->prepare("SELECT batch_slot FROM aiverse_enrollments WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");
+    $enStmt->execute([$studentId, (int)$assessmentRow['course_id']]);
+    $enRow = $enStmt->fetch();
+    if (!$enRow || !\App\Aiverse::isWithinSlot($enRow['batch_slot'] ?? null, null, 300)) {
+        Session::flash('error', '🕒 Submissions are only accepted during your allotted time slot.');
+        Helper::redirect('/dashboard');
+    }
+}
+
 // Process optional handwritten working photo uploads
 $attachments = [];
 if (!empty($_FILES['working_photos']['name']) && is_array($_FILES['working_photos']['name'])) {

@@ -83,6 +83,21 @@ if ($feeId > 0) {
         exit;
     }
 
+    $chosenSlot = trim((string)($data['batch_slot'] ?? ''));
+    if ($chosenSlot !== '') {
+        if (!in_array($chosenSlot, \App\Aiverse::TIME_SLOTS, true)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Invalid time slot selected.']);
+            exit;
+        }
+        $slotCounts = \App\Aiverse::slotCountsForCourse($courseId);
+        if (($slotCounts[$chosenSlot] ?? 0) >= 50) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'error' => 'Selected time slot (' . $chosenSlot . ') is now full. Please pick another slot.']);
+            exit;
+        }
+    }
+
     $amountToPay = \App\Aiverse::effectiveFee($course);
     $description = 'Course: ' . $course['title'];
     $receiptTag = 'crs_' . $courseId . '_' . time();

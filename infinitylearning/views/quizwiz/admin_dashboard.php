@@ -170,9 +170,11 @@ require VIEW_PATH . '/layouts/header.php';
                             </tr>
                         </thead>
                         <tbody>
+                            <?php $countsByCourse = []; ?>
                             <?php foreach ($pendingSlotRequests as $sr): ?>
                                 <?php
-                                    $reqCounts = Aiverse::slotCountsForCourse((int)$sr['course_id']);
+                                    $reqCid = (int)$sr['course_id'];
+                                    $reqCounts = $countsByCourse[$reqCid] ??= Aiverse::slotCountsForCourse($reqCid);
                                     $reqUsed = (int)($reqCounts[$sr['requested_slot']] ?? 0);
                                     $reqAvail = $reqUsed < 50;
                                 ?>

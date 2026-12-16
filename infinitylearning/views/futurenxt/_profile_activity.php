@@ -9,9 +9,9 @@ if (!$targetEmp || in_array($targetRole, ['ceo', 'admin'], true)) {
 }
 
 $targetEmpId = (int)$targetEmp['id'];
-$allEmpTasks = $profileEmpTasks ?? Task::listForEmployee($targetEmpId);
+$allEmpTasks = $profileEmpTasks ?? Task::listForEmployee($targetEmpId, ['limit' => 50]);
 $completedTasks = array_values(array_filter($allEmpTasks, static fn($t) => ($t['status'] ?? '') === 'approved'));
-$dailyUpdates = DailyUpdate::list(['employee_id' => $targetEmpId]);
+$dailyUpdates = DailyUpdate::list(['employee_id' => $targetEmpId, 'limit' => 50]);
 ?>
 <div class="fnx-grid-2" style="margin-top:24px; gap:20px; align-items:start;">
     <div class="fnx-card">
