@@ -229,8 +229,15 @@ header,
         box-sizing: border-box !important;
     }
     .user-dropdown, .notif-dropdown {
-        max-width: calc(100vw - 20px) !important;
-        right: 0 !important;
+        position: fixed !important;
+        top: 66px !important;
+        right: 12px !important;
+        left: auto !important;
+        width: min(290px, calc(100vw - 24px)) !important;
+        max-width: calc(100vw - 24px) !important;
+        max-height: calc(100vh - 84px) !important;
+        overflow-y: auto !important;
+        z-index: 10000 !important;
     }
 }
 @media (max-width: 480px) {
@@ -730,7 +737,18 @@ select option {
                         </div>
                     </div>
                     <div class="user-sep"></div>
-                    <?php if ($isAiverse): ?>
+                    <?php if ($isQuizWizSite): ?>
+                        <a class="user-item" href="/dashboard" role="menuitem"><span class="ico">📊</span> My Portal</a>
+                        <a class="user-item" href="/" role="menuitem"><span class="ico">🛒</span> Courses</a>
+                        <a class="user-item" href="/daily-quiz" role="menuitem"><span class="ico">⚡</span> Daily Quiz</a>
+                        <a class="user-item" href="/puzzles" role="menuitem"><span class="ico">🧩</span> Brain Puzzles</a>
+                        <?php if ($role === 'student'): ?>
+                            <a class="user-item" href="/my-certificates" role="menuitem"><span class="ico">🏅</span> My Certificates</a>
+                        <?php elseif ($role === 'admin'): ?>
+                            <a class="user-item" href="<?= Auth::isSchoolAdmin() ? '/school' : '/admin' ?>" role="menuitem"><span class="ico">⚙️</span> QuizWiz Admin</a>
+                        <?php endif; ?>
+                        <a class="user-item" href="/profile" role="menuitem"><span class="ico">👤</span> My Profile</a>
+                    <?php elseif ($isAiverse): ?>
                         <a class="user-item" href="/dashboard" role="menuitem"><span class="ico">🚀</span> AIverse Hub</a>
                         <a class="user-item" href="/dashboard#courses" role="menuitem"><span class="ico">🤖</span> My AI Courses</a>
                         <a class="user-item" href="/student/fees" role="menuitem"><span class="ico">💳</span> Course Fees & Receipts</a>
