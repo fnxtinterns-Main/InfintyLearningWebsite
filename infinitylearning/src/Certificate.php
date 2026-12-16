@@ -103,15 +103,15 @@ final class Certificate
             // Replace baked-in event title if a specific competition title is provided
             if (trim($eventTitle) !== '') {
                 $pdf->SetFillColor(254, 250, 238);
-                $pdf->Rect(40, 91.2, $W - 80, 9.8, 'F');
+                $pdf->Rect(40, 90.5, $W - 80, 11.5, 'F');
                 $pdf->SetTextColor(...self::NAVY);
                 $pdf->SetFont('Times', 'B', 15.5);
-                $pdf->SetXY(40, 92.4);
+                $pdf->SetXY(40, 92.2);
                 $pdf->Cell($W - 80, 7.5, mb_strtoupper(trim($eventTitle)), 0, 0, 'C');
             }
 
             // Student Name above first underline (x=144..227, line at y=122.8)
-            $pdf->SetTextColor(...self::NAVY);
+            $pdf->SetTextColor(0, 0, 0);
             $pdf->SetFont('Times', 'B', 13.5);
             $pdf->SetXY(144, 115.2);
             $pdf->Cell(83, 7, $studentName, 0, 0, 'L');
@@ -119,12 +119,14 @@ final class Certificate
             // Winner/Rank above second underline on podium template (line at y=132.1)
             if ($isPodium) {
                 $rankText = $rank ?: ($type === 'winner' ? '1st Place (Winner)' : '2nd Place (Runner-up)');
+                $pdf->SetTextColor(...self::NAVY);
                 $pdf->SetFont('Times', 'B', 13);
                 $pdf->SetXY(144, 124.5);
                 $pdf->Cell(83, 7, $rankText, 0, 0, 'L');
             }
 
             // Date of Completion (right of "Date of Completion:")
+            $pdf->SetTextColor(0, 0, 0);
             $pdf->SetFont('Times', 'B', 12.5);
             $pdf->SetXY(144, 134.8);
             $pdf->Cell(83, 7, $date, 0, 0, 'L');
