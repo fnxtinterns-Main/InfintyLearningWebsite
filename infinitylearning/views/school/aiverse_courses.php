@@ -188,11 +188,32 @@ require VIEW_PATH . '/layouts/header.php';
                                                     <input type="hidden" name="action" value="notify_live">
                                                     <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;" title="Notify enrolled players">🔔</button>
                                                 </form>
-                                                <form method="POST" action="/school/courses/notify" style="display:inline; margin:0;" onsubmit="return confirm('Issue certificates to Top 3 leaderboard winners for this course?');">
+                                                <?php
+                                                    $podiumUnlockAt = 0;
+                                                    try {
+                                                        $lpStmt = \App\Database::connect()->prepare("
+                                                            SELECT MAX(DATE(sub.submitted_at))
+                                                            FROM assessment_submissions sub
+                                                            JOIN academic_assessments aa ON aa.id = sub.assessment_id
+                                                            WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
+                                                        ");
+                                                        $lpStmt->execute([(int)$c['id']]);
+                                                        $lpDate = $lpStmt->fetchColumn();
+                                                        if ($lpDate) {
+                                                            $podiumUnlockAt = strtotime($lpDate . ' +1 day 09:00:00');
+                                                        }
+                                                        if (!empty($c['quiz_live_at'])) {
+                                                            $liveNext = strtotime(date('Y-m-d', strtotime((string)$c['quiz_live_at'])) . ' +1 day 09:00:00');
+                                                            $podiumUnlockAt = max($podiumUnlockAt, $liveNext);
+                                                        }
+                                                    } catch (\Throwable $e) {}
+                                                    $podiumLocked = ($podiumUnlockAt > time());
+                                                ?>
+                                                <form method="POST" action="/school/courses/notify" style="display:inline; margin:0;" onsubmit="return <?= $podiumLocked ? 'false' : "confirm('Issue Top-3 & participation certificates for this course?')" ?>;">
                                                     <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                                     <input type="hidden" name="course_id" value="<?= (int)$c['id'] ?>">
                                                     <input type="hidden" name="action" value="award_top3">
-                                                    <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;" title="Award Top 3 Certificates">🏆</button>
+                                                    <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;<?= $podiumLocked ? ' opacity:0.55; cursor:not-allowed;' : '' ?>"<?= $podiumLocked ? ' disabled' : '' ?> title="<?= $podiumLocked ? ('🔒 Unlocks ' . date('d M, h:i A', $podiumUnlockAt) . ' (9 AM next day)') : 'Award Top 3 & Participant Certificates' ?>"><?= $podiumLocked ? '🔒 🏆' : '🏆' ?></button>
                                                 </form>
                                             <?php endif; ?>
                                             <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)">

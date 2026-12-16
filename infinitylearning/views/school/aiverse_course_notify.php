@@ -65,20 +65,34 @@ if ($action === 'award_top3') {
     $lb = $db->prepare("
         SELECT sub.student_user_id,
                COALESCE(st.full_name, u.email) AS student_name,
-               ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score
+               ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score,
+               MAX(DATE(sub.submitted_at)) AS last_play_date
         FROM assessment_submissions sub
         JOIN academic_assessments aa ON aa.id = sub.assessment_id
         JOIN users u ON u.id = sub.student_user_id
         LEFT JOIN students st ON st.user_id = sub.student_user_id
         WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
         GROUP BY sub.student_user_id, student_name
-        ORDER BY total_score DESC
+        ORDER BY total_score DESC, MIN(sub.submitted_at) ASC
     ");
     $lb->execute([$courseId]);
     $participants = $lb->fetchAll();
 
     if (empty($participants)) {
         Session::flash('warning', 'No completed quiz submissions found for this course yet.');
+        Helper::redirect('/school/courses');
+    }
+
+    $latestPlayDate = max(array_column($participants, 'last_play_date'));
+    $unlockAt = strtotime($latestPlayDate . ' +1 day 09:00:00');
+    if (!empty($course['quiz_live_at'])) {
+        $liveNextDay = strtotime(date('Y-m-d', strtotime((string)$course['quiz_live_at'])) . ' +1 day 09:00:00');
+        if ($liveNextDay > $unlockAt) {
+            $unlockAt = $liveNextDay;
+        }
+    }
+    if (time() < $unlockAt) {
+        Session::flash('error', '🔒 Top-3 certificates are locked until ' . date('d M Y, h:i A', $unlockAt) . ' (9:00 AM next day) so all 6 AM – 11 PM slots finish fairly.');
         Helper::redirect('/school/courses');
     }
 
