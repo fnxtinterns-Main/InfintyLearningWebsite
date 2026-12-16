@@ -157,7 +157,7 @@ require __DIR__ . '/../layouts/header.php';
                                     <div style="font-weight:600; font-size:13px; color:var(--fnx-text);">
                                         <?= htmlspecialchars($emp['designation'] ?? ucfirst($emp['role'])) ?>
                                     </div>
-                                    <div style="font-size:11.5px; color:var(--fnx-muted);"><?= htmlspecialchars($emp['department'] ?? 'Operations') ?></div>
+                                    <div style="font-size:11.5px; color:var(--fnx-muted);"><?= htmlspecialchars($emp['department'] ?? 'Operations') ?> · Joined: <?= !empty($emp['date_of_joining']) ? date('d M Y', strtotime((string)$emp['date_of_joining'])) : '—' ?></div>
                                     <?php if (!empty($emp['manager_name'])): ?>
                                         <div style="font-size:11px; color:#2563EB; margin-top:3px; font-weight:600;">
                                             ↳ Reports to: <?= htmlspecialchars($emp['manager_name']) ?> (<?= htmlspecialchars($emp['manager_code']) ?>)
@@ -673,6 +673,10 @@ require __DIR__ . '/../layouts/header.php';
                         <label class="fnx-form-label">Highest Qualification</label>
                         <input type="text" id="editListQualification" name="highest_qualification" class="fnx-input">
                     </div>
+                    <div>
+                        <label class="fnx-form-label">Joining Date <?= \App\FutureNxt\Auth::role() !== 'admin' ? '<span style="font-weight:500;color:#6B7280;">(Admin only)</span>' : '' ?></label>
+                        <input type="date" id="editListDoj" name="date_of_joining" class="fnx-input"<?= \App\FutureNxt\Auth::role() !== 'admin' ? ' readonly style="background:#F3F4F6;cursor:not-allowed;"' : '' ?>>
+                    </div>
                     <div style="grid-column: 1 / -1;">
                         <label class="fnx-form-label">Profile / Passport Photo (Upload to Change)</label>
                         <input type="file" name="photo" class="fnx-input" accept="image/png,image/jpeg,image/jpg,image/webp">
@@ -783,6 +787,8 @@ function openEditEmployeeModal(emp) {
     document.getElementById('editListDesignation').value = emp.designation || '';
     document.getElementById('editListDepartment').value = emp.department || 'Operations';
     document.getElementById('editListQualification').value = emp.highest_qualification || emp.qualification || '';
+    const dojEl = document.getElementById('editListDoj');
+    if (dojEl) dojEl.value = (emp.date_of_joining || emp.doj || '').substring(0, 10);
     document.getElementById('editListCurrentAddress').value = emp.current_address || '';
     document.getElementById('editListPermanentAddress').value = emp.permanent_address || '';
     document.getElementById('editListEmergencyName').value = emp.emergency_contact_name || '';

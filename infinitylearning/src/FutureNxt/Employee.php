@@ -399,7 +399,7 @@ final class Employee
             trim((string)($data['emergency_contact_phone'] ?? $curr['emergency_contact_phone'])),
             trim((string)($data['emergency_contact_relation'] ?? $curr['emergency_contact_relation'])),
             !empty($data['dob']) ? $data['dob'] : $curr['dob'],
-            !empty($data['date_of_joining']) ? $data['date_of_joining'] : $curr['date_of_joining'],
+            (Auth::role() === 'admin' && !empty($data['date_of_joining'])) ? $data['date_of_joining'] : $curr['date_of_joining'],
             trim((string)($data['permanent_address'] ?? $curr['permanent_address'])),
             trim((string)($data['current_address'] ?? $curr['current_address'])),
             $photoPath,

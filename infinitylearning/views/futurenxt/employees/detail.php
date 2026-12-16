@@ -455,6 +455,10 @@ require __DIR__ . '/../layouts/header.php';
                         </select>
                     </div>
                     <div>
+                        <label class="fnx-form-label">Joining Date <?= Auth::role() !== 'admin' ? '<span style="font-weight:500;color:#6B7280;">(Admin only)</span>' : '' ?></label>
+                        <input type="date" name="date_of_joining" class="fnx-input" value="<?= htmlspecialchars(substr((string)($employee['date_of_joining'] ?? ''), 0, 10)) ?>"<?= Auth::role() !== 'admin' ? ' readonly style="background:#F3F4F6;cursor:not-allowed;"' : '' ?>>
+                    </div>
+                    <div>
                         <label class="fnx-form-label">Account Status</label>
                         <select name="status" class="fnx-input">
                             <option value="active" <?= ($employee['status'] ?? '') === 'active' ? 'selected' : '' ?>>Active</option>
