@@ -93,6 +93,44 @@ final class Certificate
         $W = 297;
         $H = 210;
 
+        $isPodium = ($type !== 'participant') || (!empty($rank) && $rank !== 'Participant');
+        $tplDir = PUBLIC_PATH . '/assets/img/certificates';
+        $tplPath = $tplDir . '/' . ($isPodium ? 'cert_winner_template.jpg' : 'cert_participant_template.jpg');
+
+        if (is_file($tplPath)) {
+            $pdf->Image($tplPath, 0, 0, $W, $H, 'JPG');
+
+            // Replace baked-in event title if a specific competition title is provided
+            if (trim($eventTitle) !== '') {
+                $pdf->SetFillColor(254, 250, 238);
+                $pdf->Rect(40, 91.2, $W - 80, 9.8, 'F');
+                $pdf->SetTextColor(...self::NAVY);
+                $pdf->SetFont('Times', 'B', 15.5);
+                $pdf->SetXY(40, 92.4);
+                $pdf->Cell($W - 80, 7.5, mb_strtoupper(trim($eventTitle)), 0, 0, 'C');
+            }
+
+            // Student Name above first underline (x=144..227, line at y=122.8)
+            $pdf->SetTextColor(...self::NAVY);
+            $pdf->SetFont('Times', 'B', 13.5);
+            $pdf->SetXY(144, 115.2);
+            $pdf->Cell(83, 7, $studentName, 0, 0, 'L');
+
+            // Winner/Rank above second underline on podium template (line at y=132.1)
+            if ($isPodium) {
+                $rankText = $rank ?: ($type === 'winner' ? '1st Place (Winner)' : '2nd Place (Runner-up)');
+                $pdf->SetFont('Times', 'B', 13);
+                $pdf->SetXY(144, 124.5);
+                $pdf->Cell(83, 7, $rankText, 0, 0, 'L');
+            }
+
+            // Date of Completion (right of "Date of Completion:")
+            $pdf->SetFont('Times', 'B', 12.5);
+            $pdf->SetXY(144, 134.8);
+            $pdf->Cell(83, 7, $date, 0, 0, 'L');
+            return;
+        }
+
         // ---- 1. Background ----
         $pdf->SetFillColor(255, 254, 250);
         $pdf->Rect(0, 0, $W, $H, 'F');
