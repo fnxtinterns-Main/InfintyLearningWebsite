@@ -122,8 +122,12 @@ final class Certificate
         $qwLogo = self::LOGO_DIR . '/quizwiz.jpeg';
         $titleTop = 22;
         if (is_file($qwLogo)) {
-            self::drawLogoFitted($pdf, $qwLogo, ($W - 34) / 2, 18.5, 34, 15);
-            $titleTop = 35;
+            self::drawLogoFitted($pdf, $qwLogo, ($W - 32) / 2, 18.5, 32, 13.5);
+            $pdf->SetFont('Times', 'B', 8.5);
+            $pdf->SetTextColor(...self::NAVY);
+            $pdf->SetXY(0, 32.5);
+            $pdf->Cell($W, 4, 'quizwiz.co.in', 0, 1, 'C');
+            $titleTop = 37.5;
         }
 
         if (!$isPodium) {
@@ -228,8 +232,8 @@ final class Certificate
         $sigW = 58;
         $sigGap = 20;
         $sigStartX = ($W - (3 * $sigW + 2 * $sigGap)) / 2;
-        $sigImgY = $H - 61;
-        $sigLineY = $H - 45;
+        $sigImgY = $H - 64;
+        $sigLineY = $H - 49;
 
         $pdf->SetDrawColor(...self::TEXT_DARK);
         $pdf->SetLineWidth(0.35);
@@ -296,14 +300,20 @@ final class Certificate
         if (!$available) return;
 
         // ---- Layout (fits inside the gold frame safely) ----
-        $stripH = 14;
-        $stripY = $H - 32;            // above the gold frame inner edge
-        $slotW  = 38;
-        $gap    = 4;
+        $stripH = 13;
+        $stripY = $H - 36;            // leaves room for URL label above bottom gold frame
+        $slotW  = 42;
+        $gap    = 10;
         $count  = count($available);
         $totalW = $count * $slotW + ($count - 1) * $gap;
         $startX = ($W - $totalW) / 2;
         $y      = $stripY;
+
+        $logoUrls = [
+            'futurenxt.jpeg' => 'futurenxt.online',
+            'infinity.png'   => 'infintylearning.net',
+            'skitre.jpeg'    => 'skitre.ai',
+        ];
 
         // Divider line above strip
         $pdf->SetDrawColor(...self::GOLD);
@@ -330,6 +340,13 @@ final class Certificate
                 $stripH - 3,
                 0.9
             );
+
+            if (!empty($logoUrls[$file])) {
+                $pdf->SetFont('Times', 'B', 8.5);
+                $pdf->SetTextColor(...self::NAVY);
+                $pdf->SetXY($slotX, $y + $stripH + 0.8);
+                $pdf->Cell($slotW, 4, $logoUrls[$file], 0, 0, 'C');
+            }
         }
     }
 
