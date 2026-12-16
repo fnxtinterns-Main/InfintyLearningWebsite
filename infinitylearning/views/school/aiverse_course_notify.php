@@ -73,48 +73,57 @@ if ($action === 'award_top3') {
         WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
         GROUP BY sub.student_user_id, student_name
         ORDER BY total_score DESC
-        LIMIT 3
     ");
     $lb->execute([$courseId]);
-    $winners = $lb->fetchAll();
+    $participants = $lb->fetchAll();
 
-    if (empty($winners)) {
+    if (empty($participants)) {
         Session::flash('warning', 'No completed quiz submissions found for this course yet.');
         Helper::redirect('/school/courses');
     }
 
     $ranks = ['1st Place (Winner)', '2nd Place (Runner-up)', '3rd Place'];
     $types = ['winner', 'runner_up', 'participant'];
-    $chkCert = $db->prepare("SELECT id FROM certificates WHERE student_user_id = ? AND event_title = ? LIMIT 1");
-    $issued = 0;
-    foreach ($winners as $idx => $w) {
+    $issuedPodium = 0;
+    $issuedPart   = 0;
+    foreach ($participants as $idx => $w) {
         $uid = (int)$w['student_user_id'];
-        $chkCert->execute([$uid, $course['title']]);
-        if ($chkCert->fetchColumn()) {
-            continue;
+        $name = $w['student_name'] ?: 'Participant';
+        if ($idx < 3) {
+            $rankLabel = $ranks[$idx];
+            if (!Certificate::hasCourseCertificate($uid, $course['title'], $rankLabel)) {
+                try {
+                    Certificate::generate($uid, $name, $types[$idx], $course['title'], 'QuizWiz Competition', $rankLabel);
+                    Notification::push(
+                        $uid,
+                        'certificate.issued',
+                        '🏆 QuizWiz Certificate Awarded!',
+                        "Congratulations! You earned {$rankLabel} in {$course['title']}.",
+                        '/my-certificates'
+                    );
+                    $issuedPodium++;
+                } catch (\Throwable $e) {
+                    error_log('QuizWiz podium cert failed: ' . $e->getMessage());
+                }
+            }
         }
-        try {
-            Certificate::generate(
-                $uid,
-                $w['student_name'] ?: 'Participant',
-                $types[$idx] ?? 'participant',
-                $course['title'],
-                'QuizWiz Competition',
-                $ranks[$idx] ?? null
-            );
-            Notification::push(
-                $uid,
-                'certificate.issued',
-                '🏆 QuizWiz Certificate Awarded!',
-                "Congratulations! You earned {$ranks[$idx]} in {$course['title']}.",
-                '/my-certificates'
-            );
-            $issued++;
-        } catch (\Throwable $e) {
-            error_log('QuizWiz cert issue failed: ' . $e->getMessage());
+        if (!Certificate::hasCourseCertificate($uid, $course['title'], 'Participant')) {
+            try {
+                Certificate::generate($uid, $name, 'participant', $course['title'], 'QuizWiz Competition', 'Participant');
+                Notification::push(
+                    $uid,
+                    'certificate.issued',
+                    '🎓 Certificate of Participation Awarded!',
+                    "Thank you for participating in {$course['title']}! Your certificate is ready.",
+                    '/my-certificates'
+                );
+                $issuedPart++;
+            } catch (\Throwable $e) {
+                error_log('QuizWiz participation cert failed: ' . $e->getMessage());
+            }
         }
     }
-    Session::flash('success', "Issued {$issued} Top-3 certificate(s) for {$course['title']}!");
+    Session::flash('success', "Issued {$issuedPodium} Top-3 certificate(s) and {$issuedPart} participation certificate(s) for {$course['title']}!");
     Helper::redirect('/school/courses');
 }
 

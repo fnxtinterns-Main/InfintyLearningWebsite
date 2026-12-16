@@ -487,6 +487,20 @@ final class Certificate
         return (int)$stmt->fetchColumn();
     }
 
+    public static function hasCourseCertificate(int $studentUserId, string $eventTitle, ?string $rank = null): bool
+    {
+        foreach (self::listForStudent($studentUserId, 200) as $cert) {
+            $meta = json_decode((string)($cert['metadata'] ?? '{}'), true);
+            if (!is_array($meta) || ($meta['event_title'] ?? '') !== $eventTitle) {
+                continue;
+            }
+            if ($rank === null || ($meta['rank'] ?? '') === $rank) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function typeMeta(string $type): array
     {
         return match ($type) {

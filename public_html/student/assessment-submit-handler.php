@@ -88,6 +88,36 @@ try {
             WHERE assessment_id = ? AND student_user_id = ?
         ")->execute([$note, $assessmentId, $studentId]);
     }
+
+    if ($assessmentRow && !empty($assessmentRow['course_id'])) {
+        try {
+            $db = \App\Database::connect();
+            $ctStmt = $db->prepare("SELECT title FROM aiverse_courses WHERE id = ? LIMIT 1");
+            $ctStmt->execute([(int)$assessmentRow['course_id']]);
+            $courseTitle = (string)($ctStmt->fetchColumn() ?: '');
+            if ($courseTitle !== '' && !\App\Certificate::hasCourseCertificate($studentId, $courseTitle, 'Participant')) {
+                $stuProfile = Auth::findStudentByUserId($studentId);
+                $stuName = (string)($stuProfile['full_name'] ?? $user['email'] ?? 'Participant');
+                \App\Certificate::generate(
+                    $studentId,
+                    $stuName,
+                    'participant',
+                    $courseTitle,
+                    'QuizWiz Competition',
+                    'Participant'
+                );
+                \App\Notification::push(
+                    $studentId,
+                    'certificate.issued',
+                    '🎓 Certificate of Participation Awarded!',
+                    "You completed {$courseTitle}! Your Certificate of Participation is ready.",
+                    '/my-certificates'
+                );
+            }
+        } catch (\Throwable $ce) {
+            error_log('Participation certificate issue failed: ' . $ce->getMessage());
+        }
+    }
     $aRow = AcademicAssessment::find($assessmentId);
     $isCourseQuiz = !empty($aRow['course_id']);
     if (!empty($res['is_late'])) {
