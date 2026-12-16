@@ -8,6 +8,7 @@ final class Certificate
     private const OUT_DIR  = UPLOAD_PATH . '/certificates';
     private const OUT_URL  = '/uploads/certificates';
     private const LOGO_DIR = PUBLIC_PATH . '/assets/img/partners';
+    private const SIG_DIR  = PUBLIC_PATH . '/assets/img/signatures';
 
     // Brand colors
     private const NAVY      = [18, 42, 90];
@@ -116,116 +117,134 @@ final class Certificate
         self::drawCornerFlourish($pdf, 20, $H - 20, 1, -1);
         self::drawCornerFlourish($pdf, $W - 20, $H - 20, -1, -1);
 
-        // ---- 5. Title ----
-        $titleTop = 24;
+        // ---- 5. Top QuizWiz Logo + Title ----
+        $isPodium = ($type !== 'participant') || (!empty($rank) && $rank !== 'Participant');
+        $qwLogo = self::LOGO_DIR . '/quizwiz.jpeg';
+        $titleTop = 22;
+        if (is_file($qwLogo)) {
+            self::drawLogoFitted($pdf, $qwLogo, ($W - 34) / 2, 18.5, 34, 15);
+            $titleTop = 35;
+        }
 
-        if ($type === 'participant') {
+        if (!$isPodium) {
             $pdf->SetTextColor(...self::NAVY);
-            $pdf->SetFont('Times', 'B', 42);
+            $pdf->SetFont('Times', 'B', 36);
             $pdf->SetXY(0, $titleTop);
-            $pdf->Cell($W, 18, 'CERTIFICATE', 0, 1, 'C');
+            $pdf->Cell($W, 14, 'CERTIFICATE', 0, 1, 'C');
 
-            $pdf->SetTextColor(...self::GOLD);
-            $pdf->SetFont('Times', 'B', 26);
-            $pdf->SetXY(0, $titleTop + 20);
-            $pdf->Cell($W, 12, 'OF PARTICIPATION', 0, 1, 'C');
-
-            $afterTitle = $titleTop + 38;
-        } else {
             $pdf->SetTextColor(...self::GOLD);
             $pdf->SetFont('Times', 'B', 22);
+            $pdf->SetXY(0, $titleTop + 15);
+            $pdf->Cell($W, 10, 'OF PARTICIPATION', 0, 1, 'C');
+
+            $afterTitle = $titleTop + 28;
+        } else {
+            $pdf->SetTextColor(...self::GOLD);
+            $pdf->SetFont('Times', 'B', 18);
             $pdf->SetXY(0, $titleTop);
-            $pdf->Cell($W, 12, 'EXCELLENCE', 0, 1, 'C');
+            $pdf->Cell($W, 9, 'EXCELLENCE', 0, 1, 'C');
 
             $pdf->SetTextColor(...self::NAVY);
-            $pdf->SetFont('Times', 'B', 50);
-            $pdf->SetXY(0, $titleTop + 14);
-            $pdf->Cell($W, 22, 'CERTIFICATE', 0, 1, 'C');
+            $pdf->SetFont('Times', 'B', 42);
+            $pdf->SetXY(0, $titleTop + 10);
+            $pdf->Cell($W, 17, 'CERTIFICATE', 0, 1, 'C');
 
-            $afterTitle = $titleTop + 42;
+            $afterTitle = $titleTop + 30;
         }
 
         // ---- 6. Subtitle ----
         $pdf->SetTextColor(...self::TEXT_DARK);
-        $pdf->SetFont('Times', 'B', 13);
+        $pdf->SetFont('Times', 'B', 12.5);
         $pdf->SetXY(0, $afterTitle);
-        $subtitle = $type === 'participant'
+        $subtitle = !$isPodium
             ? 'This certificate is proudly presented to our Participant.'
             : 'This certificate is proudly presented to our Winner & Competitor.';
-        $pdf->Cell($W, 8, $subtitle, 0, 1, 'C');
+        $pdf->Cell($W, 7, $subtitle, 0, 1, 'C');
 
         // ---- 7. Competition name ----
         $pdf->SetTextColor(...self::GOLD);
-        $pdf->SetFont('Times', 'BI', 18);
-        $pdf->SetXY(0, $afterTitle + 12);
-        $pdf->Cell($W, 10, $eventTitle, 0, 1, 'C');
+        $pdf->SetFont('Times', 'BI', 16.5);
+        $pdf->SetXY(0, $afterTitle + 9);
+        $pdf->Cell($W, 8, $eventTitle, 0, 1, 'C');
 
         // ---- 8. Wishes line ----
         $pdf->SetTextColor(...self::TEXT_DARK);
-        $pdf->SetFont('Times', 'I', 12);
-        $pdf->SetXY(0, $afterTitle + 24);
-        $pdf->Cell($W, 8, 'Infinity Learning wishes you the best for your future endeavours.', 0, 1, 'C');
+        $pdf->SetFont('Times', 'I', 11.5);
+        $pdf->SetXY(0, $afterTitle + 18);
+        $pdf->Cell($W, 7, 'Infinity Learning wishes you the best for your future endeavours.', 0, 1, 'C');
 
         // ---- 9. Details block ----
         $pdf->SetTextColor(...self::TEXT_DARK);
-        $pdf->SetFont('Times', '', 13);
+        $pdf->SetFont('Times', '', 12.5);
 
         $labelX = 50;
         $valueX = 115;
-        $rowY   = $afterTitle + 42;
+        $rowY   = $afterTitle + 30;
 
-        if ($type === 'participant') {
+        if (!$isPodium) {
             $pdf->SetXY($labelX, $rowY);
-            $pdf->Cell(0, 8, 'This certificate is awarded for your active participation in the competition.', 0, 1, 'L');
-            $rowY += 12;
+            $pdf->Cell(0, 7, 'This certificate is awarded for your active participation in the competition.', 0, 1, 'L');
+            $rowY += 10;
         }
 
         // Name row
-        $pdf->SetFont('Times', '', 13);
+        $pdf->SetFont('Times', '', 12.5);
         $pdf->SetXY($labelX, $rowY);
-        $pdf->Cell(0, 8, 'This is to certify that Mr./Ms.', 0, 0, 'L');
-        $pdf->SetFont('Times', 'B', 14);
+        $pdf->Cell(0, 7, 'This is to certify that Mr./Ms.', 0, 0, 'L');
+        $pdf->SetFont('Times', 'B', 13.5);
         $pdf->SetXY($valueX, $rowY);
-        $pdf->Cell(130, 8, $studentName, 0, 0, 'L');
-        self::drawDottedLine($pdf, $valueX, $rowY + 8, 130);
-        $rowY += 14;
+        $pdf->Cell(130, 7, $studentName, 0, 0, 'L');
+        self::drawDottedLine($pdf, $valueX, $rowY + 7, 130);
+        $rowY += 11;
 
         // Rank row (skip for participant)
-        if ($type !== 'participant') {
-            $pdf->SetFont('Times', '', 13);
+        if ($isPodium) {
+            $pdf->SetFont('Times', '', 12.5);
             $pdf->SetXY($labelX, $rowY);
-            $pdf->Cell(0, 8, 'Winner/Rank', 0, 0, 'L');
+            $pdf->Cell(0, 7, 'Winner/Rank', 0, 0, 'L');
             $rankText = $rank ?: ($type === 'winner' ? '1st Place' : 'Runner-up');
-            $pdf->SetFont('Times', 'B', 14);
+            $pdf->SetFont('Times', 'B', 13.5);
             $pdf->SetXY($valueX, $rowY);
-            $pdf->Cell(130, 8, $rankText, 0, 0, 'L');
-            self::drawDottedLine($pdf, $valueX, $rowY + 8, 130);
-            $rowY += 14;
+            $pdf->Cell(130, 7, $rankText, 0, 0, 'L');
+            self::drawDottedLine($pdf, $valueX, $rowY + 7, 130);
+            $rowY += 11;
         }
 
         // Date row
-        $pdf->SetFont('Times', '', 13);
+        $pdf->SetFont('Times', '', 12.5);
         $pdf->SetXY($labelX, $rowY);
-        $pdf->Cell(0, 8, 'Date of Completion', 0, 0, 'L');
-        $pdf->SetFont('Times', 'B', 14);
+        $pdf->Cell(0, 7, 'Date of Completion', 0, 0, 'L');
+        $pdf->SetFont('Times', 'B', 13.5);
         $pdf->SetXY($valueX, $rowY);
-        $pdf->Cell(130, 8, $date, 0, 0, 'L');
-        self::drawDottedLine($pdf, $valueX, $rowY + 8, 130);
+        $pdf->Cell(130, 7, $date, 0, 0, 'L');
+        self::drawDottedLine($pdf, $valueX, $rowY + 7, 130);
 
-        // ---- 10. Signatures (moved up to make room for logos) ----
-        $sigY = $H - 55;
+        // ---- 10. Three Signatures (FutureNxt, Infinity, Skitre) ----
+        $sigSpecs = [
+            ['file' => 'sig_futurenxt.png', 'label' => 'FutureNxt'],
+            ['file' => 'sig_infinity.png',  'label' => 'Infinity Learning'],
+            ['file' => 'sig_skitre.png',    'label' => 'Skitre'],
+        ];
+        $sigW = 58;
+        $sigGap = 20;
+        $sigStartX = ($W - (3 * $sigW + 2 * $sigGap)) / 2;
+        $sigImgY = $H - 61;
+        $sigLineY = $H - 45;
 
         $pdf->SetDrawColor(...self::TEXT_DARK);
-        $pdf->SetLineWidth(0.4);
-
-        $pdf->SetFont('Times', 'B', 12);
-        $pdf->SetXY(38, $sigY);
-        $pdf->Cell(30, 6, 'Sign:', 0, 0, 'L');
-        $pdf->Line(54, $sigY + 6, 120, $sigY + 6);
-
-        $pdf->SetXY(180, $sigY);
-        $pdf->Cell(30, 6, 'Sign:', 0, 0, 'L');
-        $pdf->Line(196, $sigY + 6, 262, $sigY + 6);
+        $pdf->SetLineWidth(0.35);
+        foreach ($sigSpecs as $si => $sp) {
+            $sx = $sigStartX + $si * ($sigW + $sigGap);
+            $sigFile = self::SIG_DIR . '/' . $sp['file'];
+            if (is_file($sigFile)) {
+                self::drawLogoFitted($pdf, $sigFile, $sx + 6, $sigImgY, $sigW - 12, 14);
+            }
+            $pdf->Line($sx, $sigLineY, $sx + $sigW, $sigLineY);
+            $pdf->SetFont('Times', 'B', 10.5);
+            $pdf->SetTextColor(...self::TEXT_DARK);
+            $pdf->SetXY($sx, $sigLineY + 1.5);
+            $pdf->Cell($sigW, 5, $sp['label'], 0, 0, 'C');
+        }
 
         // ---- 11. Logo strip (inside the gold frame) ----
         self::drawLogoStrip($pdf, $W, $H);
@@ -253,13 +272,10 @@ final class Certificate
      */
     private static function drawLogoStrip(InfinityPDF $pdf, float $W, float $H): void
     {
-        // Which logos to show, in order
+        // Which logos to show, in order: FutureNxt, Infinity, Skitre
         $preferred = [
             'futurenxt.jpeg',
             'infinity.png',
-            'mpowerin.jpeg',
-            'quizwiz.jpeg',
-            'angrezi.jpeg',
             'skitre.jpeg',
         ];
 
