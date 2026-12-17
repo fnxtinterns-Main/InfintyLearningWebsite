@@ -36,7 +36,7 @@ final class EmailNotifier
             'host'      => $config['smtp']['host'] ?? 'smtp.hostinger.com',
             'port'      => (int)($config['smtp']['port'] ?? 587),
             'user'      => $config['smtp']['user'] ?? 'info@infintylearning.net',
-            'pass'      => $config['smtp']['pass'] ?? 'Infinity@learning99',
+            'pass'      => $config['smtp']['pass'] ?? '',
             'from'      => $config['smtp']['from'] ?? 'info@infintylearning.net',
             'from_name' => 'FutureNxt Operations',
             'reply_to'  => 'fnxt.admin@gmail.com',
@@ -114,10 +114,39 @@ final class EmailNotifier
         }
     }
 
+    public static function ensurePasswordTokensTable(PDO $db): void
+    {
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `fnx_password_tokens` (
+                `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+                `employee_id` bigint(20) UNSIGNED NOT NULL,
+                `token_hash` char(64) NOT NULL,
+                `expires_at` datetime NOT NULL,
+                `used_at` datetime DEFAULT NULL,
+                `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_fnx_pt_hash` (`token_hash`),
+                KEY `idx_fnx_pt_emp` (`employee_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+    }
+
+    public static function createSetPasswordToken(int $employeeId): string
+    {
+        $db = Database::connect();
+        self::ensurePasswordTokensTable($db);
+        $db->prepare("UPDATE fnx_password_tokens SET used_at = NOW() WHERE employee_id = ? AND used_at IS NULL")->execute([$employeeId]);
+        $token = bin2hex(random_bytes(32));
+        $hash  = hash('sha256', $token);
+        $db->prepare("INSERT INTO fnx_password_tokens (employee_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))")
+           ->execute([$employeeId, $hash]);
+        return $token;
+    }
+
     /**
-     * Send official onboarding welcome email to partner with their login email, partner ID, and password.
+     * Send official onboarding welcome email to partner with a one-time set-password link (no plaintext password).
      */
-    public static function sendPartnerOnboarding(int $partnerId, string $plainPassword): bool
+    public static function sendPartnerOnboarding(int $partnerId, ?string $unusedPlainPassword = null): bool
     {
         try {
             $db = Database::connect();
@@ -134,7 +163,9 @@ final class EmailNotifier
                 return false;
             }
 
-            $subject = "Welcome to FutureNxt Technologies — Official Portal Access & Credentials";
+            $token = self::createSetPasswordToken($partnerId);
+            $setPasswordUrl = "https://futurenxt.infintylearning.net/set-password?token=" . urlencode($token);
+            $subject = "Welcome to FutureNxt Technologies — Set Your Portal Password";
 
             $loginUrl = "https://futurenxt.infintylearning.net/login";
             $roleName = ucfirst(str_replace('_', ' ', (string)($partner['role'] ?? 'Partner')));
@@ -153,13 +184,13 @@ final class EmailNotifier
                     </p>
                     
                     <p style=\"font-size:14px; color:#374151; line-height:1.6; margin:0 0 20px;\">
-                        We are thrilled to welcome you to <strong>FutureNxt Technologies</strong> as our <strong>" . htmlspecialchars($partner['designation'] ?: $roleName) . "</strong> (" . htmlspecialchars($partner['department'] ?? 'General') . " Department). Your official Corporate Operations Portal account is now active and ready for use.
+                        We are thrilled to welcome you to <strong>FutureNxt Technologies</strong> as our <strong>" . htmlspecialchars($partner['designation'] ?: $roleName) . "</strong> (" . htmlspecialchars($partner['department'] ?? 'General') . " Department). Use the secure one-time link below to set your portal password and sign in.
                     </p>
 
-                    <!-- Credentials Box -->
+                    <!-- Account Box -->
                     <div style=\"background:#FFFFFF; border:1.5px solid #F3DECB; border-radius:12px; padding:22px; margin:22px 0; box-shadow:0 4px 14px rgba(0,0,0,0.04);\">
                         <div style=\"font-size:12px; font-weight:800; color:#FF7A18; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:14px;\">
-                            🔑 Your Portal Access Credentials
+                            🔑 Your Portal Account Details
                         </div>
                         <table style=\"width:100%; border-collapse:collapse; font-size:13.5px;\">
                             <tr>
@@ -177,12 +208,6 @@ final class EmailNotifier
                                 <td style=\"padding:7px 0; color:#111827; font-weight:700;\">" . htmlspecialchars($partner['email']) . "</td>
                             </tr>
                             <tr>
-                                <td style=\"padding:7px 0; color:#6B7280; font-weight:600;\">Access Password:</td>
-                                <td style=\"padding:7px 0;\">
-                                    <span style=\"background:#FFF4EC; border:1px solid #FF7A18; color:#B45309; font-weight:800; font-family:'JetBrains Mono',monospace; padding:3px 10px; border-radius:6px; font-size:14px;\">" . htmlspecialchars($plainPassword) . "</span>
-                                </td>
-                            </tr>
-                            <tr>
                                 <td style=\"padding:7px 0; color:#6B7280; font-weight:600;\">Designation:</td>
                                 <td style=\"padding:7px 0; color:#111827;\">" . htmlspecialchars($partner['designation'] ?? '') . " (" . htmlspecialchars($roleName) . ")</td>
                             </tr>
@@ -195,9 +220,10 @@ final class EmailNotifier
                     </div>
 
                     <div style=\"text-align:center; margin:24px 0;\">
-                        <a href=\"{$loginUrl}\" style=\"display:inline-block; background:#FF7A18; color:#FFFFFF; text-decoration:none; padding:12px 32px; border-radius:8px; font-weight:800; font-size:14px; box-shadow:0 4px 12px rgba(255,122,24,0.25);\">
-                            Sign In to FutureNxt Portal →
+                        <a href=\"{$setPasswordUrl}\" style=\"display:inline-block; background:#FF7A18; color:#FFFFFF; text-decoration:none; padding:12px 32px; border-radius:8px; font-weight:800; font-size:14px; box-shadow:0 4px 12px rgba(255,122,24,0.25);\">
+                            Set Your Password &amp; Activate →
                         </a>
+                        <div style=\"font-size:11.5px; color:#6B7280; margin-top:8px;\">This one-time link expires in 24 hours.</div>
                     </div>
 
                     <!-- Operational Guidelines -->

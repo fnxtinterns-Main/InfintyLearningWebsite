@@ -92,5 +92,45 @@ it('Builds canonical QuizWiz URLs cleanly', function() {
     assert(str_contains($url, 'course=12'), 'Query parameter missing from quizWizUrl');
 });
 
+it('Denies demoted admin from update_employee after refreshing session role from DB', function() {
+    // Stale session still claims admin, but DB record was demoted to employee
+    $_SESSION['fnx_logged_in'] = true;
+    $_SESSION['fnx_user_id']   = 42;
+    $_SESSION['fnx_role']      = 'admin';
+    $_SESSION['fnx_designation'] = 'System Administrator';
+    assert(\App\FutureNxt\Auth::isAdminOrExec() === true, 'Precondition failed');
+
+    $dbUser = ['id' => 42, 'role' => 'employee', 'designation' => 'Intern', 'status' => 'active'];
+    $_SESSION['fnx_role']        = (string)$dbUser['role'];
+    $_SESSION['fnx_designation'] = (string)$dbUser['designation'];
+
+    assert(\App\FutureNxt\Auth::isAdminOrExec() === false, 'Demoted admin must not pass isAdminOrExec()');
+    assert(\App\FutureNxt\Auth::isManagerOrAbove() === false, 'Demoted admin must not pass isManagerOrAbove()');
+
+    $handlerCode = file_get_contents(dirname(APP_ROOT) . '/public_html/futurenxt-handler.php');
+    $refreshPos = strpos($handlerCode, "\$_SESSION['fnx_role']");
+    $updatePos  = strpos($handlerCode, "\$action === 'update_employee'");
+    assert($refreshPos !== false && $updatePos !== false && $refreshPos < $updatePos, 'futurenxt-handler.php must refresh fnx_role before update_employee');
+});
+
+it('Fails closed when FutureNxt DB credentials are missing and Auth::user() cannot reach DB', function() {
+    putenv('FNX_DB_NAME=');
+    putenv('FNX_DB_USER=');
+    putenv('FNX_DB_PASS=');
+    unset($_ENV['FNX_DB_NAME'], $_ENV['FNX_DB_USER'], $_ENV['FNX_DB_PASS']);
+
+    $threw = false;
+    try {
+        \App\FutureNxt\Database::connect();
+    } catch (\RuntimeException $e) {
+        $threw = true;
+    }
+    assert($threw === true, 'FutureNxt Database::connect() must fail closed when credentials are missing');
+
+    $_SESSION['fnx_logged_in'] = true;
+    $_SESSION['fnx_user_id']   = 999999;
+    assert(\App\FutureNxt\Auth::user() === null, 'FutureNxt Auth::user() must return null (fail closed) on DB failure');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

@@ -10,7 +10,7 @@ return [
         'url'       => Env::get('APP_URL', 'https://infintylearning.net'),
         'env'       => Env::get('APP_ENV', 'production'),
         'debug'     => Env::get('APP_DEBUG', false),
-        'key'       => Env::get('APP_KEY', 'default-random-secret-key-32ch'),
+        'key'       => Env::get('APP_KEY', ''),
         'timezone'  => Env::get('APP_TIMEZONE', 'Asia/Kolkata'),
     ],
     // Database (P1: Supports ProxySQL on port 6033 and Read/Write replica splitting)
@@ -67,7 +67,7 @@ return [
         'host'      => Env::get('FNX_SMTP_HOST', 'smtp.gmail.com'),
         'port'      => (int)Env::get('FNX_SMTP_PORT', 587),
         'user'      => Env::get('FNX_SMTP_USER', 'fnxt.admin@gmail.com'),
-        'pass'      => Env::get('FNX_SMTP_PASS', 'Futurenxt@99'),
+        'pass'      => Env::get('FNX_SMTP_PASS', ''),
         'from'      => Env::get('FNX_SMTP_FROM', 'fnxt.admin@gmail.com'),
         'from_name' => Env::get('FNX_SMTP_FROM_NAME', 'FutureNxt Operations'),
     ],

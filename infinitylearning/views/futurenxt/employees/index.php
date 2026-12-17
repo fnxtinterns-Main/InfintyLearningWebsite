@@ -333,8 +333,8 @@ require __DIR__ . '/../layouts/header.php';
                         <input type="email" name="email" class="fnx-input" placeholder="username@futurenxt.com" required>
                     </div>
                     <div>
-                        <label class="fnx-form-label">Temporary Access Password *</label>
-                        <input type="password" name="password" class="fnx-input" placeholder="Minimum 8 characters" value="Futurenxt@2026" required>
+                        <label class="fnx-form-label">Temporary Access Password (optional)</label>
+                        <input type="password" name="password" class="fnx-input" placeholder="Leave blank to auto-generate">
                     </div>
                 </div>
 

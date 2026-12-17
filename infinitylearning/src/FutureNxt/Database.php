@@ -16,11 +16,24 @@ final class Database
             return self::$instance;
         }
 
-        $host = getenv('FNX_DB_HOST') ?: '127.0.0.1';
-        $port = (int)(getenv('FNX_DB_PORT') ?: 3306);
-        $dbname = getenv('FNX_DB_NAME') ?: 'u999011396_futurenxt';
-        $user = getenv('FNX_DB_USER') ?: 'u999011396_fnxt_portal';
-        $pass = getenv('FNX_DB_PASS') ?: 'Inflearning@99';
+        if (class_exists('\\App\\Env')) {
+            \App\Env::load();
+            $host   = (string)\App\Env::get('FNX_DB_HOST', '127.0.0.1');
+            $port   = (int)\App\Env::get('FNX_DB_PORT', 3306);
+            $dbname = trim((string)\App\Env::get('FNX_DB_NAME', ''));
+            $user   = trim((string)\App\Env::get('FNX_DB_USER', ''));
+            $pass   = (string)\App\Env::get('FNX_DB_PASS', '');
+        } else {
+            $host   = getenv('FNX_DB_HOST') ?: '127.0.0.1';
+            $port   = (int)(getenv('FNX_DB_PORT') ?: 3306);
+            $dbname = trim((string)(getenv('FNX_DB_NAME') ?: ''));
+            $user   = trim((string)(getenv('FNX_DB_USER') ?: ''));
+            $pass   = (string)(getenv('FNX_DB_PASS') ?: '');
+        }
+
+        if ($dbname === '' || $user === '' || $pass === '') {
+            throw new \RuntimeException('FutureNxt database credentials are not configured in environment.');
+        }
 
         $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset=utf8mb4";
 

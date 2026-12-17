@@ -351,8 +351,8 @@ final class Employee
         $newId = (int)$db->lastInsertId();
         Audit::log('create', 'employee', $newId, "Created partner {$empCode} ({$fullName}) with role {$role}");
 
-        // Automatically dispatch official onboarding email with credentials to new partner
-        EmailNotifier::sendPartnerOnboarding($newId, $password);
+        // Automatically dispatch official onboarding email with one-time set-password link
+        EmailNotifier::sendPartnerOnboarding($newId);
 
         return ['success' => true, 'id' => $newId, 'emp_code' => $empCode, 'initial_password' => $password];
     }

@@ -67,19 +67,11 @@ final class Auth
             $stmt->execute([$id]);
             $user = $stmt->fetch();
             if ($user) return $user;
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            error_log('FutureNxt Auth::user DB error: ' . $e->getMessage());
+        }
 
-        // Fallback to active session values if DB connection temporarily drops
-        return [
-            'id'          => $id,
-            'emp_code'    => $_SESSION['fnx_emp_code'] ?? 'FNX',
-            'email'       => $_SESSION['fnx_email'] ?? '',
-            'full_name'   => $_SESSION['fnx_full_name'] ?? 'User',
-            'role'        => $_SESSION['fnx_role'] ?? 'employee',
-            'designation' => $_SESSION['fnx_designation'] ?? 'Partner',
-            'status'      => 'active',
-            'photo_path'  => $_SESSION['fnx_photo'] ?? null,
-        ];
+        return null;
     }
 
     public static function id(): ?int
@@ -133,7 +125,7 @@ final class Auth
         }
 
         $user = self::user();
-        if ($user && in_array($user['status'], ['suspended', 'terminated'], true)) {
+        if (!$user || in_array(strtolower((string)($user['status'] ?? '')), ['suspended', 'terminated'], true)) {
             self::logout();
             if ((!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax'])) {
                 header('Content-Type: application/json; charset=utf-8');
@@ -144,6 +136,8 @@ final class Auth
             header('Location: /futurenxt/login?error=suspended');
             exit;
         }
+        $_SESSION['fnx_role']        = (string)($user['role'] ?? 'employee');
+        $_SESSION['fnx_designation'] = (string)($user['designation'] ?? '');
     }
 
     public static function requireAdminOrExec(): void

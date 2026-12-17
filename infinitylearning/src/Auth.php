@@ -167,10 +167,10 @@ final class Auth
     private static function rememberCookieSecret(): string
     {
         $key = (string)Env::get('APP_KEY', '');
-        if ($key !== '' && $key !== 'default-random-secret-key-32ch') {
-            return $key;
+        if ($key === '') {
+            throw new \RuntimeException('APP_KEY is not configured in environment.');
         }
-        return hash('sha256', __DIR__ . '|' . (string)Env::get('DB_PASS', 'il_remember_secret'));
+        return $key;
     }
 
     private static function rememberCookieDomain(): string

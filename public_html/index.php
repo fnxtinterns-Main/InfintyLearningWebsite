@@ -272,6 +272,7 @@ $routes = [
     // FutureNxt Enterprise Portal
     '/futurenxt'                    => '/views/futurenxt/dashboard.php',
     '/futurenxt/login'              => '/views/futurenxt/auth/login.php',
+    '/futurenxt/set-password'       => '/views/futurenxt/auth/set_password.php',
     '/futurenxt/dashboard'          => '/views/futurenxt/dashboard.php',
     '/futurenxt/employees'          => '/views/futurenxt/employees/index.php',
     '/futurenxt/employees/view'     => '/views/futurenxt/employees/detail.php',
@@ -299,6 +300,7 @@ if ($host === 'quizwiz.infintylearning.net') {
     $routes = array_merge($routes, [
         '/'                 => '/views/futurenxt/dashboard.php',
         '/login'            => '/views/futurenxt/auth/login.php',
+        '/set-password'     => '/views/futurenxt/auth/set_password.php',
         '/dashboard'        => '/views/futurenxt/dashboard.php',
         '/employees'        => '/views/futurenxt/employees/index.php',
         '/employees/view'   => '/views/futurenxt/employees/detail.php',

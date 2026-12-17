@@ -103,6 +103,8 @@ if (in_array(strtolower((string)($currentUser['status'] ?? '')), ['suspended', '
     sendResponse(false, 'Account access suspended or terminated.');
 }
 $currentId   = (int)$currentUser['id'];
+$_SESSION['fnx_role']        = (string)($currentUser['role'] ?? 'employee');
+$_SESSION['fnx_designation'] = (string)($currentUser['designation'] ?? '');
 $isDbAdminOrExec = in_array(strtolower((string)($currentUser['role'] ?? '')), ['admin', 'ceo', 'cto'], true);
 
 if ($action === 'download_doc') {
@@ -347,10 +349,9 @@ if ($action === 'resend_onboarding_email') {
     if (!$partner) {
         sendResponse(false, 'Partner record not found.');
     }
-    $customPass = trim((string)($_POST['password'] ?? 'Futurenxt@2026'));
-    $sent = EmailNotifier::sendPartnerOnboarding($partnerId, $customPass);
+    $sent = EmailNotifier::sendPartnerOnboarding($partnerId);
     if ($sent) {
-        sendResponse(true, "Official onboarding welcome email dispatched to {$partner['email']} with login credentials!");
+        sendResponse(true, "Official onboarding welcome email dispatched to {$partner['email']} with a one-time set-password link!");
     } else {
         sendResponse(false, "Failed to send onboarding email. Please check server logs.");
     }
