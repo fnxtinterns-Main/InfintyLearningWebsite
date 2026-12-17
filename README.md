@@ -51,4 +51,4 @@ Unified PHP & MySQL web platform powering **Infinity Learning**, **QuizWiz**, **
 ## CI/CD & Production Deployment
 
 - **CI Pipeline (`.github/workflows/ci-cd.yml`):** Runs PHP syntax lint (`php -l`), `composer audit`, `php tests/run.php`, and builds the Docker image tagged with the Git commit SHA.
-- **EC2 Production (`Nginx` + `PHP-FPM`):** Live root is `/var/www/infintylearning/public_html` (synced from `~/infintylearning.net` via `rsync`, excluding `.env`, `uploads/`, `logs/`, and `vendor/`).
+- **EC2 Production (`Nginx` + `PHP-FPM`):** Live root is `/var/www/infintylearning/public_html` (synced from `~/infintylearning.net` via `rsync`, excluding `.env`, `uploads/`, `logs/`, `storage/`, and `vendor/`).

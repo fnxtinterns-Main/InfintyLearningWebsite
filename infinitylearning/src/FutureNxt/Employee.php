@@ -281,7 +281,7 @@ final class Employee
         // Password
         $password = trim((string)($data['password'] ?? ''));
         if ($password === '') {
-            $password = 'Futurenxt@2026'; // Default initial password
+            $password = bin2hex(random_bytes(8)) . 'Fn1!';
         }
         $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
         $passwordSalt = self::extractSalt($passwordHash);

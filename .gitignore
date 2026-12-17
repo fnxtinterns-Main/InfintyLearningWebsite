@@ -29,6 +29,7 @@ node_modules/
 public_html/uploads/*
 !public_html/uploads/.gitkeep
 !public_html/uploads/default/
+infinitylearning/storage/
 
 # Composer
 composer.phar

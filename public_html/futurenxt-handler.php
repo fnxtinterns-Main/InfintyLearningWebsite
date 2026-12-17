@@ -97,7 +97,13 @@ if (!$currentUser) {
     Auth::logout();
     sendResponse(false, 'Session invalid or user not found. Please log in again.');
 }
+if (in_array(strtolower((string)($currentUser['status'] ?? '')), ['suspended', 'terminated'], true)) {
+    Auth::logout();
+    http_response_code(403);
+    sendResponse(false, 'Account access suspended or terminated.');
+}
 $currentId   = (int)$currentUser['id'];
+$isDbAdminOrExec = in_array(strtolower((string)($currentUser['role'] ?? '')), ['admin', 'ceo', 'cto'], true);
 
 if ($action === 'download_doc') {
     $file = basename((string)($_GET['file'] ?? ''));
@@ -107,12 +113,18 @@ if ($action === 'download_doc') {
     }
     $isOwner = false;
     foreach (['aadhar_doc_path', 'pan_doc_path', 'resume_doc_path', 'offer_letter_doc_path'] as $col) {
-        if (!empty($currentUser[$col]) && str_contains((string)$currentUser[$col], $file)) {
+        $rawVal = (string)($currentUser[$col] ?? '');
+        if ($rawVal === '') continue;
+        $qStr = (string)(parse_url($rawVal, PHP_URL_QUERY) ?? '');
+        $qParams = [];
+        if ($qStr !== '') parse_str($qStr, $qParams);
+        $storedFile = !empty($qParams['file']) ? basename((string)$qParams['file']) : basename((string)(parse_url($rawVal, PHP_URL_PATH) ?: $rawVal));
+        if ($storedFile === $file) {
             $isOwner = true;
             break;
         }
     }
-    if (!Auth::isAdminOrExec() && !$isOwner) {
+    if (!$isDbAdminOrExec && !$isOwner) {
         http_response_code(403);
         exit('Access denied.');
     }
