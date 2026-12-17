@@ -72,6 +72,9 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted">Live overview of class averages, class toppers, subject performance trends, and itemized marks across Unit Tests, Pen-Paper Tests, Mid-Term, and Final Exams.</p>
             </div>
             <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <a href="/school/student-performance" class="btn btn-outline-primary btn-sm" style="font-weight:700;">
+                    📊 Student Performance
+                </a>
                 <button onclick="exportResultsCSV()" class="btn btn-outline-secondary btn-sm" style="font-weight:700;">
                     📥 Export CSV
                 </button>
@@ -426,6 +429,9 @@ require VIEW_PATH . '/layouts/header.php';
                                         <div style="display:inline-flex; gap:6px;">
                                             <a href="/student?id=<?= (int)$r['student_user_id'] ?>" class="btn btn-secondary btn-sm" title="View Student Development Profile" style="font-size:11px; padding:3px 8px;">
                                                 Profile
+                                            </a>
+                                            <a href="/school/student-performance?student_id=<?= (int)$r['student_user_id'] ?>" class="btn btn-outline-primary btn-sm" title="View Quiz Answers &amp; Improvement Graph" style="font-size:11px; padding:3px 8px;">
+                                                Performance
                                             </a>
                                             <a href="/student/report-card?student_id=<?= (int)$r['student_user_id'] ?>" class="btn btn-primary btn-sm" title="View Full Report Card" style="font-size:11px; padding:3px 8px;">
                                                 Report Card

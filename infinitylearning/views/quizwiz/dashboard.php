@@ -126,6 +126,7 @@ require VIEW_PATH . '/layouts/header.php';
                 <p class="muted">Featured courses, your quiz progress, course leaderboards, and free daily quizzes.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/student/performance" class="btn btn-outline-primary">📊 Performance Report</a>
                 <a href="/quizwiz/courses" class="btn btn-primary">🛒 Browse Store</a>
                 <a href="/quizwiz/daily-quiz" class="btn btn-outline-primary">⚡ Free Daily Quiz</a>
                 <a href="/quizwiz/puzzles" class="btn btn-outline-secondary">🧩 Brain Puzzles</a>
@@ -348,6 +349,7 @@ require VIEW_PATH . '/layouts/header.php';
                                 <th style="padding:10px 14px;">Course / Folder</th>
                                 <th style="padding:10px 14px;">Score</th>
                                 <th style="padding:10px 14px;">Date Played</th>
+                                <th style="padding:10px 14px; text-align:right;">Report</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -360,6 +362,13 @@ require VIEW_PATH . '/layouts/header.php';
                                         <?= $pqSameDay ? '⏳ Tomorrow' : ($pq['score_obtained'] !== null ? ((float)$pq['score_obtained'] . ' / ' . (float)$pq['total_marks']) : 'Pending') ?>
                                     </td>
                                     <td style="padding:10px 14px;" class="muted"><?= $pq['submitted_at'] ? date('d M Y, h:i A', strtotime($pq['submitted_at'])) : '—' ?></td>
+                                    <td style="padding:10px 14px; text-align:right;">
+                                        <?php if ($pqSameDay): ?>
+                                            <span class="muted" style="font-size:12px;">Tomorrow</span>
+                                        <?php else: ?>
+                                            <a href="/student/performance?assessment_id=<?= (int)$pq['assessment_id'] ?>" class="btn btn-xs btn-outline-primary">View Report →</a>
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

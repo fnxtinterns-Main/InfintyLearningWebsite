@@ -20,7 +20,10 @@ require VIEW_PATH . '/layouts/header.php';
                 <h1 style="margin:2px 0 0;">Tests</h1>
                 <p class="muted">Complete assigned tests and review your scores and teacher feedback.</p>
             </div>
-            <a href="/dashboard" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/student/performance" class="btn btn-primary btn-sm">📊 Performance Report</a>
+                <a href="/dashboard" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
+            </div>
         </div>
 
         <?php if ($msg = \App\Session::flash('success')): ?>
@@ -85,6 +88,7 @@ require VIEW_PATH . '/layouts/header.php';
                                         <div style="font-size:12px; color:var(--il-muted);">
                                             <?= $a['is_evaluated'] ? 'Final Score' : 'Submitted on ' . date('d M', strtotime($a['submitted_at'])) ?>
                                         </div>
+                                        <a href="/student/performance?assessment_id=<?= (int)$a['id'] ?>" class="btn btn-xs btn-outline-primary" style="margin-top:6px;">View Answers →</a>
                                     </div>
                                 <?php else: ?>
                                     <a href="/student/assessment/take?id=<?= (int)$a['id'] ?>" class="btn btn-primary btn-sm">

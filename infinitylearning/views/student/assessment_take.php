@@ -157,7 +157,12 @@ require VIEW_PATH . '/layouts/header.php';
                     </div>
                 <?php endif; ?>
                 <br>
-                <a href="/student/assessments" class="btn btn-primary mt-3">Back to Assessments</a>
+                <div style="display:inline-flex; gap:10px; flex-wrap:wrap; justify-content:center;" class="mt-3">
+                    <?php if (!$hideUntilNextDay): ?>
+                        <a href="/student/performance?assessment_id=<?= (int)$assessment['id'] ?>" class="btn btn-outline-primary">📊 View Answers &amp; Report</a>
+                    <?php endif; ?>
+                    <a href="/student/assessments" class="btn btn-primary">Back to Assessments</a>
+                </div>
             </div>
         <?php else: ?>
             <?php if (!empty($assessment['instructions'])): ?>

@@ -115,7 +115,7 @@ $slotCounts = array_values($slotMap);
 
 // 4. Recent purchases
 $recentStmt = $db->prepare("
-    SELECT COALESCE(s.full_name, u.email) AS student_name, u.email, c.title AS course_title,
+    SELECT ae.student_user_id, COALESCE(s.full_name, u.email) AS student_name, u.email, c.title AS course_title,
            ae.batch_slot, COALESCE(sf.amount_paid, c.fee) AS amount_paid, ae.created_at
     FROM aiverse_enrollments ae
     JOIN aiverse_courses c ON c.id = ae.course_id
@@ -144,6 +144,7 @@ require VIEW_PATH . '/layouts/header.php';
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <a href="/school/courses" class="btn btn-sm btn-primary">📚 Manage Courses</a>
                 <a href="/school/results" class="btn btn-sm btn-outline-primary">🏆 Results</a>
+                <a href="/school/student-performance" class="btn btn-sm btn-outline-primary">📊 Student Reports</a>
             </div>
         </div>
 
@@ -255,6 +256,7 @@ require VIEW_PATH . '/layouts/header.php';
                                 <th>Time Slot</th>
                                 <th>Amount</th>
                                 <th>Purchased</th>
+                                <th style="text-align:right;">Report</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -268,6 +270,9 @@ require VIEW_PATH . '/layouts/header.php';
                                     <td><span class="badge" style="background:#EEF2FF; color:#3730A3;"><?= Helper::e(explode(' (Batch', (string)($rp['batch_slot'] ?: 'Not set'))[0]) ?></span></td>
                                     <td><strong><?= (float)$rp['amount_paid'] > 0 ? '₹' . number_format((float)$rp['amount_paid'], 2) : 'FREE' ?></strong></td>
                                     <td class="muted" style="font-size:12px;"><?= date('d M Y, h:i A', strtotime((string)$rp['created_at'])) ?></td>
+                                    <td style="text-align:right;">
+                                        <a href="/school/student-performance?student_id=<?= (int)$rp['student_user_id'] ?>" class="btn btn-xs btn-outline-primary">📊 Report</a>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
