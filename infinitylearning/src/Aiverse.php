@@ -138,6 +138,7 @@ final class Aiverse
             throw new \RuntimeException('Pending slot request not found.');
         }
         if ($decision === 'approved') {
+            $db->prepare("SELECT id FROM `aiverse_courses` WHERE id = ? FOR UPDATE")->execute([(int)$req['course_id']]);
             $counts = self::slotCountsForCourse((int)$req['course_id']);
             if (($counts[$req['requested_slot']] ?? 0) >= 50) {
                 throw new \RuntimeException('Cannot approve: ' . $req['requested_slot'] . ' is now full (50/50).');
@@ -1077,32 +1078,47 @@ final class Aiverse
             'due_date'        => date('Y-m-d', strtotime('+14 days')),
         ], $studentUserId);
 
-        // Fixed 50-student batches per chosen time slot (6 AM - 11 PM)
-        $counts = self::slotCountsForCourse($courseId);
-        if ($chosenSlot && in_array($chosenSlot, self::TIME_SLOTS, true)) {
-            if (($counts[$chosenSlot] ?? 0) >= 50) {
-                throw new \RuntimeException('Selected time slot (' . $chosenSlot . ') is full. Please choose another slot.');
-            }
-            $slot = $chosenSlot;
-        } else {
-            $slot = self::TIME_SLOTS[0];
-            foreach (self::TIME_SLOTS as $candidate) {
-                if (($counts[$candidate] ?? 0) < 50) {
-                    $slot = $candidate;
-                    break;
+        // Fixed 50-student batches per chosen time slot (6 AM - 11 PM) with course row lock
+        $ownTx = !$db->inTransaction();
+        if ($ownTx) {
+            $db->beginTransaction();
+        }
+        try {
+            $db->prepare("SELECT id FROM `aiverse_courses` WHERE id = ? FOR UPDATE")->execute([$courseId]);
+            $counts = self::slotCountsForCourse($courseId);
+            if ($chosenSlot && in_array($chosenSlot, self::TIME_SLOTS, true)) {
+                if (($counts[$chosenSlot] ?? 0) >= 50) {
+                    throw new \RuntimeException('Selected time slot (' . $chosenSlot . ') is full. Please choose another slot.');
+                }
+                $slot = $chosenSlot;
+            } else {
+                $slot = self::TIME_SLOTS[0];
+                foreach (self::TIME_SLOTS as $candidate) {
+                    if (($counts[$candidate] ?? 0) < 50) {
+                        $slot = $candidate;
+                        break;
+                    }
                 }
             }
-        }
-        $slotCount = (int)($counts[$slot] ?? 0);
-        $batchNum = (int)floor($slotCount / 50) + 1;
-        $batchSlot = $slot . ' (Batch ' . $batchNum . ')';
+            $slotCount = (int)($counts[$slot] ?? 0);
+            $batchNum = (int)floor($slotCount / 50) + 1;
+            $batchSlot = $slot . ' (Batch ' . $batchNum . ')';
 
-        $ins = $db->prepare("
-            INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes, batch_slot)
-            VALUES (?, ?, ?, 'active', ?, ?)
-        ");
-        $ins->execute([$studentUserId, $courseId, $feeId, 'Enrolled in ' . $course['title'], $batchSlot]);
-        $enrollmentId = (int)$db->lastInsertId();
+            $ins = $db->prepare("
+                INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes, batch_slot)
+                VALUES (?, ?, ?, 'active', ?, ?)
+            ");
+            $ins->execute([$studentUserId, $courseId, $feeId, 'Enrolled in ' . $course['title'], $batchSlot]);
+            $enrollmentId = (int)$db->lastInsertId();
+            if ($ownTx) {
+                $db->commit();
+            }
+        } catch (\Throwable $txErr) {
+            if ($ownTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $txErr;
+        }
 
         $grantedBogo = null;
         // BOGO Guarantee: Check if this course triggers a free companion course!

@@ -693,16 +693,21 @@ final class Employee
             return null;
         }
 
-        $baseDir = dirname(__DIR__, 3) . '/public_html/uploads/futurenxt/' . $subfolder;
+        $isPrivateDoc = ($subfolder === 'documents');
+        $baseDir = $isPrivateDoc
+            ? dirname(__DIR__, 2) . '/storage/futurenxt_docs'
+            : dirname(__DIR__, 3) . '/public_html/uploads/futurenxt/' . $subfolder;
         if (!is_dir($baseDir)) {
-            @mkdir($baseDir, 0775, true);
+            @mkdir($baseDir, 0750, true);
         }
 
         $filename = bin2hex(random_bytes(10)) . '_' . time() . '.' . $ext;
         $dest = $baseDir . '/' . $filename;
 
         if (move_uploaded_file($file['tmp_name'], $dest)) {
-            return '/uploads/futurenxt/' . $subfolder . '/' . $filename;
+            return $isPrivateDoc
+                ? '/futurenxt-handler.php?action=download_doc&file=' . rawurlencode($filename)
+                : '/uploads/futurenxt/' . $subfolder . '/' . $filename;
         }
         return null;
     }

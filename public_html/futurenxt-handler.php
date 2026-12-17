@@ -99,6 +99,41 @@ if (!$currentUser) {
 }
 $currentId   = (int)$currentUser['id'];
 
+if ($action === 'download_doc') {
+    $file = basename((string)($_GET['file'] ?? ''));
+    if ($file === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $file)) {
+        http_response_code(400);
+        exit('Invalid document name.');
+    }
+    $isOwner = false;
+    foreach (['aadhar_doc_path', 'pan_doc_path', 'resume_doc_path', 'offer_letter_doc_path'] as $col) {
+        if (!empty($currentUser[$col]) && str_contains((string)$currentUser[$col], $file)) {
+            $isOwner = true;
+            break;
+        }
+    }
+    if (!Auth::isAdminOrExec() && !$isOwner) {
+        http_response_code(403);
+        exit('Access denied.');
+    }
+    $privatePath = APP_ROOT . '/storage/futurenxt_docs/' . $file;
+    $legacyPath  = __DIR__ . '/uploads/futurenxt/documents/' . $file;
+    $targetPath  = is_file($privatePath) ? $privatePath : (is_file($legacyPath) ? $legacyPath : '');
+    if ($targetPath === '') {
+        http_response_code(404);
+        exit('Document not found.');
+    }
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? (finfo_file($finfo, $targetPath) ?: 'application/octet-stream') : 'application/octet-stream';
+    header('Content-Type: ' . $mime);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+    header('Content-Disposition: inline; filename="' . $file . '"');
+    header('Content-Length: ' . filesize($targetPath));
+    readfile($targetPath);
+    exit;
+}
+
 // CSRF check for state-changing requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
