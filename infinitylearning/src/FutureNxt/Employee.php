@@ -288,10 +288,10 @@ final class Employee
 
         // Upload documents & photo
         $photoPath       = self::handleUpload($files['photo'] ?? null, 'photos', ['jpg','jpeg','png','webp']);
-        $aadharDocPath   = self::handleUpload($files['aadhar_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png']);
-        $panDocPath      = self::handleUpload($files['pan_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png']);
+        $aadharDocPath   = self::handleUpload($files['aadhar_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png','webp']);
+        $panDocPath      = self::handleUpload($files['pan_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png','webp']);
         $resumeDocPath   = self::handleUpload($files['resume_doc'] ?? null, 'documents', ['pdf','docx','doc']);
-        $offerLetterPath = self::handleUpload($files['offer_letter_doc'] ?? null, 'documents', ['pdf']);
+        $offerLetterPath = self::handleUpload($files['offer_letter_doc'] ?? null, 'documents', ['pdf','docx','doc']);
 
         $stmt = $db->prepare("
             INSERT INTO fnx_employees (
@@ -374,12 +374,34 @@ final class Employee
             }
         }
 
-        // Optional uploads
-        $photoPath       = self::handleUpload($files['photo'] ?? null, 'photos', ['jpg','jpeg','png','webp']) ?: $curr['photo_path'];
-        $aadharDocPath   = self::handleUpload($files['aadhar_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png']) ?: $curr['aadhar_doc_path'];
-        $panDocPath      = self::handleUpload($files['pan_doc'] ?? null, 'documents', ['pdf','jpg','jpeg','png']) ?: $curr['pan_doc_path'];
-        $resumeDocPath   = self::handleUpload($files['resume_doc'] ?? null, 'documents', ['pdf','docx','doc']) ?: $curr['resume_doc_path'];
-        $offerLetterPath = self::handleUpload($files['offer_letter_doc'] ?? null, 'documents', ['pdf']) ?: $curr['offer_letter_doc_path'];
+        // Optional uploads — fail loudly if user selected a file that couldn't be saved
+        $uploadSpecs = [
+            'photo'            => ['photos',    ['jpg','jpeg','png','webp'],       'photo_path'],
+            'aadhar_doc'       => ['documents', ['pdf','jpg','jpeg','png','webp'], 'aadhar_doc_path'],
+            'pan_doc'          => ['documents', ['pdf','jpg','jpeg','png','webp'], 'pan_doc_path'],
+            'resume_doc'       => ['documents', ['pdf','docx','doc'],              'resume_doc_path'],
+            'offer_letter_doc' => ['documents', ['pdf','docx','doc'],              'offer_letter_doc_path'],
+        ];
+        $uploaded = [];
+        foreach ($uploadSpecs as $field => [$sub, $exts, $col]) {
+            $f = $files[$field] ?? null;
+            $hasFile = is_array($f) && ((!empty($f['name'])) || (isset($f['error']) && $f['error'] !== UPLOAD_ERR_NO_FILE));
+            if ($hasFile) {
+                $err = null;
+                $saved = self::handleUpload($f, $sub, $exts, $err);
+                if ($saved === null) {
+                    return ['success' => false, 'error' => $err ?: "Failed to upload {$field}."];
+                }
+                $uploaded[$col] = $saved;
+            } else {
+                $uploaded[$col] = $curr[$col] ?? null;
+            }
+        }
+        $photoPath       = $uploaded['photo_path'];
+        $aadharDocPath   = $uploaded['aadhar_doc_path'];
+        $panDocPath      = $uploaded['pan_doc_path'];
+        $resumeDocPath   = $uploaded['resume_doc_path'];
+        $offerLetterPath = $uploaded['offer_letter_doc_path'];
 
         $sql = "UPDATE fnx_employees SET 
                     email = ?, full_name = ?, designation = ?, department = ?, phone = ?,
@@ -662,34 +684,47 @@ final class Employee
         return ['success' => true, 'photo_path' => $photoPath];
     }
 
-    private static function handleUpload(?array $file, string $subfolder, array $allowedExts): ?string
+    private static function handleUpload(?array $file, string $subfolder, array $allowedExts, ?string &$error = null): ?string
     {
-        if (!$file || empty($file['tmp_name']) || $file['error'] !== UPLOAD_ERR_OK) {
+        if (!$file || !isset($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
+            $error = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? 'Uploaded file exceeds the maximum allowed size (5MB).'
+                : 'File upload failed (error code ' . (int)$file['error'] . ').';
+            return null;
+        }
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            $error = 'File is too large. Maximum allowed size is 5MB.';
             return null;
         }
 
         $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
         if (!in_array($ext, $allowedExts, true)) {
+            $error = 'Invalid file format (.' . $ext . '). Allowed: ' . strtoupper(implode(', ', $allowedExts)) . '.';
             return null;
         }
 
         // Validate real file MIME type using finfo to prevent spoofed file extensions
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime  = finfo_file($finfo, $file['tmp_name']) ?: '';
-        finfo_close($finfo);
+        $mime  = $finfo ? (finfo_file($finfo, $file['tmp_name']) ?: '') : '';
+        if ($finfo) finfo_close($finfo);
 
         $allowedMimes = [
             'jpg'  => ['image/jpeg', 'image/pjpeg'],
             'jpeg' => ['image/jpeg', 'image/pjpeg'],
             'png'  => ['image/png'],
             'webp' => ['image/webp'],
-            'pdf'  => ['application/pdf'],
+            'pdf'  => ['application/pdf', 'application/x-pdf', 'application/acrobat', 'application/vnd.pdf'],
             'doc'  => ['application/msword'],
-            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
         ];
 
         $validMimesForExt = $allowedMimes[$ext] ?? [];
-        if (!in_array($mime, $validMimesForExt, true)) {
+        $isValidPdfMagic = ($ext === 'pdf' && $mime === 'application/octet-stream' && @file_get_contents($file['tmp_name'], false, null, 0, 5) === '%PDF-');
+        if (!$isValidPdfMagic && !in_array($mime, $validMimesForExt, true)) {
+            $error = 'Uploaded file content does not match its extension (' . ($mime ?: 'unknown') . ').';
             return null;
         }
 
@@ -709,6 +744,8 @@ final class Employee
                 ? '/futurenxt-handler.php?action=download_doc&file=' . rawurlencode($filename)
                 : '/uploads/futurenxt/' . $subfolder . '/' . $filename;
         }
+        $error = 'Failed to save uploaded file to storage.';
+        error_log("FutureNxt handleUpload move_uploaded_file failed for {$dest}");
         return null;
     }
 
