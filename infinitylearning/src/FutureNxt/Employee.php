@@ -468,9 +468,10 @@ final class Employee
 
         // Password change if provided
         if (!empty($data['new_password'])) {
+            Auth::ensureSessionVersionColumn($db);
             $newPwHash = password_hash(trim($data['new_password']), PASSWORD_ARGON2ID);
             $newPwSalt = self::extractSalt($newPwHash);
-            $sql .= ", password_hash = ?, password_salt = ?";
+            $sql .= ", password_hash = ?, password_salt = ?, session_version = COALESCE(session_version, 1) + 1";
             $params[] = $newPwHash;
             $params[] = $newPwSalt;
         }
@@ -623,10 +624,11 @@ final class Employee
             return ['success' => false, 'error' => 'Invalid or expired OTP. Please verify the code or request a fresh one.'];
         }
 
-        // Hash new password with Argon2id and update salt
+        // Hash new password with Argon2id, update salt, and invalidate existing sessions
+        Auth::ensureSessionVersionColumn($db);
         $hash = password_hash($newPassword, PASSWORD_ARGON2ID);
         $salt = self::extractSalt($hash);
-        $up = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ?, updated_at = NOW() WHERE id = ?");
+        $up = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ?, session_version = COALESCE(session_version, 1) + 1, updated_at = NOW() WHERE id = ?");
         $up->execute([$hash, $salt, $employeeId]);
 
         // Invalidate OTP

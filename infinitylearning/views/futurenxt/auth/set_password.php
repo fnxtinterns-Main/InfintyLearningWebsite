@@ -43,9 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $newHash = password_hash($pass, PASSWORD_ARGON2ID);
             $newSalt = Employee::extractSalt($newHash);
+            \App\FutureNxt\Auth::ensureSessionVersionColumn($db);
             $db->beginTransaction();
             try {
-                $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ? WHERE id = ?")
+                $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?")
                    ->execute([$newHash, $newSalt, (int)$tokenRow['employee_id']]);
                 $db->prepare("UPDATE fnx_password_tokens SET used_at = NOW() WHERE id = ? AND used_at IS NULL")
                    ->execute([(int)$tokenRow['id']]);

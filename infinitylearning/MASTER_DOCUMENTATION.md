@@ -486,10 +486,10 @@ sudo systemctl restart mariadb
 
 ```bash
 # 1. Connect to Educational Platform Database:
-mysql -u u999011396_Inflearning -p'Infinitylearning@123' u999011396_inflearning
+mysql -u u999011396_Inflearning -p u999011396_inflearning
 
 # 2. Connect to FutureNxt Operations Database:
-mysql -u u999011396_fnxt_portal -p'Inflearning@99' u999011396_futurenxt
+mysql -u u999011396_fnxt_portal -p u999011396_futurenxt
 
 # Useful MySQL commands:
 SHOW TABLES;
@@ -554,15 +554,15 @@ Independent load tests were executed directly on the live AWS EC2 production ser
 
 ### Daily Automated Database Backup Script:
 ```bash
-# Dump both production databases into a timestamped, gzip-compressed archive:
-sudo mysqldump -u u999011396_Inflearning -p'Infinitylearning@123' u999011396_inflearning | gzip > /var/backups/inflearning_$(date +%F_%H%M%S).sql.gz
-sudo mysqldump -u u999011396_fnxt_portal -p'Inflearning@99' u999011396_futurenxt | gzip > /var/backups/futurenxt_$(date +%F_%H%M%S).sql.gz
+# Dump both production databases into a timestamped, gzip-compressed archive (configure ~/.my.cnf for cron):
+sudo mysqldump -u u999011396_Inflearning -p u999011396_inflearning | gzip > /var/backups/inflearning_$(date +%F_%H%M%S).sql.gz
+sudo mysqldump -u u999011396_fnxt_portal -p u999011396_futurenxt | gzip > /var/backups/futurenxt_$(date +%F_%H%M%S).sql.gz
 ```
 
 ### Full Database Restore Command:
 ```bash
-gunzip < /var/backups/inflearning_YYYY-MM-DD.sql.gz | mysql -u u999011396_Inflearning -p'Infinitylearning@123' u999011396_inflearning
-gunzip < /var/backups/futurenxt_YYYY-MM-DD.sql.gz | mysql -u u999011396_fnxt_portal -p'Inflearning@99' u999011396_futurenxt
+gunzip < /var/backups/inflearning_YYYY-MM-DD.sql.gz | mysql -u u999011396_Inflearning -p u999011396_inflearning
+gunzip < /var/backups/futurenxt_YYYY-MM-DD.sql.gz | mysql -u u999011396_fnxt_portal -p u999011396_futurenxt
 ```
 
 ### File Uploads Backup:

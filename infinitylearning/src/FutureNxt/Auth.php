@@ -7,6 +7,43 @@ use App\Helper;
 
 final class Auth
 {
+    private static bool $svChecked = false;
+
+    public static function ensureSessionVersionColumn(\PDO $db): void
+    {
+        if (self::$svChecked) return;
+        self::$svChecked = true;
+        try {
+            $col = $db->query("SHOW COLUMNS FROM fnx_employees LIKE 'session_version'")->fetch();
+            if (!$col) {
+                $db->exec("ALTER TABLE fnx_employees ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 1");
+            }
+        } catch (\Throwable $e) {
+            // Ignore if table doesn't exist yet (e.g. unit test)
+        }
+    }
+
+    public static function bootstrapAdminFromEnv(\PDO $db): void
+    {
+        if (!class_exists('\\App\\Env')) return;
+        \App\Env::load();
+        $email = strtolower(trim((string)\App\Env::get('FNX_BOOTSTRAP_ADMIN_EMAIL', '')));
+        $pass  = (string)\App\Env::get('FNX_BOOTSTRAP_ADMIN_PASSWORD', '');
+        if ($email === '' || $pass === '') return;
+
+        $count = (int)$db->query("SELECT COUNT(*) FROM fnx_employees WHERE role = 'admin'")->fetchColumn();
+        if ($count > 0) return;
+
+        $name = trim((string)\App\Env::get('FNX_BOOTSTRAP_ADMIN_NAME', 'FutureNxt Administrator')) ?: 'FutureNxt Administrator';
+        $hash = password_hash($pass, PASSWORD_ARGON2ID);
+        $salt = Employee::extractSalt($hash);
+        $stmt = $db->prepare("
+            INSERT INTO fnx_employees (emp_code, email, password_hash, password_salt, full_name, role, designation, department, status, session_version, created_at)
+            VALUES ('FNX-ADMIN', ?, ?, ?, ?, 'admin', 'System Administrator', 'Operations', 'active', 1, NOW())
+        ");
+        $stmt->execute([$email, $hash, $salt, $name]);
+    }
+
     public static function check(): bool
     {
         if (class_exists('\\App\\Session')) {
@@ -46,6 +83,7 @@ final class Auth
                                 $_SESSION['fnx_role']      = $emp['role'];
                                 $_SESSION['fnx_designation']= $emp['designation'];
                                 $_SESSION['fnx_photo']     = $emp['photo_path'] ?? null;
+                                $_SESSION['fnx_session_version'] = (int)($emp['session_version'] ?? 1);
                                 return true;
                             }
                         }
@@ -138,6 +176,19 @@ final class Auth
         }
         $_SESSION['fnx_role']        = (string)($user['role'] ?? 'employee');
         $_SESSION['fnx_designation'] = (string)($user['designation'] ?? '');
+        $dbVer   = (int)($user['session_version'] ?? 1);
+        $sessVer = (int)($_SESSION['fnx_session_version'] ?? 0);
+        if ($sessVer !== $dbVer) {
+            self::logout();
+            if ((!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || isset($_POST['ajax']) || isset($_GET['ajax'])) {
+                header('Content-Type: application/json; charset=utf-8');
+                http_response_code(401);
+                echo json_encode(['success' => false, 'error' => 'Session invalidated after password change. Please log in again.', 'session_expired' => true]);
+                exit;
+            }
+            header('Location: /futurenxt/login?error=session_invalidated');
+            exit;
+        }
     }
 
     public static function requireAdminOrExec(): void
@@ -169,6 +220,8 @@ final class Auth
         }
 
         $db = Database::connect();
+        self::ensureSessionVersionColumn($db);
+        self::bootstrapAdminFromEnv($db);
         $stmt = $db->prepare("
             SELECT * FROM fnx_employees 
             WHERE (email = ? OR emp_code = ?) 
@@ -228,6 +281,7 @@ final class Auth
         $_SESSION['fnx_role']      = $employee['role'];
         $_SESSION['fnx_designation']= $employee['designation'];
         $_SESSION['fnx_photo']     = $employee['photo_path'] ?? null;
+        $_SESSION['fnx_session_version'] = (int)($employee['session_version'] ?? 1);
 
         $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                     || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
@@ -288,7 +342,8 @@ final class Auth
             $_SESSION['fnx_full_name'],
             $_SESSION['fnx_role'],
             $_SESSION['fnx_designation'],
-            $_SESSION['fnx_photo']
+            $_SESSION['fnx_photo'],
+            $_SESSION['fnx_session_version']
         );
 
         $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

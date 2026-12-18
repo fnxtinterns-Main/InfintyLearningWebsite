@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS fnx_employees (
     emp_code VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    session_version INT UNSIGNED NOT NULL DEFAULT 1,
     full_name VARCHAR(150) NOT NULL,
     role ENUM('admin', 'ceo', 'cto', 'office_manager', 'manager', 'employee', 'intern') NOT NULL DEFAULT 'employee',
     designation VARCHAR(150) NOT NULL,
@@ -166,21 +167,4 @@ CREATE TABLE IF NOT EXISTS fnx_password_resets (
     FOREIGN KEY (employee_id) REFERENCES fnx_employees(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- Seed Initial Executive Accounts (Password: Inflearning@99)
--- ============================================================
-
-INSERT INTO fnx_employees (emp_code, email, password_hash, full_name, role, designation, department, status, created_at)
-VALUES 
-('FNX-ADMIN', 'fnxt.interns@gmail.com', '$2y$10$PyElMHXj9iOldcQRoRCqr.RvjTTI.rT66s2tDDAsQ40Gk.8/.ZsQi', 'FutureNxt Administrator', 'admin', 'System Administrator', 'Operations', 'active', NOW())
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role);
-
-INSERT INTO fnx_employees (emp_code, email, password_hash, full_name, role, designation, department, status, created_at)
-VALUES 
-('FNX-CEO', 'india.futurenxt@gmail.com', '$2y$10$PyElMHXj9iOldcQRoRCqr.RvjTTI.rT66s2tDDAsQ40Gk.8/.ZsQi', 'FutureNxt CEO', 'ceo', 'Chief Executive Officer', 'Executive', 'active', NOW())
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role);
-
-INSERT INTO fnx_employees (emp_code, email, password_hash, full_name, role, designation, department, status, created_at)
-VALUES 
-('FNX-CTO', 'kumaraviraj682@gmail.com', '$2y$10$PyElMHXj9iOldcQRoRCqr.RvjTTI.rT66s2tDDAsQ40Gk.8/.ZsQi', 'Kumar Aviraj', 'cto', 'Chief Technology Officer', 'Engineering', 'active', NOW())
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role);
+-- First admin account is bootstrapped from FNX_BOOTSTRAP_ADMIN_* environment variables.

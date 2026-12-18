@@ -103,6 +103,11 @@ if (in_array(strtolower((string)($currentUser['status'] ?? '')), ['suspended', '
     sendResponse(false, 'Account access suspended or terminated.');
 }
 $currentId   = (int)$currentUser['id'];
+if ((int)($_SESSION['fnx_session_version'] ?? 0) !== (int)($currentUser['session_version'] ?? 1)) {
+    Auth::logout();
+    http_response_code(401);
+    sendResponse(false, 'Session invalidated after password change. Please log in again.');
+}
 $_SESSION['fnx_role']        = (string)($currentUser['role'] ?? 'employee');
 $_SESSION['fnx_designation'] = (string)($currentUser['designation'] ?? '');
 $isDbAdminOrExec = in_array(strtolower((string)($currentUser['role'] ?? '')), ['admin', 'ceo', 'cto'], true);
@@ -185,7 +190,8 @@ if ($action === 'change_password') {
     $newHash = password_hash($newPass, PASSWORD_ARGON2ID);
     $newSalt = \App\FutureNxt\Employee::extractSalt($newHash);
     $db = \App\FutureNxt\Database::connect();
-    $stmt = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ?, updated_at = NOW() WHERE id = ?");
+    Auth::ensureSessionVersionColumn($db);
+    $stmt = $db->prepare("UPDATE fnx_employees SET password_hash = ?, password_salt = ?, session_version = COALESCE(session_version, 1) + 1, updated_at = NOW() WHERE id = ?");
     $stmt->execute([$newHash, $newSalt, $currentId]);
 
     \App\FutureNxt\Audit::log('change_password', 'employee', $currentId, 'User changed account password', $currentId);

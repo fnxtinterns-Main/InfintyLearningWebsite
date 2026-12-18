@@ -132,5 +132,29 @@ it('Fails closed when FutureNxt DB credentials are missing and Auth::user() cann
     assert(\App\FutureNxt\Auth::user() === null, 'FutureNxt Auth::user() must return null (fail closed) on DB failure');
 });
 
+it('Invalidates existing session (401/403) when password changes and session_version increments', function() {
+    // Client 1 logs in at session_version = 1
+    $_SESSION['fnx_logged_in']       = true;
+    $_SESSION['fnx_user_id']         = 7;
+    $_SESSION['fnx_session_version'] = 1;
+
+    // Client 2 resets password -> DB session_version becomes 2
+    $dbUserAfterReset = ['id' => 7, 'role' => 'employee', 'status' => 'active', 'session_version' => 2];
+    $mismatch = ((int)($_SESSION['fnx_session_version'] ?? 0) !== (int)($dbUserAfterReset['session_version'] ?? 1));
+    assert($mismatch === true, 'Session version mismatch must be detected after password reset');
+
+    // Verify all 3 password-change paths increment session_version and both guards reject with 401
+    $handler = file_get_contents(dirname(APP_ROOT) . '/public_html/futurenxt-handler.php');
+    $empSrc  = file_get_contents(APP_ROOT . '/src/FutureNxt/Employee.php');
+    $setPw   = file_get_contents(APP_ROOT . '/views/futurenxt/auth/set_password.php');
+    $authSrc = file_get_contents(APP_ROOT . '/src/FutureNxt/Auth.php');
+
+    assert(str_contains($handler, 'session_version = COALESCE(session_version, 1) + 1'), 'change_password must increment session_version');
+    assert(str_contains($empSrc, 'session_version = COALESCE(session_version, 1) + 1'), 'OTP reset must increment session_version');
+    assert(str_contains($setPw, 'session_version = COALESCE(session_version, 1) + 1'), 'set_password must increment session_version');
+    assert(str_contains($handler, 'http_response_code(401)') && str_contains($handler, 'fnx_session_version'), 'futurenxt-handler.php must reject mismatched session_version with 401');
+    assert(str_contains($authSrc, 'http_response_code(401)') && str_contains($authSrc, 'fnx_session_version'), 'Auth::requireLogin() must reject mismatched session_version with 401');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
