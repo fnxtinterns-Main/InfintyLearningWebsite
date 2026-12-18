@@ -254,6 +254,13 @@ final class AcademicAssessment
             SELECT batch_id FROM batch_students WHERE student_user_id = " . (int)$studentId
         )->fetchAll(PDO::FETCH_COLUMN) ?: [];
 
+        $enrolledCourseIds = [];
+        try {
+            $ecStmt = $db->prepare("SELECT course_id FROM aiverse_enrollments WHERE student_user_id = ? AND status != 'cancelled'");
+            $ecStmt->execute([$studentId]);
+            $enrolledCourseIds = array_map('intval', $ecStmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        } catch (\Throwable $e) {}
+
         $where = ['a.status = "published"'];
         $params = [];
 
@@ -269,6 +276,16 @@ final class AcademicAssessment
             $where[] = "(a.batch_id IN ($inBatches) OR a.batch_id IS NULL)";
         } else {
             $where[] = "a.batch_id IS NULL";
+        }
+
+        $isQuizWizSchool = $studentSchoolId && School::isQuizWiz($studentSchoolId);
+        if (!empty($enrolledCourseIds)) {
+            $inCourses = implode(',', $enrolledCourseIds);
+            $where[] = $isQuizWizSchool
+                ? "a.course_id IN ($inCourses)"
+                : "(a.course_id IN ($inCourses) OR a.course_id IS NULL)";
+        } else {
+            $where[] = $isQuizWizSchool ? '1 = 0' : 'a.course_id IS NULL';
         }
 
         $sql = "
