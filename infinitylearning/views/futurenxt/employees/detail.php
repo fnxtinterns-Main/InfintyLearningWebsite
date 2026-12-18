@@ -329,8 +329,20 @@ require __DIR__ . '/../layouts/header.php';
                 <?php if (empty($tasks)): ?>
                     <p style="font-size:13px; color:var(--fnx-muted); margin:0;">No tasks currently assigned.</p>
                 <?php else: ?>
+                    <?php
+                        $tpPerPage = 10;
+                        $tpTotal = count($tasks);
+                        $tpTotalPages = max(1, (int)ceil($tpTotal / $tpPerPage));
+                        $tpPage = max(1, min($tpTotalPages, (int)($_GET['tp_page'] ?? 1)));
+                        $pagedTasks = array_slice($tasks, ($tpPage - 1) * $tpPerPage, $tpPerPage);
+                        $tpPageUrl = static function (int $p): string {
+                            $q = $_GET;
+                            $q['tp_page'] = $p;
+                            return '?' . http_build_query($q);
+                        };
+                    ?>
                     <div style="display:flex; flex-direction:column; gap:12px;">
-                        <?php foreach ($tasks as $t): ?>
+                        <?php foreach ($pagedTasks as $t): ?>
                             <div style="padding:12px 14px; background:var(--fnx-bg); border-radius:10px; border:1px solid var(--fnx-border); font-size:13px;">
                                 <div style="display:flex; justify-content:space-between; align-items:flex-start;">
                                     <div>
@@ -354,6 +366,19 @@ require __DIR__ . '/../layouts/header.php';
                             </div>
                         <?php endforeach; ?>
                     </div>
+                    <?php if ($tpTotalPages > 1): ?>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--fnx-border); font-size:12.5px;">
+                            <span style="color:var(--fnx-muted);">Page <?= $tpPage ?> of <?= $tpTotalPages ?> (<?= $tpTotal ?> tasks)</span>
+                            <div style="display:flex; gap:6px;">
+                                <?php if ($tpPage > 1): ?>
+                                    <a href="<?= htmlspecialchars($tpPageUrl($tpPage - 1)) ?>" class="fnx-btn fnx-btn-outline" style="padding:4px 10px; font-size:12px;">← Prev</a>
+                                <?php endif; ?>
+                                <?php if ($tpPage < $tpTotalPages): ?>
+                                    <a href="<?= htmlspecialchars($tpPageUrl($tpPage + 1)) ?>" class="fnx-btn fnx-btn-outline" style="padding:4px 10px; font-size:12px;">Next →</a>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
 
