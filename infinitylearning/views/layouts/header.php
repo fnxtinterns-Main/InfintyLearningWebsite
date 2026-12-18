@@ -66,7 +66,10 @@ if ($user && !empty($user['school_id'])) {
 <?php endif; ?>
 <meta name="csrf-token" content="<?= Helper::e(Session::csrfToken()) ?>">
 <meta name="google-site-verification" content="google5ab7b0c55382f117">
-<link rel="icon" href="/assets/img/logo.webp">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/favicon-192.png">
+<link rel="shortcut icon" href="/favicon.ico">
 <?php if ($currentPath === '/'): ?>
 <link rel="preload" as="image" href="/assets/img/oldman.webp" fetchpriority="high">
 <?php endif; ?>
