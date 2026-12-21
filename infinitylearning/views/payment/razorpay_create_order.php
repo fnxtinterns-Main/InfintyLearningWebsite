@@ -150,6 +150,7 @@ try {
         'course_id' => (string)$courseId,
         'bundle_id' => (string)$bundleId,
         'chapter_id' => (string)$chapterId,
+        'batch_slot' => $chosenSlot,
         'description' => substr($description, 0, 100),
     ];
 

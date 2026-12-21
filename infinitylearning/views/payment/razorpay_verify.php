@@ -46,7 +46,7 @@ if (empty($orderId) || empty($paymentId)) {
     exit;
 }
 
-$txChk = \App\Database::connect()->prepare("SELECT user_id FROM payment_transactions WHERE razorpay_order_id = ? LIMIT 1");
+$txChk = \App\Database::connect()->prepare("SELECT user_id FROM payment_transactions WHERE order_id = ? LIMIT 1");
 $txChk->execute([$orderId]);
 $txOwner = $txChk->fetchColumn();
 if ($txOwner !== false && (int)$txOwner !== $userId) {

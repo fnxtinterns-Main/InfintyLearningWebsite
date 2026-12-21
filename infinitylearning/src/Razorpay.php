@@ -366,7 +366,9 @@ final class Razorpay
                 } catch (\Throwable $e) {}
             } elseif ($courseId > 0 && $userId > 0) {
                 if (class_exists('\\App\\Aiverse')) {
-                    $chosenSlot = !empty($meta['batch_slot']) ? (string)$meta['batch_slot'] : null;
+                    $chosenSlot = !empty($meta['batch_slot'])
+                        ? (string)$meta['batch_slot']
+                        : (!empty($txNotes['batch_slot']) ? (string)$txNotes['batch_slot'] : null);
                     \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, $chosenSlot, true);
                 }
             }
