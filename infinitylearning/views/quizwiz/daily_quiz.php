@@ -115,7 +115,10 @@ function renderDq() {
         document.getElementById('dqTimer').textContent = `⏱ ${Math.max(0, dqSec)}s`;
         if (dqSec <= 0) {
             clearInterval(dqTimerId);
-            if (!dqAnswered) pickDq('', null);
+            if (!dqAnswered) {
+                pickDq('', null);
+                setTimeout(nextDq, 1200);
+            }
         }
     }, 1000);
 }

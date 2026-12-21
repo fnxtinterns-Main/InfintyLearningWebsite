@@ -82,14 +82,22 @@ if (!$isSubmitted && !empty($assessment['duration_minutes'])) {
     }
 }
 
-// Calculate remaining server-side seconds
+// Calculate remaining server-side seconds (capped by allotted QuizWiz slot end if applicable)
 $remainingSeconds = 0;
-if (!$isSubmitted && !empty($assessment['duration_minutes']) && !empty($existingSub['started_at'])) {
+$hasCountdown = !empty($assessment['duration_minutes']);
+if (!$isSubmitted && $hasCountdown && !empty($existingSub['started_at'])) {
     $elapsed = time() - strtotime($existingSub['started_at']);
     $totalAllowed = ((int)$assessment['duration_minutes']) * 60;
     $remainingSeconds = max(0, $totalAllowed - $elapsed);
-} elseif (!empty($assessment['duration_minutes'])) {
+} elseif ($hasCountdown) {
     $remainingSeconds = ((int)$assessment['duration_minutes']) * 60;
+}
+if (!$isSubmitted && !empty($enRow['batch_slot'])) {
+    $slotLeft = \App\Aiverse::slotRemainingSeconds($enRow['batch_slot']);
+    if ($slotLeft !== null) {
+        $remainingSeconds = $hasCountdown ? min($remainingSeconds, $slotLeft) : $slotLeft;
+        $hasCountdown = true;
+    }
 }
 
 $pageTitle = Helper::e($assessment['title']) . ' — Examination Room';
@@ -109,7 +117,7 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
 
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <?php if (!empty($assessment['duration_minutes']) && !$isSubmitted): ?>
+                <?php if ($hasCountdown && !$isSubmitted): ?>
                     <div style="background:#1E293B; color:#fff; padding:10px 18px; border-radius:12px; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;">
                         ⏱️ <span id="assessmentCountdown">--:--</span>
                     </div>
@@ -318,9 +326,35 @@ require VIEW_PATH . '/layouts/header.php';
             // Auto-save on input changes
             assessmentForm.addEventListener('input', saveDraft);
 
+            let isAutoSubmitting = false;
+            let timerInterval = null;
+            let qTimerInterval = null;
+
+            function autoSubmitQuiz(bannerText, incrementTabSwitch = false) {
+                if (isAutoSubmitting || !assessmentForm) return;
+                isAutoSubmitting = true;
+                if (timerInterval) clearInterval(timerInterval);
+                if (qTimerInterval) clearInterval(qTimerInterval);
+                if (incrementTabSwitch) {
+                    const inp = document.getElementById('tabSwitchesInput');
+                    if (inp) inp.value = String((parseInt(inp.value || '0', 10) || 0) + 1);
+                }
+                const banner = document.getElementById('tabWarningBanner');
+                if (banner && bannerText) {
+                    banner.style.display = 'block';
+                    banner.textContent = bannerText;
+                }
+                try { localStorage.removeItem(storageKey); } catch (e) {}
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = 'Auto-submitting... ⏳';
+                }
+                assessmentForm.submit();
+            }
+
             // Double submission lock
             assessmentForm.addEventListener('submit', function(e) {
-                if (submitBtn.disabled) {
+                if (isAutoSubmitting || submitBtn.disabled) {
                     e.preventDefault();
                     return false;
                 }
@@ -328,6 +362,9 @@ require VIEW_PATH . '/layouts/header.php';
                     e.preventDefault();
                     return false;
                 }
+                isAutoSubmitting = true;
+                if (timerInterval) clearInterval(timerInterval);
+                if (qTimerInterval) clearInterval(qTimerInterval);
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = 'Submitting answers... ⏳';
                 localStorage.removeItem(storageKey);
@@ -363,30 +400,31 @@ require VIEW_PATH . '/layouts/header.php';
                 }
             }
 
-            <?php if (!empty($assessment['duration_minutes'])): ?>
+            <?php if ($hasCountdown): ?>
                 let timeLeft = <?= (int)$remainingSeconds ?>;
                 const timerEl = document.getElementById('assessmentCountdown');
 
-                const timerInterval = setInterval(() => {
-                    timeLeft--;
-                    if (timeLeft <= 0) {
-                        clearInterval(timerInterval);
-                        localStorage.removeItem(storageKey);
-                        if (submitBtn) submitBtn.disabled = true;
-                        const jitter = Math.floor(Math.random() * 3000);
-                        setTimeout(() => document.getElementById('assessmentForm').submit(), jitter);
-                        return;
-                    }
+                function renderCountdown() {
+                    if (!timerEl) return;
+                    const s = Math.max(0, timeLeft);
+                    const mins = Math.floor(s / 60);
+                    const secs = s % 60;
+                    timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                    if (s < 300) timerEl.style.color = '#EF4444';
+                }
 
-                    const mins = Math.floor(timeLeft / 60);
-                    const secs = timeLeft % 60;
-                    if (timerEl) {
-                        timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                        if (timeLeft < 300) {
-                            timerEl.style.color = '#EF4444';
+                renderCountdown();
+                if (timeLeft <= 0) {
+                    autoSubmitQuiz('⏱️ Time is up — submitting your quiz automatically...');
+                } else {
+                    timerInterval = setInterval(() => {
+                        timeLeft--;
+                        renderCountdown();
+                        if (timeLeft <= 0) {
+                            autoSubmitQuiz('⏱️ Time is up — submitting your quiz automatically...');
                         }
-                    }
-                }, 1000);
+                    }, 1000);
+                }
             <?php endif; ?>
 
             <?php $perQSec = (int)($assessment['per_question_seconds'] ?? 0); if ($perQSec > 0): ?>
@@ -424,14 +462,12 @@ require VIEW_PATH . '/layouts/header.php';
                             qIdx++;
                             showQuestion(qIdx);
                         } else {
-                            localStorage.removeItem(storageKey);
-                            if (submitBtn) submitBtn.disabled = true;
-                            formEl.submit();
+                            autoSubmitQuiz('⏱️ All questions completed — submitting your quiz automatically...');
                         }
                     }
 
                     showQuestion(0);
-                    setInterval(() => {
+                    qTimerInterval = setInterval(() => {
                         qSec--;
                         const lbl = document.getElementById('qSecLabel');
                         if (lbl) lbl.textContent = '⏱ ' + Math.max(0, qSec) + 's';
@@ -447,27 +483,13 @@ require VIEW_PATH . '/layouts/header.php';
 <script>
 <?php if (!$isSubmitted): ?>
 (function() {
-    const formEl = document.getElementById('assessmentForm');
-    if (!formEl) return;
-    let isSubmitting = false;
-    formEl.addEventListener('submit', function() { isSubmitting = true; });
-
     function autoCompleteOnLeave(reason) {
-        if (isSubmitting) return;
+        if (typeof isAutoSubmitting !== 'undefined' && isAutoSubmitting) return;
         const active = document.activeElement;
         if (reason === 'blur' && active && active.tagName === 'INPUT' && active.type === 'file') return;
-        isSubmitting = true;
-        const inp = document.getElementById('tabSwitchesInput');
-        if (inp) inp.value = String((parseInt(inp.value || '0', 10) || 0) + 1);
-        const banner = document.getElementById('tabWarningBanner');
-        if (banner) {
-            banner.style.display = 'block';
-            banner.textContent = '⚠️ Tab switch / window minimize detected — submitting your test automatically...';
+        if (typeof autoSubmitQuiz === 'function') {
+            autoSubmitQuiz('⚠️ Tab switch / window minimize detected — submitting your test automatically...', true);
         }
-        try { localStorage.removeItem('il_assessment_<?= (int)$assessment['id'] ?>_<?= (int)$studentId ?>'); } catch (e) {}
-        const submitBtn = document.getElementById('finalSubmitBtn');
-        if (submitBtn) submitBtn.disabled = true;
-        formEl.submit();
     }
 
     document.addEventListener('visibilitychange', function() {

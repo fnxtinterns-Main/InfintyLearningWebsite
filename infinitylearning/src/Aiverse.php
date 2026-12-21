@@ -107,6 +107,19 @@ final class Aiverse
         return $now >= $start && $now <= ($end + $graceSeconds);
     }
 
+    public static function slotRemainingSeconds(?string $batchSlot, ?int $nowTs = null): ?int
+    {
+        if (!$batchSlot) return null;
+        $base = trim(explode(' (Batch', $batchSlot)[0]);
+        $parts = preg_split('/\s*[–-]\s*/u', $base);
+        if (!$parts || count($parts) !== 2) return null;
+        $now = $nowTs ?? time();
+        $today = date('Y-m-d', $now);
+        $end = strtotime($today . ' ' . trim($parts[1]));
+        if ($end === false) return null;
+        return max(0, $end - $now);
+    }
+
     /** Student requests a time-slot change for an enrolled course (reviewed by admin). */
     public static function requestSlotChange(int $studentUserId, int $courseId, string $requestedSlot, string $reason = ''): void
     {
