@@ -679,13 +679,13 @@ final class AcademicAssessment
                    a.id AS assessment_id, a.title AS assessment_title, a.assessment_type, a.total_marks, a.passing_marks,
                    a.created_at AS assessment_date,
                    COALESCE(b.class_level, st.current_class, 'Grade 8') AS class_level,
-                   s.id AS subject_id, s.name AS subject_name,
+                   s.id AS subject_id, COALESCE(s.name, 'General') AS subject_name,
                    b.id AS batch_id, b.name AS batch_name,
                    u.id AS student_user_id, u.email AS student_email,
                    COALESCE(st.full_name, u.email) AS student_name, st.profile_image
             FROM assessment_submissions sub
             JOIN academic_assessments a ON a.id = sub.assessment_id
-            JOIN subjects s ON s.id = a.subject_id
+            LEFT JOIN subjects s ON s.id = a.subject_id
             JOIN users u ON u.id = sub.student_user_id
             LEFT JOIN students st ON st.user_id = u.id
             LEFT JOIN users sch_u ON sch_u.id = a.teacher_user_id

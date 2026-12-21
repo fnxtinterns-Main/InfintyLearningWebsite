@@ -129,6 +129,27 @@ $recentStmt = $db->prepare("
 $recentStmt->execute([$schoolId]);
 $recentPurchases = $recentStmt->fetchAll();
 
+// 5. Recent Quiz Results & Attempts
+$recentResults = [];
+try {
+    \App\AcademicAssessment::ensureTable();
+    $resStmt = $db->prepare("
+        SELECT sub.student_user_id, sub.assessment_id, sub.score_obtained, sub.status, sub.submitted_at,
+               COALESCE(NULLIF(s.full_name, ''), u.email) AS student_name, u.email,
+               aa.title AS quiz_title, aa.total_marks, COALESCE(c.title, 'General') AS course_title
+        FROM assessment_submissions sub
+        JOIN academic_assessments aa ON aa.id = sub.assessment_id
+        LEFT JOIN aiverse_courses c ON c.id = aa.course_id
+        JOIN users u ON u.id = sub.student_user_id
+        LEFT JOIN students s ON s.user_id = u.id
+        WHERE (aa.school_id = ? OR c.school_id = ?) AND sub.status IN ('submitted', 'evaluated', 'late')
+        ORDER BY COALESCE(sub.submitted_at, sub.started_at) DESC, sub.id DESC
+        LIMIT 25
+    ");
+    $resStmt->execute([$schoolId, $schoolId]);
+    $recentResults = $resStmt->fetchAll();
+} catch (\Throwable $e) {}
+
 $pageTitle = 'QuizWiz Admin — Sales & Enrollments';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -272,6 +293,60 @@ require VIEW_PATH . '/layouts/header.php';
                                     <td class="muted" style="font-size:12px;"><?= date('d M Y, h:i A', strtotime((string)$rp['created_at'])) ?></td>
                                     <td style="text-align:right;">
                                         <a href="/school/student-performance?student_id=<?= (int)$rp['student_user_id'] ?>" class="btn btn-xs btn-outline-primary">📊 Report</a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div class="card mt-3" style="padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h3 style="margin:0;">📝 Recent Quiz Results &amp; Attempts</h3>
+                <a href="/school/results" class="btn btn-xs btn-outline-primary">View All Results →</a>
+            </div>
+            <?php if (empty($recentResults)): ?>
+                <p class="muted" style="margin:0;">No quiz submissions recorded yet.</p>
+            <?php else: ?>
+                <div style="overflow-x:auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Quiz</th>
+                                <th>Course</th>
+                                <th>Score</th>
+                                <th>Submitted</th>
+                                <th style="text-align:right;">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($recentResults as $rr): ?>
+                                <?php
+                                    $maxM = (float)($rr['total_marks'] ?: 0);
+                                    $gotM = $rr['score_obtained'] !== null ? (float)$rr['score_obtained'] : null;
+                                    $pctR = ($gotM !== null && $maxM > 0) ? round(($gotM / $maxM) * 100, 1) : null;
+                                ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= Helper::e($rr['student_name']) ?></strong>
+                                        <div class="muted" style="font-size:11.5px;"><?= Helper::e($rr['email']) ?></div>
+                                    </td>
+                                    <td><strong><?= Helper::e($rr['quiz_title']) ?></strong></td>
+                                    <td><?= Helper::e($rr['course_title']) ?></td>
+                                    <td>
+                                        <?php if ($gotM !== null): ?>
+                                            <strong><?= $gotM ?> / <?= $maxM ?></strong>
+                                            <?php if ($pctR !== null): ?> <span class="muted" style="font-size:12px;">(<?= $pctR ?>%)</span><?php endif; ?>
+                                        <?php else: ?>
+                                            <span class="badge badge-info">Pending</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="muted" style="font-size:12px;"><?= !empty($rr['submitted_at']) ? date('d M Y, h:i A', strtotime((string)$rr['submitted_at'])) : '—' ?></td>
+                                    <td style="text-align:right;">
+                                        <a href="/school/student-performance?student_id=<?= (int)$rr['student_user_id'] ?>&amp;assessment_id=<?= (int)$rr['assessment_id'] ?>" class="btn btn-xs btn-outline-primary">📊 Answers &amp; Report</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
