@@ -83,7 +83,7 @@ if (!$studentId) {
 
 // Fetch student info
 $stuStmt = $db->prepare("
-    SELECT u.id, u.email, u.school_id, s.full_name, s.class_level, s.reg_number, s.roll_number, sc.name AS school_name
+    SELECT u.id, u.email, u.school_id, s.full_name, s.current_class AS class_level, s.registration_number AS reg_number, s.roll_number, sc.name AS school_name
     FROM users u
     LEFT JOIN students s ON s.user_id = u.id
     LEFT JOIN schools sc ON sc.id = u.school_id

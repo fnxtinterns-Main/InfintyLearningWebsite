@@ -107,7 +107,7 @@ $pendingSlotReqs = [];
 if (!empty($enrolledIds)) {
     try {
         $srStmt = $db->prepare("SELECT course_id, requested_slot FROM aiverse_slot_requests WHERE student_user_id = ? AND status = 'pending'");
-        $srStmt->execute([$userId]);
+        $srStmt->execute([$studentId]);
         foreach ($srStmt->fetchAll() as $sr) {
             $pendingSlotReqs[(int)$sr['course_id']] = (string)$sr['requested_slot'];
         }
