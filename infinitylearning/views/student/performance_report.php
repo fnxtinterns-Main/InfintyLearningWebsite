@@ -315,19 +315,20 @@ require VIEW_PATH . '/layouts/header.php';
                 <span class="n"><?= $quizzesCount ?></span>
                 <span class="l">Quizzes Completed</span>
             </div>
+            <?php $pendingRevealOnly = ($quizzesCount > 0 && empty($unlockedPcts)); ?>
             <div class="stat" style="border-left-color:#FF7A18;">
                 <span class="ico">📈</span>
-                <span class="n"><?= $avgPct ?>%</span>
+                <span class="n"<?= $pendingRevealOnly ? ' style="font-size:18px;"' : '' ?>><?= $pendingRevealOnly ? '⏳ Tomorrow' : ($avgPct . '%') ?></span>
                 <span class="l">Average Score</span>
             </div>
             <div class="stat" style="border-left-color:#16A34A;">
                 <span class="ico">🏆</span>
-                <span class="n"><?= $bestPct ?>%</span>
+                <span class="n"<?= $pendingRevealOnly ? ' style="font-size:18px;"' : '' ?>><?= $pendingRevealOnly ? '⏳ Tomorrow' : ($bestPct . '%') ?></span>
                 <span class="l">Best Score</span>
             </div>
             <div class="stat" style="border-left-color:#7C3AED;">
                 <span class="ico">🎯</span>
-                <span class="n"><?= $accuracyPct ?>%</span>
+                <span class="n"<?= $pendingRevealOnly ? ' style="font-size:18px;"' : '' ?>><?= $pendingRevealOnly ? '⏳ Tomorrow' : ($accuracyPct . '%') ?></span>
                 <span class="l">
                     Question Accuracy
                     <?php if ($trendDelta !== null): ?>
