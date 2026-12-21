@@ -63,9 +63,10 @@ $existingSub = $subStmt->fetch();
 
 // Check if student has officially submitted or is just entering the room
 $isSubmitted = $existingSub && in_array($existingSub['status'], ['submitted', 'evaluated', 'late'], true);
+$showInstructions = (!$isSubmitted && !$existingSub && empty($_GET['start']));
 
-// Record exam start timestamp if timed and not previously recorded
-if (!$isSubmitted && !empty($assessment['duration_minutes'])) {
+// Record exam start timestamp only after student clicks Start Test (or resumes existing in_progress attempt)
+if (!$isSubmitted && !$showInstructions && !empty($assessment['duration_minutes'])) {
     if (!$existingSub) {
         $uuid = \App\Auth::uuid();
         $insStmt = $db->prepare("
@@ -117,12 +118,12 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
 
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <?php if ($hasCountdown && !$isSubmitted): ?>
+                <?php if ($hasCountdown && !$isSubmitted && !$showInstructions): ?>
                     <div style="background:#1E293B; color:#fff; padding:10px 18px; border-radius:12px; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px;">
                         ⏱️ <span id="assessmentCountdown">--:--</span>
                     </div>
                 <?php endif; ?>
-                <?php if (!$isSubmitted): ?>
+                <?php if (!$isSubmitted && !$showInstructions): ?>
                     <button type="submit" form="assessmentForm" id="submitBtn" class="btn btn-primary">
                         Submit Final Answers 📤
                     </button>
@@ -172,6 +173,93 @@ require VIEW_PATH . '/layouts/header.php';
                     <a href="/student/assessments" class="btn btn-primary">Back to Assessments</a>
                 </div>
             </div>
+            <script>try { localStorage.removeItem('exam_draft_<?= (int)$assessment['id'] ?>_<?= (int)$studentId ?>'); } catch (e) {}</script>
+        <?php elseif ($showInstructions): ?>
+            <?php
+                $hasNegMarks = false;
+                foreach ($questions as $qq) {
+                    if (!empty($qq['negative_marks']) && (float)$qq['negative_marks'] > 0) {
+                        $hasNegMarks = true;
+                        break;
+                    }
+                }
+            ?>
+            <div class="card" style="padding:28px;">
+                <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px;">
+                    <span style="font-size:28px;">📋</span>
+                    <div>
+                        <h2 style="margin:0; font-size:20px;">Test Instructions</h2>
+                        <p class="muted" style="margin:2px 0 0; font-size:13px;">Please read all rules carefully before starting. Your timer begins when you click <strong>Start Test</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-3" style="gap:10px; margin:16px 0;">
+                    <div style="padding:12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px;">
+                        <div class="muted" style="font-size:11.5px; font-weight:700;">QUESTIONS</div>
+                        <div style="font-size:18px; font-weight:800;"><?= count($questions) ?> Questions</div>
+                    </div>
+                    <div style="padding:12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px;">
+                        <div class="muted" style="font-size:11.5px; font-weight:700;">TOTAL MARKS</div>
+                        <div style="font-size:18px; font-weight:800;"><?= (float)$assessment['total_marks'] ?> Points</div>
+                    </div>
+                    <div style="padding:12px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px;">
+                        <div class="muted" style="font-size:11.5px; font-weight:700;">TIME LIMIT</div>
+                        <div style="font-size:18px; font-weight:800;">
+                            <?= !empty($assessment['duration_minutes']) ? ((int)$assessment['duration_minutes'] . ' Mins') : 'Untimed' ?>
+                            <?= !empty($assessment['per_question_seconds']) ? (' · ' . (int)$assessment['per_question_seconds'] . 's/q') : '' ?>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (!empty($assessment['instructions'])): ?>
+                    <div class="alert alert-info" style="margin:14px 0;">
+                        <strong>Test Guidelines:</strong><br><?= nl2br(Helper::e($assessment['instructions'])) ?>
+                    </div>
+                <?php endif; ?>
+
+                <div style="background:var(--surface-0); border:1px solid var(--il-border); border-radius:12px; padding:16px 18px; margin:16px 0;">
+                    <h3 style="margin:0 0 10px; font-size:15px;">⚠️ Important Examination Rules</h3>
+                    <ul style="margin:0; padding-left:20px; line-height:1.75; font-size:13.5px;">
+                        <li><strong>Single Attempt:</strong> You can submit this test only once. Once submitted, answers cannot be edited.</li>
+                        <?php if ($hasCountdown): ?>
+                            <li><strong>Auto-Submit on Timeout:</strong> When the countdown timer (or your allotted time slot) ends, your test will be submitted automatically.</li>
+                        <?php endif; ?>
+                        <?php if (!empty($assessment['per_question_seconds'])): ?>
+                            <li><strong>Per-Question Timer (<?= (int)$assessment['per_question_seconds'] ?>s):</strong> Each question has a fixed timer and automatically advances to the next question when time runs out, submitting after the last question.</li>
+                        <?php endif; ?>
+                        <li><strong>Proctored Window (No Tab Switching):</strong> Do <strong>not</strong> switch tabs, minimize the browser, or leave the test window — doing so will automatically submit and complete your test.</li>
+                        <?php if ($hasNegMarks): ?>
+                            <li><strong>Negative Marking:</strong> Incorrect answers carry negative marks as specified on each question. Unanswered questions carry 0 marks.</li>
+                        <?php else: ?>
+                            <li><strong>No Negative Marking:</strong> Unanswered and incorrect answers carry 0 deduction unless stated otherwise.</li>
+                        <?php endif; ?>
+                        <?php if (!empty($assessment['course_id'])): ?>
+                            <li><strong>Results &amp; Leaderboard:</strong> Your answers are saved immediately upon submission; scores, answer keys, and the course leaderboard reveal tomorrow.</li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+
+                <label style="display:flex; align-items:center; gap:10px; margin:16px 0; cursor:pointer; font-size:14px; font-weight:600;">
+                    <input type="checkbox" id="agreeInstructionsChk" style="width:18px; height:18px;">
+                    <span>I have read and understood all the instructions and rules above.</span>
+                </label>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px;">
+                    <a href="/student/assessments" class="btn btn-outline-secondary">← Back</a>
+                    <a href="?id=<?= (int)$assessment['id'] ?>&amp;start=1" id="startTestBtn" class="btn btn-primary" style="opacity:0.55; pointer-events:none;">Start Test →</a>
+                </div>
+            </div>
+            <script>
+            (function() {
+                const chk = document.getElementById('agreeInstructionsChk');
+                const btn = document.getElementById('startTestBtn');
+                if (!chk || !btn) return;
+                chk.addEventListener('change', function() {
+                    btn.style.opacity = chk.checked ? '1' : '0.55';
+                    btn.style.pointerEvents = chk.checked ? 'auto' : 'none';
+                });
+            })();
+            </script>
         <?php else: ?>
             <?php if (!empty($assessment['instructions'])): ?>
                 <div class="alert alert-info" style="margin-bottom:20px;">
@@ -481,7 +569,7 @@ require VIEW_PATH . '/layouts/header.php';
 </section>
 
 <script>
-<?php if (!$isSubmitted): ?>
+<?php if (!$isSubmitted && !$showInstructions): ?>
 (function() {
     function autoCompleteOnLeave(reason) {
         if (typeof isAutoSubmitting !== 'undefined' && isAutoSubmitting) return;
