@@ -41,7 +41,10 @@ if ($assessmentRow && !empty($assessmentRow['course_id'])) {
     $enStmt = $db->prepare("SELECT batch_slot FROM aiverse_enrollments WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");
     $enStmt->execute([$studentId, (int)$assessmentRow['course_id']]);
     $enRow = $enStmt->fetch();
-    if (!$enRow || !\App\Aiverse::isWithinSlot($enRow['batch_slot'] ?? null, null, 300)) {
+    $subChk = $db->prepare("SELECT status FROM assessment_submissions WHERE assessment_id = ? AND student_user_id = ? LIMIT 1");
+    $subChk->execute([$assessmentId, $studentId]);
+    $existingSubStatus = (string)($subChk->fetchColumn() ?: '');
+    if (!$enRow || ($existingSubStatus !== 'in_progress' && !\App\Aiverse::isWithinSlot($enRow['batch_slot'] ?? null, null, 300))) {
         Session::flash('error', '🕒 Submissions are only accepted during your allotted time slot.');
         Helper::redirect('/dashboard');
     }
