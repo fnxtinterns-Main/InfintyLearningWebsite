@@ -82,7 +82,8 @@ if (!empty($enrolledIds)) {
         }
     }
 
-    // Per-course leaderboard (Top 5 students by total score across that course's quizzes)
+    // Per-course leaderboard (Top 3 public + logged-in student's own rank)
+    $myCourseRanks = [];
     $lbStmt = $db->prepare("
         SELECT sub.student_user_id,
                COALESCE(st.full_name, u.email) AS student_name,
@@ -95,11 +96,22 @@ if (!empty($enrolledIds)) {
         WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late') AND DATE(sub.submitted_at) < CURDATE()
         GROUP BY sub.student_user_id, student_name
         ORDER BY total_score DESC, attempts DESC
-        LIMIT 5
     ");
     foreach ($enrolledIds as $ecid) {
         $lbStmt->execute([$ecid]);
-        $courseLeaderboards[$ecid] = $lbStmt->fetchAll();
+        $allRows = $lbStmt->fetchAll();
+        $courseLeaderboards[$ecid] = array_slice($allRows, 0, 3);
+        foreach ($allRows as $idx => $r) {
+            if ((int)$r['student_user_id'] === $studentId) {
+                $myCourseRanks[$ecid] = [
+                    'rank'          => $idx + 1,
+                    'attempts'      => (int)$r['attempts'],
+                    'total_score'   => (float)$r['total_score'],
+                    'total_players' => count($allRows),
+                ];
+                break;
+            }
+        }
     }
 }
 
@@ -297,9 +309,9 @@ require VIEW_PATH . '/layouts/header.php';
                                 <?php endif; ?>
                             </div>
 
-                            <!-- COURSE LEADERBOARD -->
+                            <!-- COURSE LEADERBOARD (TOP 3) -->
                             <div style="background:var(--surface-0); border:1px solid var(--il-border); border-radius:12px; padding:14px;">
-                                <h4 style="margin:0 0 10px; font-size:14px;">🏆 Course Leaderboard</h4>
+                                <h4 style="margin:0 0 10px; font-size:14px;">🏆 Top 3 Leaderboard</h4>
                                 <?php if (empty($lb)): ?>
                                     <p class="muted" style="margin:0; font-size:12.5px;">No attempts recorded in this course yet.</p>
                                 <?php else: ?>
@@ -327,6 +339,12 @@ require VIEW_PATH . '/layouts/header.php';
                                             <?php endforeach; ?>
                                         </tbody>
                                     </table>
+                                    <?php $myRk = $myCourseRanks[$cid] ?? null; if ($myRk && $myRk['rank'] > 3): ?>
+                                        <div style="margin-top:10px; padding:8px 10px; background:#FEF3C7; border-radius:8px; font-size:12.5px; font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+                                            <span>Your Rank: #<?= (int)$myRk['rank'] ?> <span class="muted" style="font-weight:500;">of <?= (int)$myRk['total_players'] ?></span></span>
+                                            <span><?= (float)$myRk['total_score'] ?> pts</span>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </div>
                         </div>

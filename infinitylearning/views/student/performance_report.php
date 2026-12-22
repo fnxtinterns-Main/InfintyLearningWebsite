@@ -220,6 +220,7 @@ foreach ($rawSubmissions as $row) {
 
     $quizzes[] = [
         'assessment_id'    => (int)$row['assessment_id'],
+        'course_id'        => (int)($row['course_id'] ?? 0),
         'title'            => (string)$row['title'],
         'course_title'     => (string)($row['course_title'] ?: ''),
         'folder_name'      => (string)($row['folder_name'] ?: ''),
@@ -248,6 +249,32 @@ $trendDelta = count($unlockedPcts) >= 2 ? round($unlockedPcts[count($unlockedPct
 $displayQuizzes = array_reverse($quizzes); // Newest first for reading
 if ($filterAssessmentId > 0) {
     $displayQuizzes = array_values(array_filter($displayQuizzes, static fn($q) => $q['assessment_id'] === $filterAssessmentId));
+}
+
+// Compute student's private rank per unlocked course
+$courseRankMap = [];
+$courseIdsForRank = array_values(array_unique(array_filter(array_map(static fn($q) => !$q['locked'] ? (int)$q['course_id'] : 0, $displayQuizzes))));
+if (!empty($courseIdsForRank)) {
+    $rkSql = $isStaff
+        ? "SELECT sub.student_user_id, ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score, COUNT(DISTINCT sub.assessment_id) AS attempts
+           FROM assessment_submissions sub JOIN academic_assessments aa ON aa.id = sub.assessment_id
+           WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late')
+           GROUP BY sub.student_user_id ORDER BY total_score DESC, attempts DESC"
+        : "SELECT sub.student_user_id, ROUND(SUM(COALESCE(sub.score_obtained, 0)), 1) AS total_score, COUNT(DISTINCT sub.assessment_id) AS attempts
+           FROM assessment_submissions sub JOIN academic_assessments aa ON aa.id = sub.assessment_id
+           WHERE aa.course_id = ? AND sub.status IN ('submitted','evaluated','late') AND DATE(sub.submitted_at) < CURDATE()
+           GROUP BY sub.student_user_id ORDER BY total_score DESC, attempts DESC";
+    $rkStmt = $db->prepare($rkSql);
+    foreach ($courseIdsForRank as $rcid) {
+        $rkStmt->execute([$rcid]);
+        $rkRows = $rkStmt->fetchAll();
+        foreach ($rkRows as $idx => $rr) {
+            if ((int)$rr['student_user_id'] === $studentId) {
+                $courseRankMap[$rcid] = ['rank' => $idx + 1, 'total' => count($rkRows)];
+                break;
+            }
+        }
+    }
 }
 
 $backUrl = $isStaff ? '/school/results' : '/dashboard';
@@ -378,6 +405,10 @@ require VIEW_PATH . '/layouts/header.php';
                                     <span class="badge badge-primary"><?= Helper::e($qz['course_title'] ?: $qz['subject_name']) ?></span>
                                     <?php if ($qz['folder_name'] !== ''): ?>
                                         <span class="badge" style="background:#F1F5F9; color:#475569;">📁 <?= Helper::e($qz['folder_name']) ?></span>
+                                    <?php endif; ?>
+                                    <?php if (!$qz['locked'] && !empty($courseRankMap[$qz['course_id']])): ?>
+                                        <?php $rkInfo = $courseRankMap[$qz['course_id']]; ?>
+                                        <span class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">🏅 Rank #<?= (int)$rkInfo['rank'] ?> of <?= (int)$rkInfo['total'] ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <h3 style="margin:0; font-size:17px;"><?= Helper::e($qz['title']) ?></h3>
