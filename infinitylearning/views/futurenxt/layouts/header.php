@@ -796,27 +796,30 @@ $activePage = $activePage ?? 'dashboard';
             .fnx-user-name {
                 display: none !important;
             }
+            .fnx-user-wrap {
+                order: 2;
+                margin-left: auto;
+            }
+            .fnx-dropdown {
+                right: 0 !important;
+                left: auto !important;
+                width: min(17.5rem, calc(100vw - 24px)) !important;
+            }
             .fnx-nav-links {
                 order: 3;
-                width: 100%;
+                flex: 0 0 100% !important;
+                width: 100% !important;
                 margin-top: 0.25rem;
                 display: flex !important;
-                flex-wrap: nowrap !important;
-                overflow-x: auto !important;
-                -webkit-overflow-scrolling: touch;
+                flex-wrap: wrap !important;
                 gap: 0.35rem !important;
                 padding: 0.25rem 0 0.5rem !important;
-                scrollbar-width: none;
                 justify-content: flex-start !important;
             }
-            .fnx-nav-links::-webkit-scrollbar {
-                display: none;
-            }
             .fnx-nav-links a {
-                padding: 0.4rem 0.75rem !important;
-                font-size: 0.78rem !important;
+                padding: 0.38rem 0.7rem !important;
+                font-size: 0.76rem !important;
                 white-space: nowrap !important;
-                flex-shrink: 0 !important;
             }
             .fnx-container {
                 margin: 1rem auto 2rem !important;
@@ -978,7 +981,7 @@ $activePage = $activePage ?? 'dashboard';
         </ul>
 
         <!-- Top Right: Partner Photo Menu -->
-        <div style="display:flex; align-items:center; gap:0.6rem;">
+        <div class="fnx-user-wrap" style="display:flex; align-items:center; gap:0.6rem;">
             <div class="fnx-user-menu">
             <div class="fnx-user-btn" id="fnxProfileTrigger">
                 <img src="<?= htmlspecialchars($photo) ?>" alt="<?= htmlspecialchars($fullName) ?>" class="fnx-avatar" onerror="this.onerror=null; this.src='/assets/img/avatar-default.png';">
