@@ -35,6 +35,14 @@ if ($courseId) {
         Session::flash('error', 'Course not found or access denied.');
         Helper::redirect('/school/courses');
     }
+    if (($_POST['action'] ?? '') === 'toggle_status') {
+        $nextStatus = (($existing['status'] ?? 'published') === 'published') ? 'archived' : 'published';
+        \App\Database::connect()->prepare("UPDATE aiverse_courses SET status = ? WHERE id = ?")->execute([$nextStatus, $courseId]);
+        Session::flash('success', $nextStatus === 'archived'
+            ? 'Course deactivated (visible on store, purchases disabled).'
+            : 'Course activated and open for enrollment!');
+        Helper::redirect('/school/courses');
+    }
 }
 $data = $_POST;
 $data['school_id'] = ($isQuizWiz || $isMathAI) ? $schoolId : null;

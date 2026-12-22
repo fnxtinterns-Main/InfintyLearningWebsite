@@ -19,9 +19,11 @@ if (!$qwSchoolId) {
     $qwSchoolId = (int)$db->query("SELECT id FROM schools WHERE UPPER(name) LIKE '%QUIZWIZ%' OR UPPER(code) = 'QUIZWIZ' LIMIT 1")->fetchColumn();
 }
 
-$courses = Aiverse::getCourses('published', $qwSchoolId ?: 0, false, false);
+$courses = Aiverse::getCourses('all', $qwSchoolId ?: 0, false, false);
 $todayDate = date('Y-m-d');
 $courses = array_values(array_filter($courses, static function ($c) use ($todayDate) {
+    $st = (string)($c['status'] ?? '');
+    if (!in_array($st, ['published', 'archived'], true)) return false;
     return empty($c['active_until']) || $c['active_until'] >= $todayDate;
 }));
 $enrolledIds = [];
@@ -213,6 +215,7 @@ require VIEW_PATH . '/layouts/header.php';
                         $baseFee = (float)($c['fee'] ?? 0);
                         $price = Aiverse::effectiveFee($c);
                         $isEnrolled = in_array($cid, $enrolledIds, true);
+                        $isDeactivated = (($c['status'] ?? '') === 'archived');
                         $thumb = $c['thumbnail_url'] ?? '';
                         $isHighlighted = ((int)($_GET['course'] ?? 0) === $cid);
                     ?>
@@ -233,6 +236,8 @@ require VIEW_PATH . '/layouts/header.php';
                                 <span class="badge badge-primary"><?= Helper::e($c['duration'] ?? 'Test Series') ?></span>
                                 <?php if ($isEnrolled): ?>
                                     <span class="badge badge-success">Enrolled ✓</span>
+                                <?php elseif ($isDeactivated): ?>
+                                    <span class="badge" style="background:#FEE2E2; color:#991B1B; font-weight:700;">⛔ Deactivated</span>
                                 <?php elseif (!empty($c['is_starred'])): ?>
                                     <span class="badge" style="background:#FEF3C7; color:#92400E;">⭐ Featured</span>
                                 <?php endif; ?>
@@ -292,10 +297,12 @@ require VIEW_PATH . '/layouts/header.php';
                                 </div>
                                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:100%;">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($c['prize_info'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
-                                    <?php if (!$user): ?>
-                                        <a href="/register" class="btn btn-sm btn-primary" style="white-space:nowrap;">Register &amp; Compete →</a>
-                                    <?php elseif ($isEnrolled): ?>
+                                    <?php if ($isEnrolled): ?>
                                         <a href="/dashboard" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;">Open Tests →</a>
+                                    <?php elseif ($isDeactivated): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="white-space:nowrap; opacity:0.65; cursor:not-allowed;">🚫 Registrations Closed</button>
+                                    <?php elseif (!$user): ?>
+                                        <a href="/register" class="btn btn-sm btn-primary" style="white-space:nowrap;">Register &amp; Compete →</a>
                                     <?php elseif ($price <= 0): ?>
                                         <form id="freeEnrollForm_<?= $cid ?>" method="post" action="/aiverse/enroll" style="margin:0;">
                                             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">

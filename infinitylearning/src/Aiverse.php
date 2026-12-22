@@ -1097,6 +1097,9 @@ final class Aiverse
         if (!$course) {
             throw new \RuntimeException('Course not found');
         }
+        if (($course['status'] ?? '') !== 'published') {
+            throw new \RuntimeException('This course is currently deactivated and not accepting new enrollments.');
+        }
 
         // Check if already enrolled
         $stmt = $db->prepare("SELECT * FROM `aiverse_enrollments` WHERE student_user_id = ? AND course_id = ? AND status != 'cancelled' LIMIT 1");

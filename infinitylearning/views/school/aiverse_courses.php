@@ -166,8 +166,13 @@ require VIEW_PATH . '/layouts/header.php';
                                         <?php endif; ?>
                                     </td>
                                     <td style="padding:12px 14px; white-space:nowrap;">
-                                        <span class="badge badge-<?= $c['status'] === 'published' ? 'success' : 'warning' ?>" style="text-transform:uppercase; font-size:10px;">
-                                            <?= Helper::e($c['status']) ?>
+                                        <?php
+                                            $stVal = (string)($c['status'] ?? 'published');
+                                            $stBadge = $stVal === 'published' ? 'success' : ($stVal === 'archived' ? 'danger' : 'warning');
+                                            $stLabel = $stVal === 'published' ? 'ACTIVE' : ($stVal === 'archived' ? 'DEACTIVATED' : 'DRAFT');
+                                        ?>
+                                        <span class="badge badge-<?= $stBadge ?>" style="text-transform:uppercase; font-size:10px;">
+                                            <?= $stLabel ?>
                                         </span>
                                     </td>
                                     <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
@@ -219,6 +224,14 @@ require VIEW_PATH . '/layouts/header.php';
                                             <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)">
                                                 ✏️ Edit
                                             </button>
+                                            <form method="POST" action="/school/courses/save" style="display:inline; margin:0;">
+                                                <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                                <input type="hidden" name="course_id" value="<?= (int)$c['id'] ?>">
+                                                <input type="hidden" name="action" value="toggle_status">
+                                                <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;" title="<?= $stVal === 'published' ? 'Deactivate (visible on store, cannot buy)' : 'Activate for purchase' ?>">
+                                                    <?= $stVal === 'published' ? '⏸️ Deactivate' : '▶️ Activate' ?>
+                                                </button>
+                                            </form>
                                             <form method="POST" action="/school/courses/delete" style="display:inline; margin:0;" onsubmit="return confirm('Are you sure you want to delete <?= Helper::e(addslashes($c['title'])) ?>?');">
                                                 <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                                                 <input type="hidden" name="course_id" value="<?= (int)$c['id'] ?>">
@@ -352,9 +365,9 @@ require VIEW_PATH . '/layouts/header.php';
                 <div>
                     <label class="label">Publish Status</label>
                     <select name="status" id="inpStatus" class="form-control">
-                        <option value="published" selected>Published (Visible to Students)</option>
+                        <option value="published" selected>Published (Active — Visible &amp; Can Buy)</option>
+                        <option value="archived">Deactivated (Visible on Store, Cannot Buy)</option>
                         <option value="draft">Draft (Hidden)</option>
-                        <option value="archived">Archived</option>
                     </select>
                 </div>
             </div>

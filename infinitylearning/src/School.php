@@ -742,7 +742,13 @@ final class School
         $u = $stmt->fetch();
         if (!$u) return false;
 
-        $db->prepare("UPDATE users SET status='active' WHERE id=?")->execute([$userId]);
+        $db->prepare("
+            UPDATE users
+            SET status = 'active',
+                phone_verified_at = COALESCE(phone_verified_at, NOW()),
+                email_verified_at = COALESCE(email_verified_at, NOW())
+            WHERE id = ?
+        ")->execute([$userId]);
 
         if ($u['role'] === 'teacher') {
             $db->prepare("

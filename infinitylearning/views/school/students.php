@@ -17,13 +17,31 @@ require VIEW_PATH . '/layouts/header.php';
 <div class="admin-shell">
     <?php require VIEW_PATH . '/school/_sidebar.php'; ?>
     <div>
-        <div class="dashboard-header">
+        <div class="dashboard-header" style="flex-wrap:wrap; gap:12px; align-items:center;">
             <div class="dashboard-header-text">
                 <span class="kicker">👩‍🎓 STUDENTS</span>
                 <h1>Manage your students</h1>
                 <p class="muted">Supervise student registrations, academic identifiers, mentors, and account status under <strong><?= Helper::e($school['name']) ?></strong>.</p>
             </div>
-            <span class="pill"><?= count($students) ?> shown</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="const el=document.getElementById('manualVerifyCard'); el.style.display=el.style.display==='none'?'block':'none';">✓ Manual Verify / Add Student</button>
+                <span class="pill"><?= count($students) ?> shown</span>
+            </div>
+        </div>
+
+        <div id="manualVerifyCard" class="card mb-3" style="display:none; padding:18px; border-radius:12px;">
+            <h3 style="margin:0 0 10px; font-size:15px;">✓ Manually Verify or Create Student Account</h3>
+            <p class="muted" style="margin:0 0 12px; font-size:12.5px;">Use this when a student's OTP email could not be delivered — creates &amp; verifies their account immediately.</p>
+            <form method="post" action="/school/user-action-handler.php" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+                <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
+                <input type="hidden" name="action" value="manual_create_student">
+                <div><label class="label" style="font-size:12px;">Full Name *</label><input type="text" name="full_name" class="form-control" required placeholder="e.g. Randeep Singh"></div>
+                <div><label class="label" style="font-size:12px;">Email *</label><input type="email" name="email" class="form-control" required placeholder="student@gmail.com"></div>
+                <div><label class="label" style="font-size:12px;">Mobile (10 digits) *</label><input type="text" name="phone" class="form-control" required placeholder="9729948040"></div>
+                <div><label class="label" style="font-size:12px;">Class / Group</label><input type="text" name="class_level" class="form-control" placeholder="e.g. Grade 9 / Group B"></div>
+                <div><label class="label" style="font-size:12px;">Password (optional)</label><input type="text" name="password" class="form-control" placeholder="Auto-generate if blank"></div>
+                <div><button type="submit" class="btn btn-success btn-sm" style="width:100%;">Verify &amp; Activate ✓</button></div>
+            </form>
         </div>
 
         <div class="filters">
@@ -150,6 +168,8 @@ require VIEW_PATH . '/layouts/header.php';
                                         <?php if ($s['status'] === 'pending'): ?>
                                             <button type="submit" form="actionForm_<?= (int)$s['id'] ?>" class="btn btn-success btn-sm">Approve</button>
                                             <button type="submit" form="actionFormReject_<?= (int)$s['id'] ?>" class="btn btn-danger btn-sm">Reject</button>
+                                        <?php elseif (empty($s['phone_verified_at']) || empty($s['email_verified_at'])): ?>
+                                            <button type="submit" form="actionFormVerify_<?= (int)$s['id'] ?>" class="btn btn-success btn-sm" title="Mark email &amp; phone verified">✓ Verify</button>
                                         <?php endif; ?>
 
                                         <?php if ($s['status'] === 'suspended'): ?>
@@ -191,6 +211,13 @@ require VIEW_PATH . '/layouts/header.php';
                         <input type="hidden" name="action" value="reactivate">
                     </form>
                 <?php elseif ($s['status'] === 'active'): ?>
+                    <?php if (empty($s['phone_verified_at']) || empty($s['email_verified_at'])): ?>
+                        <form id="actionFormVerify_<?= (int)$s['id'] ?>" method="post" action="/school/user-action-handler.php" style="display:none;">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
+                            <input type="hidden" name="user_id" value="<?= (int)$s['id'] ?>">
+                            <input type="hidden" name="action" value="verify">
+                        </form>
+                    <?php endif; ?>
                     <form id="actionFormSuspend_<?= (int)$s['id'] ?>" method="post" action="/school/user-action-handler.php" style="display:none;">
                         <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
                         <input type="hidden" name="user_id" value="<?= (int)$s['id'] ?>">

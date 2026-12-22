@@ -42,7 +42,7 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 $userId = (int)($_POST['user_id'] ?? 0);
 $action = $_POST['action'] ?? '';
 
-$allowedActions = ['approve','reject','suspend','reactivate','assign_class_teacher','assign_mentor'];
+$allowedActions = ['approve','verify','manual_create_student','reject','suspend','reactivate','assign_class_teacher','assign_mentor'];
 if (!in_array($action, $allowedActions, true)) {
     Session::flash('error', 'Invalid action.');
     Helper::redirect('/school');
@@ -53,6 +53,68 @@ $school = School::find($schoolId);
 
 try {
     switch ($action) {
+        case 'verify':
+            if (School::approveUser($userId, $schoolId, (int)$me['id'])) {
+                Session::flash('success', 'Student account verified and activated!');
+            } else {
+                Session::flash('error', 'Could not verify student account.');
+            }
+            Helper::redirect('/school/students');
+            break;
+
+        case 'manual_create_student':
+            $fullName   = trim((string)($_POST['full_name'] ?? ''));
+            $email      = strtolower(trim((string)($_POST['email'] ?? '')));
+            $phoneRaw   = preg_replace('/\D+/', '', (string)($_POST['phone'] ?? ''));
+            $classLevel = trim((string)($_POST['class_level'] ?? ''));
+            $plainPass  = trim((string)($_POST['password'] ?? ''));
+
+            if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($phoneRaw) < 10) {
+                Session::flash('error', 'Please enter a valid name, email, and 10+ digit phone number.');
+                Helper::redirect('/school/students');
+            }
+            $phone = strlen($phoneRaw) === 10 ? '+91' . $phoneRaw : '+' . $phoneRaw;
+
+            $dup = $db->prepare("SELECT id, status FROM users WHERE email = ? OR phone = ? LIMIT 1");
+            $dup->execute([$email, $phone]);
+            $existingU = $dup->fetch();
+            if ($existingU) {
+                $db->prepare("UPDATE users SET status='active', school_id=?, phone_verified_at=COALESCE(phone_verified_at, NOW()), email_verified_at=COALESCE(email_verified_at, NOW()) WHERE id=?")
+                   ->execute([$schoolId, (int)$existingU['id']]);
+                Session::flash('success', 'Existing account verified & activated (' . $email . ').');
+                Helper::redirect('/school/students');
+            }
+
+            $generated = false;
+            if ($plainPass === '') {
+                $plainPass = bin2hex(random_bytes(4)) . 'Qw1!';
+                $generated = true;
+            }
+            $hash = Auth::hashPassword($plainPass);
+            $salt = '';
+            $uuid = Auth::uuid();
+
+            $db->beginTransaction();
+            try {
+                $uIns = $db->prepare("
+                    INSERT INTO users (uuid, email, phone, password_hash, password_salt, role, school_id, status, phone_verified_at, email_verified_at, terms_accepted_at)
+                    VALUES (?, ?, ?, ?, ?, 'student', ?, 'active', NOW(), NOW(), NOW())
+                ");
+                $uIns->execute([$uuid, $email, $phone, $hash, $salt, $schoolId]);
+                $newUid = (int)$db->lastInsertId();
+
+                $sIns = $db->prepare("INSERT INTO students (user_id, full_name, current_class) VALUES (?, ?, ?)");
+                $sIns->execute([$newUid, $fullName, $classLevel ?: null]);
+                $db->commit();
+                \App\Audit::log('school.manual_verify_create', 'user', $newUid, ['school_id' => $schoolId]);
+                Session::flash('success', 'Student manually verified & created (' . $email . ')' . ($generated ? ' — Temp Password: ' . $plainPass : '.'));
+            } catch (\Throwable $ce) {
+                if ($db->inTransaction()) $db->rollBack();
+                Session::flash('error', 'Failed to create student: ' . $ce->getMessage());
+            }
+            Helper::redirect('/school/students');
+            break;
+
         case 'approve':
             if (School::approveUser($userId, $schoolId, (int)$me['id'])) {
 

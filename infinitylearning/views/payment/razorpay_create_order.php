@@ -82,6 +82,11 @@ if ($feeId > 0) {
         echo json_encode(['success' => false, 'error' => 'Course program not found.']);
         exit;
     }
+    if (($course['status'] ?? '') !== 'published') {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'This course is currently deactivated and cannot be purchased.']);
+        exit;
+    }
 
     $chosenSlot = trim((string)($data['batch_slot'] ?? ''));
     if ($chosenSlot !== '') {
