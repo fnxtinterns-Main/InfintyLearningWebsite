@@ -190,6 +190,12 @@ require VIEW_PATH . '/layouts/header.php';
                                                 <span title="<?= Helper::e($mm['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($mk, null, 22) ?></span>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
+                                        <?php foreach (\App\SeasonBadges::getCustomBadges($schoolId) as $ck => $cm): ?>
+                                            <?php if (!isset($renderedBadges[$ck]) && $sQ >= (int)$cm['min_quizzes'] && $sPts >= (int)$cm['min_points']): ?>
+                                                <?php $renderedBadges[$ck] = true; ?>
+                                                <span title="<?= Helper::e((string)$cm['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($ck, null, 22) ?></span>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
                                     </div>
                                 </td>
                                 <td>

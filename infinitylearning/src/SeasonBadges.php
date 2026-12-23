@@ -8,6 +8,7 @@ use PDO;
 final class SeasonBadges
 {
     private static bool $bootstrapped = false;
+    private static ?array $customCache = null;
 
     public const MILESTONES = [
         'first_quiz' => ['title' => 'Quiz Starter',    'desc' => 'Complete your 1st quiz',          'req_quizzes' => 1,  'req_points' => 0,    'color' => '#3B82F6', 'icon' => '🎯'],
@@ -34,6 +35,20 @@ final class SeasonBadges
                     PRIMARY KEY (`id`),
                     UNIQUE KEY `uk_ssb_user_badge` (`student_user_id`, `badge_key`),
                     KEY `idx_ssb_user` (`student_user_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                CREATE TABLE IF NOT EXISTS `custom_badges` (
+                    `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+                    `school_id` bigint(20) UNSIGNED NOT NULL,
+                    `badge_key` varchar(64) NOT NULL,
+                    `title` varchar(120) NOT NULL,
+                    `description` varchar(255) DEFAULT '',
+                    `image_url` varchar(255) NOT NULL,
+                    `min_points` int(10) UNSIGNED NOT NULL DEFAULT 0,
+                    `min_quizzes` int(10) UNSIGNED NOT NULL DEFAULT 0,
+                    `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `uk_cb_key` (`badge_key`),
+                    KEY `idx_cb_school` (`school_id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             ");
             self::$bootstrapped = true;
@@ -42,12 +57,62 @@ final class SeasonBadges
         }
     }
 
+    public static function getCustomBadges(?int $schoolId = null): array
+    {
+        self::ensureSchema();
+        if (self::$customCache === null) {
+            self::$customCache = [];
+            try {
+                $rows = Database::connect()->query("SELECT * FROM custom_badges ORDER BY id DESC")->fetchAll();
+                foreach ($rows as $r) {
+                    self::$customCache[(string)$r['badge_key']] = $r;
+                }
+            } catch (\Throwable $e) {}
+        }
+        if ($schoolId === null || $schoolId <= 0) {
+            return self::$customCache;
+        }
+        return array_filter(self::$customCache, static fn($r) => (int)$r['school_id'] === $schoolId);
+    }
+
+    public static function saveCustomBadge(int $schoolId, string $title, string $desc, string $imageUrl, int $minPoints, int $minQuizzes): void
+    {
+        self::ensureSchema();
+        $key = 'custom_' . bin2hex(random_bytes(5));
+        $stmt = Database::connect()->prepare("
+            INSERT INTO custom_badges (school_id, badge_key, title, description, image_url, min_points, min_quizzes)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([$schoolId, $key, $title, $desc, $imageUrl, max(0, $minPoints), max(0, $minQuizzes)]);
+        self::$customCache = null;
+    }
+
+    public static function deleteCustomBadge(int $id, int $schoolId): void
+    {
+        self::ensureSchema();
+        $db = Database::connect();
+        $row = $db->prepare("SELECT badge_key FROM custom_badges WHERE id = ? AND school_id = ? LIMIT 1");
+        $row->execute([$id, $schoolId]);
+        $key = $row->fetchColumn();
+        if ($key) {
+            $db->prepare("DELETE FROM student_season_badges WHERE badge_key = ?")->execute([$key]);
+            $db->prepare("DELETE FROM custom_badges WHERE id = ? AND school_id = ?")->execute([$id, $schoolId]);
+            self::$customCache = null;
+        }
+    }
+
     /**
-     * Render flat-style SVG badge.
+     * Render flat-style SVG badge (or uploaded custom badge image).
      * Rank 1 = Diamond, Rank 2 = Ruby, Rank 3 = Emerald (with year ribbon at bottom).
      */
     public static function renderBadgeSvg(string $key, ?int $year = null, int $size = 56): string
     {
+        $custom = self::getCustomBadges()[$key] ?? null;
+        if ($custom && !empty($custom['image_url'])) {
+            return '<img src="' . htmlspecialchars((string)$custom['image_url'], ENT_QUOTES, 'UTF-8')
+                . '" alt="' . htmlspecialchars((string)$custom['title'], ENT_QUOTES, 'UTF-8')
+                . '" style="width:' . $size . 'px; height:' . $size . 'px; object-fit:contain; border-radius:8px; display:inline-block;">';
+        }
         if (preg_match('/^rank_([123])(?:_(\d{4}))?$/', $key, $m)) {
             $rank = (int)$m[1];
             $yr = $year ?: (!empty($m[2]) ? (int)$m[2] : (int)date('Y'));
@@ -89,6 +154,16 @@ final class SeasonBadges
                 'desc'  => 'Finished #' . $rank . ' on the ' . $yr . ' Season Leaderboard',
                 'year'  => $yr,
                 'rank'  => $rank,
+            ];
+        }
+        $custom = self::getCustomBadges()[$key] ?? null;
+        if ($custom) {
+            return [
+                'key'   => $key,
+                'title' => (string)$custom['title'],
+                'desc'  => (string)($custom['description'] ?: ('Unlock at ' . (int)$custom['min_quizzes'] . ' quizzes & ' . (int)$custom['min_points'] . ' pts')),
+                'year'  => null,
+                'rank'  => null,
             ];
         }
         $m = self::MILESTONES[$key] ?? ['title' => $key, 'desc' => ''];
@@ -284,6 +359,18 @@ final class SeasonBadges
                 $unlocked[$k] = $meta;
             } else {
                 $locked[$k] = $meta;
+            }
+        }
+
+        foreach (self::getCustomBadges($schoolId) as $ck => $cm) {
+            $isEarned = ($qCount >= (int)$cm['min_quizzes'] && $ptsForUnlock >= (int)$cm['min_points']);
+            $meta = self::badgeMeta($ck);
+            $meta['unlocked'] = $isEarned;
+            $meta['equipped'] = ($equippedKey === $ck);
+            if ($isEarned) {
+                $unlocked[$ck] = $meta;
+            } else {
+                $locked[$ck] = $meta;
             }
         }
 

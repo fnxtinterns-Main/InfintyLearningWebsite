@@ -236,6 +236,7 @@ $routes = [
     '/student/report-card'          => '/views/school/report_card.php',
     '/student/performance'          => '/views/student/performance_report.php',
     '/school/student-performance'   => '/views/student/performance_report.php',
+    '/school/badges'                => '/views/school/badges.php',
     '/student/fee-receipt'          => '/views/school/fee_receipt.php',
     '/student/parent-pass'          => '/views/student/parent_pass.php',
     '/parent-pass'                  => '/views/student/parent_pass.php',
