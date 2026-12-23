@@ -628,12 +628,13 @@ final class School
         $db = Database::connect();
         $sql = "
             SELECT u.id, u.email, u.phone, u.role, u.status, u.created_at, u.last_login_at,
+                   u.phone_verified_at, u.email_verified_at,
                    COALESCE(s.full_name, t.full_name)      AS full_name,
                    COALESCE(s.city,      t.city)           AS city,
                    COALESCE(s.state,     t.state)          AS state,
                    COALESCE(s.gender,    t.gender)         AS gender,
                    COALESCE(s.profile_image, t.profile_image) AS avatar,
-                   s.age, s.current_class, s.school_board, s.academic_year, s.interests,
+                   s.age, s.current_class, s.school_name, s.school_board, s.academic_year, s.interests, s.district, s.pincode,
                    s.registration_number AS registration_number, s.roll_number, s.mentor_user_id,
                    COALESCE(m.full_name, mu.email)         AS mentor_name,
                    t.teacher_code, t.registration_number   AS teacher_registration_number,

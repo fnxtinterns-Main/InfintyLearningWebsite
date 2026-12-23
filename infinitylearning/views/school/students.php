@@ -11,6 +11,35 @@ $status = $_GET['status'] ?? 'pending';
 $students = School::users($schoolId, 'student', $status ?: null);
 $activeTeachers = School::users($schoolId, 'teacher', 'active');
 
+// Batch-load season points & badges for every student in this school
+$studentStatsMap = [];
+$studentBadgesMap = [];
+if (!empty($students)) {
+    try {
+        \App\SeasonBadges::syncPastSeasonRankBadges($schoolId);
+        $sDb = \App\Database::connect();
+        $curYr = (int)date('Y');
+        $ptsRows = $sDb->prepare("
+            SELECT sub.student_user_id,
+                   SUM(CASE WHEN YEAR(sub.submitted_at) = ? THEN COALESCE(sub.score_obtained, 0) ELSE 0 END) AS cur_pts,
+                   COUNT(DISTINCT sub.assessment_id) AS q_cnt
+            FROM assessment_submissions sub
+            JOIN academic_assessments aa ON aa.id = sub.assessment_id
+            LEFT JOIN aiverse_courses c ON c.id = aa.course_id
+            WHERE (aa.school_id = ? OR c.school_id = ?) AND sub.status IN ('submitted','evaluated','late')
+            GROUP BY sub.student_user_id
+        ");
+        $ptsRows->execute([$curYr, $schoolId, $schoolId]);
+        foreach ($ptsRows->fetchAll() as $pr) {
+            $studentStatsMap[(int)$pr['student_user_id']] = ['pts' => (float)$pr['cur_pts'], 'q' => (int)$pr['q_cnt']];
+        }
+        $bRows = $sDb->query("SELECT student_user_id, badge_key, season_year, equipped FROM student_season_badges")->fetchAll();
+        foreach ($bRows as $br) {
+            $studentBadgesMap[(int)$br['student_user_id']][] = $br;
+        }
+    } catch (\Throwable $e) {}
+}
+
 $pageTitle = 'Students — ' . $school['name'];
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -97,7 +126,8 @@ require VIEW_PATH . '/layouts/header.php';
                                 </th>
                                 <th>#</th>
                                 <th>Student</th>
-                                <th>Class</th>
+                                <th>School &amp; Class</th>
+                                <th>Points &amp; Badges</th>
                                 <th>Reg. No</th>
                                 <th>Roll No</th>
                                 <th>Mentor</th>
@@ -130,7 +160,31 @@ require VIEW_PATH . '/layouts/header.php';
                                         </div>
                                     </div>
                                 </td>
-                                <td><strong><?= Helper::e($s['current_class'] ?: '—') ?></strong></td>
+                                <td>
+                                    <?php if (!empty($s['school_name'])): ?>
+                                        <div style="font-weight:700; font-size:12.5px;"><?= Helper::e($s['school_name']) ?></div>
+                                    <?php endif; ?>
+                                    <strong><?= Helper::e($s['current_class'] ?: '—') ?></strong>
+                                </td>
+                                <td>
+                                    <?php
+                                        $sid = (int)$s['id'];
+                                        $sPts = $studentStatsMap[$sid]['pts'] ?? 0;
+                                        $sQ   = $studentStatsMap[$sid]['q'] ?? 0;
+                                        $sRankBadges = $studentBadgesMap[$sid] ?? [];
+                                    ?>
+                                    <div style="font-weight:800; font-size:12.5px; color:var(--il-primary);"><?= (float)$sPts ?> pts</div>
+                                    <div style="display:flex; gap:3px; flex-wrap:wrap; margin-top:2px; align-items:center;">
+                                        <?php foreach ($sRankBadges as $rb): ?>
+                                            <span title="<?= Helper::e(\App\SeasonBadges::badgeMeta((string)$rb['badge_key'], !empty($rb['season_year']) ? (int)$rb['season_year'] : null)['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg((string)$rb['badge_key'], !empty($rb['season_year']) ? (int)$rb['season_year'] : null, 24) ?></span>
+                                        <?php endforeach; ?>
+                                        <?php foreach (\App\SeasonBadges::MILESTONES as $mk => $mm): ?>
+                                            <?php if ($sQ >= $mm['req_quizzes'] && $sPts >= $mm['req_points']): ?>
+                                                <span title="<?= Helper::e($mm['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($mk, null, 22) ?></span>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </td>
                                 <td>
                                     <?php if (!empty($s['registration_number'])): ?>
                                         <span class="pill" style="font-size:0.6875rem; font-weight:600; background:rgba(37,99,235,0.08); color:var(--il-primary);">
@@ -178,6 +232,7 @@ require VIEW_PATH . '/layouts/header.php';
 
                                         <?php if ($s['status'] === 'active'): ?>
                                             <a class="btn btn-ghost btn-sm" href="/student?id=<?= (int)$s['id'] ?>">View</a>
+                                            <a class="btn btn-outline-primary btn-sm" href="/school/student-performance?student_id=<?= (int)$s['id'] ?>" title="Performance &amp; Badges">📊 Report</a>
                                             <a class="btn btn-outline-primary btn-sm" href="/profile?user_id=<?= (int)$s['id'] ?>" title="Edit Student Profile">✏️ Edit</a>
                                             <a class="btn btn-secondary btn-sm" href="/school/report-card?student_id=<?= (int)$s['id'] ?>" target="_blank" title="Generate Academic Report Card">📄 Report Card</a>
                                             <button type="submit" form="actionFormSuspend_<?= (int)$s['id'] ?>" class="btn btn-ghost btn-sm" onclick="return confirm('Suspend this student account?')">Suspend</button>

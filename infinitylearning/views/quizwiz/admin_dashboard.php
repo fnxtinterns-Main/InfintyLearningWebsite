@@ -150,6 +150,10 @@ try {
     $recentResults = $resStmt->fetchAll();
 } catch (\Throwable $e) {}
 
+\App\SeasonBadges::syncPastSeasonRankBadges($schoolId);
+$adminSeasonTop3 = \App\SeasonBadges::getSeasonLeaderboard($schoolId, (int)date('Y'), false);
+$adminSeasonTop3 = array_slice($adminSeasonTop3, 0, 3);
+
 $pageTitle = 'QuizWiz Admin — Sales & Enrollments';
 require VIEW_PATH . '/layouts/header.php';
 ?>
@@ -354,6 +358,42 @@ require VIEW_PATH . '/layouts/header.php';
                     </table>
                 </div>
             <?php endif; ?>
+        </div>
+
+        <div class="card mt-3" style="padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <div>
+                    <h3 style="margin:0;">🏅 All Season &amp; Achievement Badges</h3>
+                    <p class="muted" style="margin:2px 0 0; font-size:12.5px;">Rank 1: Diamond · Rank 2: Ruby · Rank 3: Emerald (awarded with season year), plus Quiz &amp; Points badges.</p>
+                </div>
+                <a href="/school/students?status=active" class="btn btn-xs btn-outline-primary">View All Students &amp; Schools →</a>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px; margin-bottom:14px;">
+                <?php foreach ([1 => 'Diamond · Rank 1', 2 => 'Ruby · Rank 2', 3 => 'Emerald · Rank 3'] as $rk => $rkLabel): ?>
+                    <div style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px;">
+                        <?= \App\SeasonBadges::renderBadgeSvg('rank_' . $rk, (int)date('Y'), 46) ?>
+                        <div>
+                            <div style="font-weight:800; font-size:13px;"><?= $rkLabel ?></div>
+                            <div class="muted" style="font-size:11.5px;">
+                                <?php if (!empty($adminSeasonTop3[$rk - 1])): ?>
+                                    Leader: <strong><?= Helper::e($adminSeasonTop3[$rk - 1]['student_name']) ?></strong> (<?= (float)$adminSeasonTop3[$rk - 1]['total_points'] ?> pts)
+                                <?php else: ?>
+                                    Awarded at season end
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+                <?php foreach (\App\SeasonBadges::MILESTONES as $mk => $mm): ?>
+                    <div style="display:flex; align-items:center; gap:10px; padding:10px; background:var(--surface-0); border:1px solid var(--il-border); border-radius:10px;">
+                        <?= \App\SeasonBadges::renderBadgeSvg($mk, null, 42) ?>
+                        <div>
+                            <div style="font-weight:800; font-size:12.5px;"><?= Helper::e($mm['title']) ?></div>
+                            <div class="muted" style="font-size:11px;"><?= Helper::e($mm['desc']) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         </div>
     </div>
 </div>

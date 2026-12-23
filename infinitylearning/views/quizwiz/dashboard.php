@@ -16,6 +16,17 @@ $displayName = trim((string)($student['full_name'] ?? '')) ?: $user['email'];
 AcademicAssessment::ensureTable();
 $db = Database::connect();
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'equip_badge') {
+    if (Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        \App\SeasonBadges::equipBadge($studentId, $schoolId, trim((string)($_POST['badge_key'] ?? '')));
+    }
+    Helper::redirect('/dashboard');
+}
+
+$seasonInfo = \App\SeasonBadges::getStudentBadges($studentId, $schoolId, true);
+$seasonSummary = $seasonInfo['summary'];
+$equippedBadgeKey = $seasonInfo['equipped'];
+
 // Starred / Featured courses (include upcoming non-expired courses; fall back to all published courses if none starred)
 $featuredCourses = Aiverse::getCourses('published', $schoolId, true, false);
 if (empty($featuredCourses)) {
@@ -134,8 +145,13 @@ require VIEW_PATH . '/layouts/header.php';
         <div class="dashboard-header" style="margin-bottom:20px;">
             <div>
                 <span class="kicker">⚡ QUIZWIZ STUDENT PORTAL</span>
-                <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($displayName) ?></h1>
-                <p class="muted">Featured courses, your quiz progress, course leaderboards, and free daily quizzes.</p>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h1 style="margin:2px 0 0;">Welcome back, <?= Helper::e($displayName) ?></h1>
+                    <?php if (!empty($equippedBadgeKey)): ?>
+                        <span title="<?= Helper::e(\App\SeasonBadges::badgeMeta($equippedBadgeKey)['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($equippedBadgeKey, null, 38) ?></span>
+                    <?php endif; ?>
+                </div>
+                <p class="muted">Featured courses, your season points (Jan–Dec <?= (int)$seasonSummary['current_year'] ?>), leaderboards, and free daily quizzes.</p>
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <a href="/student/performance" class="btn btn-outline-primary">📊 Performance Report</a>
@@ -146,11 +162,21 @@ require VIEW_PATH . '/layouts/header.php';
         </div>
 
         <!-- STUDENT PROGRESS KPI BAR -->
-        <div class="grid grid-3" style="gap:14px; margin-bottom:24px;">
+        <div class="grid grid-4" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:14px; margin-bottom:24px;">
             <div class="stat" style="border-left-color:#16A34A;">
                 <span class="ico">✅</span>
                 <span class="n"><?= $quizzesAttended ?></span>
                 <span class="l">Quizzes Attended</span>
+            </div>
+            <div class="stat" style="border-left-color:#0EA5E9;">
+                <span class="ico">💎</span>
+                <span class="n"><?= (float)$seasonSummary['current_points'] ?></span>
+                <span class="l">
+                    <?= (int)$seasonSummary['current_year'] ?> Season Points
+                    <span style="display:block; font-size:11px; color:var(--il-muted);">
+                        Last: <?= (float)$seasonSummary['last_season_points'] ?> · Best: <?= (float)$seasonSummary['best_season_points'] ?>
+                    </span>
+                </span>
             </div>
             <div class="stat" style="border-left-color:#2563EB;">
                 <span class="ico">📚</span>
@@ -167,6 +193,48 @@ require VIEW_PATH . '/layouts/header.php';
                     <span class="l">No pending course quizzes</span>
                 <?php endif; ?>
             </div>
+        </div>
+
+        <!-- MAIN SEASON LEADERBOARD (TOP 3 ONLY + PERSONAL RANK) -->
+        <div class="card" style="padding:18px; margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <div>
+                    <h2 style="margin:0; font-size:1.15rem;">🏆 <?= (int)$seasonSummary['current_year'] ?> Main Season Leaderboard (Top 3)</h2>
+                    <p class="muted" style="margin:2px 0 0; font-size:12.5px;">Accumulated quiz marks from Jan 1 – Dec 31 (resets Jan 1). Rank 1: Diamond · Rank 2: Ruby · Rank 3: Emerald.</p>
+                </div>
+                <a href="/student/performance" class="btn btn-xs btn-outline-primary">Change Badge &amp; Profile →</a>
+            </div>
+            <?php if (empty($seasonSummary['top3'])): ?>
+                <p class="muted" style="margin:0; font-size:13px;">No season points recorded yet for <?= (int)$seasonSummary['current_year'] ?>.</p>
+            <?php else: ?>
+                <div class="grid grid-3" style="gap:12px;">
+                    <?php foreach ($seasonSummary['top3'] as $idx => $top): ?>
+                        <?php
+                            $rk = $idx + 1;
+                            $isMeTop = ((int)$top['student_user_id'] === $studentId);
+                            $rkTitles = [1 => 'Diamond · Rank 1', 2 => 'Ruby · Rank 2', 3 => 'Emerald · Rank 3'];
+                        ?>
+                        <div style="display:flex; align-items:center; gap:12px; padding:12px; background:<?= $isMeTop ? '#FEF3C7' : 'var(--surface-0)' ?>; border:1px solid var(--il-border); border-radius:12px;">
+                            <?= \App\SeasonBadges::renderBadgeSvg('rank_' . $rk, (int)$seasonSummary['current_year'], 52) ?>
+                            <div style="min-width:0; flex:1;">
+                                <div style="font-size:11px; font-weight:800; color:var(--il-primary); text-transform:uppercase;"><?= $rkTitles[$rk] ?></div>
+                                <div style="font-weight:800; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                                    <?= Helper::e($top['student_name']) ?><?= $isMeTop ? ' (You)' : '' ?>
+                                </div>
+                                <div class="muted" style="font-size:12px;">
+                                    <strong><?= (float)$top['total_points'] ?> pts</strong> · <?= (int)$top['quizzes_count'] ?> quizzes
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php if (!empty($seasonSummary['current_rank']) && $seasonSummary['current_rank'] > 3): ?>
+                    <div style="margin-top:12px; padding:10px 14px; background:#FEF3C7; border-radius:10px; font-size:13px; font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Your Season Rank (visible only to you): #<?= (int)$seasonSummary['current_rank'] ?> of <?= (int)$seasonSummary['total_players'] ?></span>
+                        <span><?= (float)$seasonSummary['current_points'] ?> pts</span>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
 
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->

@@ -83,7 +83,8 @@ if (!$studentId) {
 
 // Fetch student info
 $stuStmt = $db->prepare("
-    SELECT u.id, u.email, u.school_id, s.full_name, s.current_class AS class_level, s.registration_number AS reg_number, s.roll_number, sc.name AS school_name
+    SELECT u.id, u.email, u.school_id, s.full_name, s.current_class AS class_level, s.school_name AS student_school_name,
+           s.registration_number AS reg_number, s.roll_number, sc.name AS school_name
     FROM users u
     LEFT JOIN students s ON s.user_id = u.id
     LEFT JOIN schools sc ON sc.id = u.school_id
@@ -94,6 +95,17 @@ $studentInfo = $stuStmt->fetch();
 if (!$studentInfo) {
     Helper::redirect($isStaff ? '/school/results' : '/dashboard');
 }
+
+$stuSchoolId = (int)($studentInfo['school_id'] ?? 0);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'equip_badge' && $role === 'student') {
+    if (\App\Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        \App\SeasonBadges::equipBadge($studentId, $stuSchoolId, trim((string)($_POST['badge_key'] ?? '')));
+    }
+    Helper::redirect('/student/performance');
+}
+$seasonBadgeInfo = \App\SeasonBadges::getStudentBadges($studentId, $stuSchoolId, !$isStaff);
+$seasonSummary   = $seasonBadgeInfo['summary'];
+$equippedBadge   = $seasonBadgeInfo['equipped'];
 
 $studentName = trim((string)($studentInfo['full_name'] ?? '')) ?: (string)$studentInfo['email'];
 $filterAssessmentId = (int)($_GET['assessment_id'] ?? 0);
@@ -299,11 +311,16 @@ require VIEW_PATH . '/layouts/header.php';
         <div class="dashboard-header" style="flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:20px;">
             <div>
                 <span class="kicker">📊 PERFORMANCE REPORT</span>
-                <h1 style="margin:2px 0 0; font-size:26px;"><?= Helper::e($studentName) ?></h1>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h1 style="margin:2px 0 0; font-size:26px;"><?= Helper::e($studentName) ?></h1>
+                    <?php if (!empty($equippedBadge)): ?>
+                        <span title="<?= Helper::e(\App\SeasonBadges::badgeMeta($equippedBadge)['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($equippedBadge, null, 38) ?></span>
+                    <?php endif; ?>
+                </div>
                 <p class="muted" style="margin:4px 0 0; font-size:13.5px;">
                     <?= Helper::e($studentInfo['email']) ?>
                     <?php if (!empty($studentInfo['class_level'])): ?> • Class: <strong><?= Helper::e($studentInfo['class_level']) ?></strong><?php endif; ?>
-                    <?php if (!empty($studentInfo['school_name'])): ?> • <?= Helper::e($studentInfo['school_name']) ?><?php endif; ?>
+                    <?php if (!empty($studentInfo['student_school_name'])): ?> • School: <strong><?= Helper::e($studentInfo['student_school_name']) ?></strong><?php endif; ?>
                 </p>
             </div>
             <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -364,6 +381,53 @@ require VIEW_PATH . '/layouts/header.php';
                         </span>
                     <?php endif; ?>
                 </span>
+            </div>
+        </div>
+
+        <!-- SEASON POINTS & BADGES -->
+        <div class="card" style="padding:18px; margin-bottom:22px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div>
+                    <h2 style="margin:0; font-size:17px;">🏅 Season Points &amp; Badges (<?= (int)$seasonSummary['current_year'] ?>)</h2>
+                    <p class="muted" style="margin:2px 0 0; font-size:12.5px;">
+                        Current Season: <strong><?= (float)$seasonSummary['current_points'] ?> pts</strong>
+                        <?= !empty($seasonSummary['current_rank']) ? ' (Rank #' . (int)$seasonSummary['current_rank'] . ' of ' . (int)$seasonSummary['total_players'] . ')' : '' ?>
+                        • Last Season (<?= (int)$seasonSummary['current_year'] - 1 ?>): <strong><?= (float)$seasonSummary['last_season_points'] ?> pts</strong>
+                        • Best Season: <strong><?= (float)$seasonSummary['best_season_points'] ?> pts</strong><?= !empty($seasonSummary['best_season_year']) ? ' (' . (int)$seasonSummary['best_season_year'] . ')' : '' ?>
+                    </p>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px;">
+                <?php foreach ($seasonBadgeInfo['unlocked'] as $ub): ?>
+                    <div style="display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; border:1.5px solid <?= !empty($ub['equipped']) ? '#FF7A18' : 'var(--il-border)' ?>; background:<?= !empty($ub['equipped']) ? '#FFF7ED' : 'var(--surface-0)' ?>;">
+                        <?= \App\SeasonBadges::renderBadgeSvg((string)$ub['key'], $ub['year'] ?? null, 44) ?>
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-weight:800; font-size:12.5px;"><?= Helper::e($ub['title']) ?></div>
+                            <div class="muted" style="font-size:11px;"><?= Helper::e($ub['desc']) ?></div>
+                            <?php if ($role === 'student'): ?>
+                                <?php if (!empty($ub['equipped'])): ?>
+                                    <span class="badge badge-primary" style="font-size:10px; margin-top:4px;">✓ Equipped</span>
+                                <?php else: ?>
+                                    <form method="post" class="no-print" style="margin:4px 0 0;">
+                                        <input type="hidden" name="csrf" value="<?= Helper::e(\App\Session::csrfToken()) ?>">
+                                        <input type="hidden" name="action" value="equip_badge">
+                                        <input type="hidden" name="badge_key" value="<?= Helper::e((string)$ub['key']) ?>">
+                                        <button type="submit" class="btn btn-xs btn-outline-primary" style="font-size:10.5px; padding:2px 8px;">Equip Badge</button>
+                                    </form>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+                <?php foreach ($seasonBadgeInfo['locked'] as $lb): ?>
+                    <div style="display:flex; align-items:center; gap:10px; padding:10px; border-radius:10px; border:1px dashed var(--il-border); opacity:0.55;">
+                        <?= \App\SeasonBadges::renderBadgeSvg((string)$lb['key'], null, 44) ?>
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-weight:700; font-size:12.5px;">🔒 <?= Helper::e($lb['title']) ?></div>
+                            <div class="muted" style="font-size:11px;"><?= Helper::e($lb['desc']) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
             </div>
         </div>
 
