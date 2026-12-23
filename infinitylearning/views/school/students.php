@@ -175,11 +175,18 @@ require VIEW_PATH . '/layouts/header.php';
                                     ?>
                                     <div style="font-weight:800; font-size:12.5px; color:var(--il-primary);"><?= (float)$sPts ?> pts</div>
                                     <div style="display:flex; gap:3px; flex-wrap:wrap; margin-top:2px; align-items:center;">
+                                        <?php $renderedBadges = []; ?>
                                         <?php foreach ($sRankBadges as $rb): ?>
-                                            <span title="<?= Helper::e(\App\SeasonBadges::badgeMeta((string)$rb['badge_key'], !empty($rb['season_year']) ? (int)$rb['season_year'] : null)['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg((string)$rb['badge_key'], !empty($rb['season_year']) ? (int)$rb['season_year'] : null, 24) ?></span>
+                                            <?php
+                                                $bk = (string)$rb['badge_key'];
+                                                if (isset($renderedBadges[$bk])) continue;
+                                                $renderedBadges[$bk] = true;
+                                            ?>
+                                            <span title="<?= Helper::e(\App\SeasonBadges::badgeMeta($bk, !empty($rb['season_year']) ? (int)$rb['season_year'] : null)['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($bk, !empty($rb['season_year']) ? (int)$rb['season_year'] : null, 24) ?></span>
                                         <?php endforeach; ?>
                                         <?php foreach (\App\SeasonBadges::MILESTONES as $mk => $mm): ?>
-                                            <?php if ($sQ >= $mm['req_quizzes'] && $sPts >= $mm['req_points']): ?>
+                                            <?php if (!isset($renderedBadges[$mk]) && $sQ >= $mm['req_quizzes'] && $sPts >= $mm['req_points']): ?>
+                                                <?php $renderedBadges[$mk] = true; ?>
                                                 <span title="<?= Helper::e($mm['title']) ?>"><?= \App\SeasonBadges::renderBadgeSvg($mk, null, 22) ?></span>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
