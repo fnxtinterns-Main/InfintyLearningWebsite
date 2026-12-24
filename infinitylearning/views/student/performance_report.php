@@ -107,6 +107,15 @@ $seasonBadgeInfo = \App\SeasonBadges::getStudentBadges($studentId, $stuSchoolId,
 $seasonSummary   = $seasonBadgeInfo['summary'];
 $equippedBadge   = $seasonBadgeInfo['equipped'];
 
+$rankedCerts = [];
+if ($isStaff) {
+    try {
+        $rcStmt = $db->prepare("SELECT id, title, certificate_type, metadata FROM certificates WHERE student_user_id = ? AND certificate_type != 'participant' ORDER BY issued_at DESC");
+        $rcStmt->execute([$studentId]);
+        $rankedCerts = $rcStmt->fetchAll();
+    } catch (\Throwable $e) {}
+}
+
 $studentName = trim((string)($studentInfo['full_name'] ?? '')) ?: (string)$studentInfo['email'];
 $filterAssessmentId = (int)($_GET['assessment_id'] ?? 0);
 
@@ -325,6 +334,12 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
             <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <a href="<?= Helper::e($backUrl) ?>" class="btn btn-sm btn-outline-secondary">← Back</a>
+                <?php foreach ($rankedCerts as $rc): ?>
+                    <?php $rcMeta = json_decode((string)($rc['metadata'] ?? '{}'), true) ?: []; ?>
+                    <a href="/cert-download.php?id=<?= (int)$rc['id'] ?>" class="btn btn-sm btn-outline-primary" title="<?= Helper::e((string)$rc['title']) ?>">
+                        🏆 <?= Helper::e((string)($rcMeta['rank'] ?? 'Rank Certificate')) ?>
+                    </a>
+                <?php endforeach; ?>
                 <?php if (!empty($csvRows)): ?>
                     <button type="button" onclick="downloadPerformanceCSV()" class="btn btn-sm btn-outline-primary">📥 Download CSV</button>
                 <?php endif; ?>

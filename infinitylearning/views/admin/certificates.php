@@ -9,11 +9,15 @@ if (Auth::role() !== 'admin') { http_response_code(403); exit('Forbidden'); }
 
 $isSuper = Auth::isSuperAdmin();
 $scopeSchoolId = $isSuper ? -1 : Auth::schoolId();
+$isQuizWizCerts = (!$isSuper && \App\School::isQuizWiz((int)$scopeSchoolId));
 
 $type = $_GET['type'] ?? '';
 $q    = trim($_GET['q'] ?? '');
 
 $certs = Certificate::listForAdmin($scopeSchoolId, $type ?: null, $q ?: null, 300);
+if ($isQuizWizCerts) {
+    $certs = array_values(array_filter($certs, static fn($c) => ($c['certificate_type'] ?? 'participant') !== 'participant'));
+}
 
 $counts = ['total' => count($certs), 'winner' => 0, 'runner_up' => 0, 'participant' => 0];
 foreach ($certs as $c) {
@@ -43,18 +47,22 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
         </div>
 
-        <div class="grid grid-4 mt-3">
-            <div class="stat"><span class="ico">📜</span><span class="n"><?= (int)$counts['total'] ?></span><span class="l">Total</span></div>
+        <div class="grid grid-<?= $isQuizWizCerts ? '3' : '4' ?> mt-3">
+            <div class="stat"><span class="ico">📜</span><span class="n"><?= (int)$counts['total'] ?></span><span class="l">Total<?= $isQuizWizCerts ? ' Ranked' : '' ?></span></div>
             <div class="stat" style="border-left:4px solid #16A34A"><span class="ico">🏆</span><span class="n"><?= (int)$counts['winner'] ?></span><span class="l">Winner</span></div>
             <div class="stat" style="border-left:4px solid #2563EB"><span class="ico">🥈</span><span class="n"><?= (int)$counts['runner_up'] ?></span><span class="l">Runner-up</span></div>
-            <div class="stat" style="border-left:4px solid #FF7A18"><span class="ico">🎓</span><span class="n"><?= (int)$counts['participant'] ?></span><span class="l">Participation</span></div>
+            <?php if (!$isQuizWizCerts): ?>
+                <div class="stat" style="border-left:4px solid #FF7A18"><span class="ico">🎓</span><span class="n"><?= (int)$counts['participant'] ?></span><span class="l">Participation</span></div>
+            <?php endif; ?>
         </div>
 
         <div class="filters mt-3">
-            <a href="?type=" class="<?= $type === '' ? 'active' : '' ?>">All types</a>
+            <a href="?type=" class="<?= $type === '' ? 'active' : '' ?>">All<?= $isQuizWizCerts ? ' ranked' : ' types' ?></a>
             <a href="?type=winner" class="<?= $type === 'winner' ? 'active' : '' ?>">🏆 Winner</a>
             <a href="?type=runner_up" class="<?= $type === 'runner_up' ? 'active' : '' ?>">🥈 Runner-up</a>
-            <a href="?type=participant" class="<?= $type === 'participant' ? 'active' : '' ?>">🎓 Participation</a>
+            <?php if (!$isQuizWizCerts): ?>
+                <a href="?type=participant" class="<?= $type === 'participant' ? 'active' : '' ?>">🎓 Participation</a>
+            <?php endif; ?>
         </div>
 
         <form method="get" class="flex mb-3" style="max-width:420px">

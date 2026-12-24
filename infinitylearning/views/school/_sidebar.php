@@ -38,6 +38,7 @@ $isMathAISidebar = School::isMathAI($schoolId);
         <a href="/school/fees"<?= $active('/school/fees') ?>><span class="ico">💳</span> Payments &amp; Fees</a>
         <a href="/school/results"<?= $active('/school/results') ?>><span class="ico">🏆</span> Results &amp; Analytics</a>
         <a href="/school/badges"<?= $active('/school/badges') ?>><span class="ico">🏅</span> Badges</a>
+        <a href="/school/certificates"<?= $active('/school/certificates') ?>><span class="ico">📜</span> Rank Certificates</a>
         <a href="/school/students"<?= $active('/school/students') ?>><span class="ico">👩‍🎓</span> Students</a>
         <a href="/school/teachers"<?= $active('/school/teachers') ?>><span class="ico">👩‍🏫</span> Teachers</a>
         <a href="/school/branding"<?= $active('/school/branding') ?>><span class="ico">🎨</span> Branding</a>
