@@ -2,8 +2,8 @@
 declare(strict_types=1);
 ob_start();
 
-define('APP_ROOT', dirname(__DIR__) . '/infinitylearning');
-define('BASE_PATH', dirname(__DIR__) . '/infinitylearning');
+define('APP_ROOT', dirname(__DIR__) . '/shared');
+define('BASE_PATH', dirname(__DIR__) . '/shared');
 define('VIEW_PATH', APP_ROOT . '/views');
 
 require_once APP_ROOT . '/config/constants.php';

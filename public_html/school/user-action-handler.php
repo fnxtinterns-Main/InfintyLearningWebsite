@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 // Find the app folder regardless of depth
 if (!defined('APP_ROOT')) {
-    $appRoot = is_dir(__DIR__ . '/../../infinitylearning')
-        ? __DIR__ . '/../../infinitylearning'   // subfolder (admin/, teacher/, school/)
-        : (is_dir(__DIR__ . '/../infinitylearning')
-            ? __DIR__ . '/../infinitylearning'     // public_html/ root or nested
-            : dirname(__DIR__, 2) . '/infinitylearning');
+    $appRoot = is_dir(__DIR__ . '/../../shared')
+        ? __DIR__ . '/../../shared'   // subfolder (admin/, teacher/, school/)
+        : (is_dir(__DIR__ . '/../shared')
+            ? __DIR__ . '/../shared'     // public_html/ root or nested
+            : dirname(__DIR__, 2) . '/shared');
     define('APP_ROOT', $appRoot);
 }
 

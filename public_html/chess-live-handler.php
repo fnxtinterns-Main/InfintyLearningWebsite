@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-define('APP_ROOT', __DIR__ . '/../infinitylearning');
+define('APP_ROOT', __DIR__ . '/../shared');
 require_once APP_ROOT . '/config/constants.php';
 require_once APP_ROOT . '/src/autoload.php';
 

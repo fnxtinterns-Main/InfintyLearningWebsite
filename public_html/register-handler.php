@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-$appRoot = is_dir(__DIR__ . '/../infinitylearning')
-    ? __DIR__ . '/../infinitylearning'
-    : (is_dir(__DIR__ . '/infinitylearning') ? __DIR__ . '/infinitylearning' : dirname(__DIR__) . '/infinitylearning');
+$appRoot = is_dir(__DIR__ . '/../shared')
+    ? __DIR__ . '/../shared'
+    : (is_dir(__DIR__ . '/shared') ? __DIR__ . '/shared' : dirname(__DIR__) . '/shared');
 if (!defined('APP_ROOT')) define('APP_ROOT', $appRoot);
 
 if (!file_exists(APP_ROOT . '/config/constants.php') || !file_exists(APP_ROOT . '/src/autoload.php')) {

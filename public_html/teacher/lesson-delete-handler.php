@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 // Find the app folder regardless of depth
-$appRoot = is_dir(__DIR__ . '/../../infinitylearning')
-    ? __DIR__ . '/../../infinitylearning'   // subfolder (admin/, teacher/, school/)
-    : __DIR__ . '/../infinitylearning';     // public_html/ root
+$appRoot = is_dir(__DIR__ . '/../../shared')
+    ? __DIR__ . '/../../shared'   // subfolder (admin/, teacher/, school/)
+    : __DIR__ . '/../shared';     // public_html/ root
 
 define('APP_ROOT', $appRoot);
 require_once APP_ROOT . '/config/constants.php';

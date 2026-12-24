@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bpsc') ? dirname(__DIR__, 2) . '/bpsc' : __DIR__);
 /**
  * Infinity Learning - CBT Question Papers & Test Publishing Handler
  * SQL-Powered Question Paper Management & Persistence
@@ -11,10 +12,10 @@ header('Pragma: no-cache');
 if (!defined('BPSC_PORTAL')) {
     define('BPSC_PORTAL', true);
 }
-require_once __DIR__ . '/config/config.php';
-require_once __DIR__ . '/config/constants.php';
-require_once __DIR__ . '/config/database.php';
-require_once __DIR__ . '/src/Auth.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/config/constants.php';
+require_once BPSC_ROOT . '/config/database.php';
+require_once BPSC_ROOT . '/src/Auth.php';
 
 function getStoredQuestionPapers(?string $statusFilter = null): array {
     $sql = "SELECT * FROM question_papers";

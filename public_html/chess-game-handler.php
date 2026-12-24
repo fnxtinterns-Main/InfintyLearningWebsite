@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 if (!defined('APP_ROOT')) {
-    $appRoot = is_dir(__DIR__ . '/../infinitylearning')
-        ? __DIR__ . '/../infinitylearning'
-        : (is_dir(__DIR__ . '/infinitylearning') ? __DIR__ . '/infinitylearning' : dirname(__DIR__) . '/infinitylearning');
+    $appRoot = is_dir(__DIR__ . '/../shared')
+        ? __DIR__ . '/../shared'
+        : (is_dir(__DIR__ . '/shared') ? __DIR__ . '/shared' : dirname(__DIR__) . '/shared');
     define('APP_ROOT', $appRoot);
 }
 

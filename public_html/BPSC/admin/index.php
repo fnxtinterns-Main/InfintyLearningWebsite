@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
 /**
  * Infinity Learning — BPSC TRE 4.0 Sub-Portal
  * Dedicated Administrator Gateway & Provisioning Controller
@@ -174,15 +175,18 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
   <main class="max-w-4xl mx-auto w-full px-4 py-8 flex-1 flex flex-col justify-center">
 
     <!-- Active Session Banner -->
-    <?php if ($isLoggedInAdmin): ?>
+    <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+if ($isLoggedInAdmin): ?>
     <div class="mb-6 p-4 rounded-2xl bg-emerald-950/70 border border-emerald-600/50 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
       <div class="flex items-center gap-3">
         <span class="text-2xl">🛡️</span>
         <div>
           <div class="text-sm font-bold text-emerald-300">Active Admin Session Detected</div>
           <div class="text-xs text-slate-300">
-            Logged in as: <strong class="text-white"><?php echo htmlspecialchars($currentUser['name'] ?? 'Admin'); ?></strong> 
-            (<?php echo htmlspecialchars($currentUser['email'] ?? ''); ?>)
+            Logged in as: <strong class="text-white"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($currentUser['name'] ?? 'Admin'); ?></strong> 
+            (<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($currentUser['email'] ?? ''); ?>)
           </div>
         </div>
       </div>
@@ -195,15 +199,21 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
         </a>
       </div>
     </div>
-    <?php endif; ?>
+    <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+endif; ?>
 
     <!-- Status Alerts -->
-    <?php if (!empty($message)): ?>
-    <div class="mb-6 p-4 rounded-2xl <?php echo $messageType === 'success' ? 'bg-emerald-950/80 border-emerald-600/60 text-emerald-200' : 'bg-rose-950/80 border-rose-600/60 text-rose-200'; ?> border shadow-lg flex items-center gap-3 text-sm">
-      <span class="text-lg"><?php echo $messageType === 'success' ? '✅' : '⚠️'; ?></span>
-      <div class="font-medium"><?php echo htmlspecialchars($message); ?></div>
+    <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+if (!empty($message)): ?>
+    <div class="mb-6 p-4 rounded-2xl <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo $messageType === 'success' ? 'bg-emerald-950/80 border-emerald-600/60 text-emerald-200' : 'bg-rose-950/80 border-rose-600/60 text-rose-200'; ?> border shadow-lg flex items-center gap-3 text-sm">
+      <span class="text-lg"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo $messageType === 'success' ? '✅' : '⚠️'; ?></span>
+      <div class="font-medium"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($message); ?></div>
     </div>
-    <?php endif; ?>
+    <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+endif; ?>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -229,7 +239,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Full Name
               </label>
-              <input type="text" name="name" value="<?php echo htmlspecialchars($targetName); ?>" required
+              <input type="text" name="name" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetName); ?>" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange">
             </div>
 
@@ -237,7 +248,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Login ID / Email <span class="text-brand-orange">*</span>
               </label>
-              <input type="email" name="email" value="<?php echo htmlspecialchars($targetEmail); ?>" required
+              <input type="email" name="email" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetEmail); ?>" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange font-mono">
             </div>
 
@@ -245,7 +257,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Phone Number
               </label>
-              <input type="text" name="phone" value="<?php echo htmlspecialchars($targetPhone); ?>"
+              <input type="text" name="phone" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetPhone); ?>"
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange">
             </div>
 
@@ -253,7 +266,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Password <span class="text-brand-orange">*</span>
               </label>
-              <input type="text" name="password" value="<?php echo htmlspecialchars($targetPassword); ?>" required
+              <input type="text" name="password" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetPassword); ?>" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange font-mono">
             </div>
 
@@ -287,7 +301,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Admin Email
               </label>
-              <input type="email" name="email" value="<?php echo htmlspecialchars($targetEmail); ?>" required
+              <input type="email" name="email" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetEmail); ?>" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 font-mono">
             </div>
 
@@ -295,7 +310,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Password
               </label>
-              <input type="password" name="password" value="<?php echo htmlspecialchars($targetPassword); ?>" required
+              <input type="password" name="password" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($targetPassword); ?>" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 font-mono">
             </div>
 
@@ -309,20 +325,27 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
           <div class="mt-6 pt-5 border-t border-slate-700/60">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
               <span>Active Admin Directory</span>
-              <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px]"><?php echo count($adminUsers); ?> registered</span>
+              <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px]"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo count($adminUsers); ?> registered</span>
             </div>
             <div class="space-y-2">
-              <?php foreach ($adminUsers as $adm): ?>
+              <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+foreach ($adminUsers as $adm): ?>
               <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs flex items-center justify-between">
                 <div>
-                  <div class="font-bold text-slate-200"><?php echo htmlspecialchars($adm['name']); ?></div>
-                  <div class="text-[10px] text-slate-400 font-mono"><?php echo htmlspecialchars($adm['email']); ?></div>
+                  <div class="font-bold text-slate-200"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($adm['name']); ?></div>
+                  <div class="text-[10px] text-slate-400 font-mono"><?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($adm['email']); ?></div>
                 </div>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase <?php echo ($adm['status'] ?? '') === 'active' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400'; ?>">
-                  <?php echo htmlspecialchars($adm['status'] ?? 'active'); ?>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo ($adm['status'] ?? '') === 'active' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400'; ?>">
+                  <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo htmlspecialchars($adm['status'] ?? 'active'); ?>
                 </span>
               </div>
-              <?php endforeach; ?>
+              <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+endforeach; ?>
             </div>
           </div>
         </div>
@@ -337,7 +360,8 @@ $isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
   </main>
 
   <footer class="py-4 border-t border-slate-800 text-center text-xs text-slate-500">
-    &copy; <?php echo date('Y'); ?> Infinity Learning. All rights reserved.
+    &copy; <?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
+echo date('Y'); ?> Infinity Learning. All rights reserved.
   </footer>
 
 </body>

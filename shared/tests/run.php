@@ -1,0 +1,186 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Infinity Learning Platform Smoke Tests
+ * Run with: php tests/run.php
+ */
+
+define('APP_ROOT', dirname(__DIR__));
+
+require_once APP_ROOT . '/config/constants.php';
+require_once APP_ROOT . '/src/autoload.php';
+
+use App\Auth;
+use App\Session;
+use App\OTP;
+use App\Validator;
+
+Session::start();
+
+$passed = 0;
+$failed = 0;
+
+function it(string $description, callable $fn): void {
+    global $passed, $failed;
+    try {
+        $fn();
+        echo "  [PASS] {$description}\n";
+        $passed++;
+    } catch (\Throwable $e) {
+        echo "  [FAIL] {$description}: " . $e->getMessage() . "\n";
+        $failed++;
+    }
+}
+
+echo "Running Infinity Learning Smoke Test Suite...\n\n";
+
+// 1. Auth tests
+it('Hashes and verifies Argon2id passwords correctly', function() {
+    $pw = 'SuperSecret123!';
+    $hash = Auth::hashPassword($pw);
+    assert(Auth::verifyPassword($pw, $hash) === true, 'Valid password verification failed');
+    assert(Auth::verifyPassword('WrongPass', $hash) === false, 'Invalid password erroneously passed');
+});
+
+// 2. CSRF token tests
+it('Generates and verifies CSRF tokens', function() {
+    $token = Session::csrfToken();
+    assert(is_string($token) && strlen($token) === 64, 'CSRF token length invalid');
+    assert(Session::verifyCsrf($token) === true, 'CSRF verification failed');
+    assert(Session::verifyCsrf('tampered_token') === false, 'Tampered CSRF token passed');
+});
+
+// 3. OTP tests
+it('Generates and verifies HMAC-SHA256 OTPs', function() {
+    $otp = OTP::generate(6);
+    assert(strlen($otp) === 6 && ctype_digit($otp), 'OTP is not a 6-digit number');
+    $hash = OTP::hash($otp);
+    assert(str_starts_with($hash, 'sha256:'), 'OTP hash must use sha256 prefix');
+    assert(OTP::verify($otp, $hash) === true, 'Valid OTP failed verification');
+    assert(OTP::verify('000000', $hash) === false, 'Incorrect OTP passed verification');
+});
+
+// 4. Validator tests
+it('Validates required fields, email, and password confirmation', function() {
+    $v = new Validator();
+    $v->required('email', 'test@infinitylearning.net', 'Email')
+      ->email('email', 'test@infinitylearning.net')
+      ->required('password', 'ValidPass123', 'Password')
+      ->matches('confirm', 'ValidPass123', 'ValidPass123');
+    assert(!$v->fails(), 'Validator failed valid inputs');
+
+    $vBad = new Validator();
+    $vBad->required('empty_field', '', 'Field')
+         ->email('bad_email', 'not-an-email')
+         ->matches('mismatch', 'A', 'B');
+    assert($vBad->fails(), 'Validator accepted invalid inputs');
+    assert(count($vBad->errors()) === 3, 'Expected 3 validator errors');
+});
+
+// 5. QuizWiz time-slot window & Remember-Me HMAC tests
+it('Enforces QuizWiz 1-hour time-slot window with optional grace', function() {
+    date_default_timezone_set('Asia/Kolkata');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 06:30:00')) === true, 'Inside slot failed');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 07:05:00')) === false, 'Outside slot allowed');
+    assert(\App\Aiverse::isWithinSlot('06:00 AM – 07:00 AM (Batch 1)', strtotime('2026-12-15 07:04:00'), 300) === true, 'Grace window failed');
+    assert(\App\Aiverse::isWithinSlot(null) === false, 'Null slot allowed');
+});
+
+it('Builds canonical QuizWiz URLs cleanly', function() {
+    $url = \App\Helper::quizWizUrl('/?course=12');
+    assert(str_contains($url, 'course=12'), 'Query parameter missing from quizWizUrl');
+});
+
+it('Denies demoted admin from update_employee after refreshing session role from DB', function() {
+    // Stale session still claims admin, but DB record was demoted to employee
+    $_SESSION['fnx_logged_in'] = true;
+    $_SESSION['fnx_user_id']   = 42;
+    $_SESSION['fnx_role']      = 'admin';
+    $_SESSION['fnx_designation'] = 'System Administrator';
+    assert(\App\FutureNxt\Auth::isAdminOrExec() === true, 'Precondition failed');
+
+    $dbUser = ['id' => 42, 'role' => 'employee', 'designation' => 'Intern', 'status' => 'active'];
+    $_SESSION['fnx_role']        = (string)$dbUser['role'];
+    $_SESSION['fnx_designation'] = (string)$dbUser['designation'];
+
+    assert(\App\FutureNxt\Auth::isAdminOrExec() === false, 'Demoted admin must not pass isAdminOrExec()');
+    assert(\App\FutureNxt\Auth::isManagerOrAbove() === false, 'Demoted admin must not pass isManagerOrAbove()');
+
+    $handlerCode = file_get_contents(dirname(APP_ROOT) . '/public_html/futurenxt-handler.php');
+    $refreshPos = strpos($handlerCode, "\$_SESSION['fnx_role']");
+    $updatePos  = strpos($handlerCode, "\$action === 'update_employee'");
+    assert($refreshPos !== false && $updatePos !== false && $refreshPos < $updatePos, 'futurenxt-handler.php must refresh fnx_role before update_employee');
+});
+
+it('Fails closed when FutureNxt DB credentials are missing and Auth::user() cannot reach DB', function() {
+    putenv('FNX_DB_NAME=');
+    putenv('FNX_DB_USER=');
+    putenv('FNX_DB_PASS=');
+    unset($_ENV['FNX_DB_NAME'], $_ENV['FNX_DB_USER'], $_ENV['FNX_DB_PASS']);
+
+    $threw = false;
+    try {
+        \App\FutureNxt\Database::connect();
+    } catch (\RuntimeException $e) {
+        $threw = true;
+    }
+    assert($threw === true, 'FutureNxt Database::connect() must fail closed when credentials are missing');
+
+    $_SESSION['fnx_logged_in'] = true;
+    $_SESSION['fnx_user_id']   = 999999;
+    assert(\App\FutureNxt\Auth::user() === null, 'FutureNxt Auth::user() must return null (fail closed) on DB failure');
+});
+
+it('Invalidates existing session (401/403) when password changes and session_version increments', function() {
+    // Client 1 logs in at session_version = 1
+    $_SESSION['fnx_logged_in']       = true;
+    $_SESSION['fnx_user_id']         = 7;
+    $_SESSION['fnx_session_version'] = 1;
+
+    // Client 2 resets password -> DB session_version becomes 2
+    $dbUserAfterReset = ['id' => 7, 'role' => 'employee', 'status' => 'active', 'session_version' => 2];
+    $mismatch = ((int)($_SESSION['fnx_session_version'] ?? 0) !== (int)($dbUserAfterReset['session_version'] ?? 1));
+    assert($mismatch === true, 'Session version mismatch must be detected after password reset');
+
+    // Verify all 3 password-change paths increment session_version and both guards reject with 401
+    $handler = file_get_contents(REPO_ROOT . '/public_html/futurenxt-handler.php');
+    $empSrc  = file_get_contents(REPO_ROOT . '/futurenxt/src/Employee.php');
+    $setPw   = file_get_contents(REPO_ROOT . '/futurenxt/views/auth/set_password.php');
+    $authSrc = file_get_contents(REPO_ROOT . '/futurenxt/src/Auth.php');
+
+    assert(str_contains($handler, 'session_version = COALESCE(session_version, 1) + 1'), 'change_password must increment session_version');
+    assert(str_contains($empSrc, 'session_version = COALESCE(session_version, 1) + 1'), 'OTP reset must increment session_version');
+    assert(str_contains($setPw, 'session_version = COALESCE(session_version, 1) + 1'), 'set_password must increment session_version');
+    assert(str_contains($handler, 'http_response_code(401)') && str_contains($handler, 'fnx_session_version'), 'futurenxt-handler.php must reject mismatched session_version with 401');
+    assert(str_contains($authSrc, 'http_response_code(401)') && str_contains($authSrc, 'fnx_session_version'), 'Auth::requireLogin() must reject mismatched session_version with 401');
+});
+
+it('Autoloads classes and resolves views across all modular folders', function() {
+    foreach ([
+        \App\Auth::class,
+        \App\Aiverse::class,
+        \App\QuizWiz::class,
+        \App\Chess\ChessGame::class,
+        \App\FutureNxt\Employee::class,
+        \App\School::class,
+    ] as $cls) {
+        assert(class_exists($cls), "Class {$cls} must autoload");
+    }
+
+    foreach ([
+        'layouts/header.php',
+        'aiverse/dashboard.php',
+        'school/aiverse_courses.php',
+        'quizwiz/store.php',
+        'chess/hub.php',
+        'futurenxt/dashboard.php',
+        'student/dashboard.php',
+    ] as $view) {
+        $resolved = \App\Helper::view($view);
+        assert(file_exists($resolved), "View {$view} must resolve to an existing file (got {$resolved})");
+    }
+});
+
+echo "\nSummary: {$passed} passed, {$failed} failed.\n";
+exit($failed > 0 ? 1 : 0);

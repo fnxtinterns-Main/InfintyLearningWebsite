@@ -1,0 +1,490 @@
+<?php
+use App\Auth;
+use App\Helper;
+use App\Aiverse;
+use App\Database;
+use App\Session;
+use App\School;
+
+$user = Auth::user();
+$schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
+if ($user && !School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
+    Session::flash('error', 'Course Store is only available inside the QuizWiz portal.');
+    Helper::redirect('/dashboard');
+}
+
+$db = Database::connect();
+$qwSchoolId = $schoolId;
+if (!$qwSchoolId) {
+    $qwSchoolId = (int)$db->query("SELECT id FROM schools WHERE UPPER(name) LIKE '%QUIZWIZ%' OR UPPER(code) = 'QUIZWIZ' LIMIT 1")->fetchColumn();
+}
+
+$courses = Aiverse::getCourses('all', $qwSchoolId ?: 0, false, false);
+$todayDate = date('Y-m-d');
+$courses = array_values(array_filter($courses, static function ($c) use ($todayDate) {
+    $st = (string)($c['status'] ?? '');
+    if (!in_array($st, ['published', 'archived'], true)) return false;
+    return empty($c['active_until']) || $c['active_until'] >= $todayDate;
+}));
+$enrolledIds = [];
+$enrolledSlotMap = [];
+if ($user) {
+    try {
+        $st = $db->prepare("SELECT course_id, batch_slot FROM aiverse_enrollments WHERE student_user_id = ? AND status != 'cancelled'");
+        $st->execute([(int)$user['id']]);
+        foreach ($st->fetchAll() as $er) {
+            $ecid = (int)$er['course_id'];
+            $enrolledIds[] = $ecid;
+            $enrolledSlotMap[$ecid] = (string)($er['batch_slot'] ?? '');
+        }
+    } catch (\Throwable $e) {}
+}
+$flashSuccess = Session::flash('success');
+$flashError   = Session::flash('error');
+
+$pageTitle = 'QuizWiz Store — Infinity Learning';
+$focusCourseId = (int)($_GET['course'] ?? 0);
+if ($focusCourseId > 0) {
+    foreach ($courses as $fc) {
+        if ((int)$fc['id'] === $focusCourseId) {
+            $pageTitle = $fc['title'] . ' — QuizWiz Competition';
+            $ogTitle = '🏆 Join QUIZWIZ: ' . $fc['title'];
+            $prizeLine = !empty($fc['prize_info']) ? ' Prizes: ' . $fc['prize_info'] . '.' : '';
+            $ogDescription = 'To play & compete in the QUIZWIZ competition, register and enroll now!' . $prizeLine . ' ' . ($fc['tagline'] ?: '');
+            $ogUrl = Helper::quizWizUrl('/?course=' . $focusCourseId);
+            if (!empty($fc['thumbnail_url'])) {
+                $ogImage = Helper::quizWizUrl($fc['thumbnail_url']);
+            }
+            break;
+        }
+    }
+}
+require \App\Helper::view('layouts/header.php');
+?>
+<style>
+.qw-hero {
+    position: relative;
+    padding: clamp(32px, 4vw, 48px) clamp(24px, 4.5vw, 56px);
+    border-radius: 18px;
+    margin-top: 20px;
+    background-color: #F5E8D7;
+    background-image:
+        radial-gradient(circle at 85% 20%, rgba(255,133,51,0.16), transparent 48%),
+        linear-gradient(135deg, rgba(245,232,215,0.92) 0%, rgba(230,208,184,0.88) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.28'/%3E%3C/svg%3E");
+    background-size: auto, auto, 240px 120px;
+    border: 1.5px solid #C49A76;
+    box-shadow: 0 10px 28px rgba(44,29,18,0.08);
+    color: #5A4232;
+}
+.qw-hero-badge {
+    background: #FFF3E6;
+    color: #A66B3D;
+    border: 1px solid rgba(196,154,118,0.45);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 5px 12px;
+    margin-bottom: 12px;
+    display: inline-block;
+    border-radius: 999px;
+    font-size: 12px;
+}
+.qw-hero h1 {
+    margin: 0 0 10px;
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.15;
+    font-weight: 800;
+    color: #2C1D12;
+}
+.qw-hero-sub {
+    margin: 0 0 18px;
+    color: #5A4232;
+    font-size: 15.5px;
+    line-height: 1.55;
+}
+.qw-hero-pills {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+}
+.qw-hero-pill {
+    background: #FFF3E6;
+    color: #A66B3D;
+    border: 1px solid rgba(196,154,118,0.45);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-weight: 600;
+}
+.qw-hero-cta {
+    background: #FF8533;
+    color: #fff;
+    font-weight: 800;
+    padding: 12px 20px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 8px 22px rgba(255,133,51,0.32);
+    border: none;
+    text-decoration: none;
+}
+.qw-hero-cta:hover { background: #F07322; color: #fff; }
+.qw-hero-sec {
+    flex: 1;
+    background: #EAD8C4;
+    color: #3B2A20;
+    border: 1px solid #C49A76;
+    font-weight: 700;
+    text-align: center;
+}
+.qw-hero-sec:hover { background: #E1C9AE; color: #2C1D12; }
+
+:root[data-theme="dark"] .qw-hero {
+    background-color: #2B1E16;
+    background-image:
+        radial-gradient(circle at 85% 20%, rgba(255,133,51,0.22), transparent 50%),
+        linear-gradient(135deg, rgba(43,30,22,0.94) 0%, rgba(61,43,32,0.90) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cpath d='M0 14 Q60 9 120 15 T240 13 M0 38 Q70 44 140 36 T240 40 M0 64 Q55 59 115 66 T240 62 M0 90 Q80 96 160 88 T240 92 M0 112 Q65 107 130 113 T240 110' fill='none' stroke='%23C49A76' stroke-width='1.5' stroke-opacity='0.22'/%3E%3C/svg%3E");
+    border-color: #4A3528;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.32);
+    color: #D4C0B0;
+}
+:root[data-theme="dark"] .qw-hero h1 { color: #FBF3EA; }
+:root[data-theme="dark"] .qw-hero-sub { color: #D4C0B0; }
+:root[data-theme="dark"] .qw-hero-badge,
+:root[data-theme="dark"] .qw-hero-pill {
+    background: #4A3528;
+    color: #FFB380;
+    border-color: rgba(255,179,128,0.22);
+}
+:root[data-theme="dark"] .qw-hero-sec {
+    background: #4A3528;
+    color: #F0DFD0;
+    border-color: #6B4D3B;
+}
+:root[data-theme="dark"] .qw-hero-sec:hover { background: #5C4333; color: #FBF3EA; }
+</style>
+<section class="qw-hero">
+    <div class="container">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:24px;">
+            <div style="max-width:640px;">
+                <span class="qw-hero-badge">🏆 QUIZWIZ COMPETITIONS</span>
+                <h1>Compete, Climb the Leaderboard &amp; Win Prizes</h1>
+                <p class="qw-hero-sub">Join live timed quiz championships, pick your preferred 6 AM – 11 PM slot, and earn Top-3 podium certificates.</p>
+                <div class="qw-hero-pills">
+                    <span class="qw-hero-pill">⏱️ Fair-Play Timed Tests</span>
+                    <span class="qw-hero-pill">🕒 6 AM – 11 PM Batches</span>
+                    <span class="qw-hero-pill">🏅 Instant Certificates</span>
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; min-width:220px;">
+                <?php if (!$user): ?>
+                    <a href="/register" class="btn qw-hero-cta">🚀 Register for QuizWiz</a>
+                <?php endif; ?>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <a href="/daily-quiz" class="btn btn-sm qw-hero-sec">⚡ Daily Quiz</a>
+                    <a href="/puzzles" class="btn btn-sm qw-hero-sec">🧩 Brain Puzzles</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section-sm">
+    <div class="container">
+        <?php if (!empty($flashSuccess)): ?>
+            <div class="alert alert-success" style="margin-bottom:16px;"><?= Helper::e($flashSuccess) ?></div>
+        <?php endif; ?>
+        <?php if (!empty($flashError)): ?>
+            <div class="alert alert-error" style="margin-bottom:16px;"><?= Helper::e($flashError) ?></div>
+        <?php endif; ?>
+        <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+            <input type="text" id="courseSearch" class="form-control" placeholder="Search QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
+            <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> active courses</div>
+        </div>
+
+        <?php if (empty($courses)): ?>
+            <div class="card" style="padding:38px; text-align:center;">
+                <h3 style="margin:0 0 8px;">No QuizWiz courses published yet</h3>
+                <p class="muted" style="margin:0;">Admins can add courses from <code>/school/courses</code>.</p>
+            </div>
+        <?php else: ?>
+            <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:22px;">
+                <?php foreach ($courses as $c): ?>
+                    <?php
+                        $cid = (int)$c['id'];
+                        $baseFee = (float)($c['fee'] ?? 0);
+                        $price = Aiverse::effectiveFee($c);
+                        $isEnrolled = in_array($cid, $enrolledIds, true);
+                        $isDeactivated = (($c['status'] ?? '') === 'archived');
+                        $thumb = $c['thumbnail_url'] ?? '';
+                        $isHighlighted = ((int)($_GET['course'] ?? 0) === $cid);
+                    ?>
+                    <div id="course-card-<?= $cid ?>" class="card course-card" data-title="<?= Helper::e(strtolower($c['title'] ?? '')) ?>" style="display:flex; flex-direction:column; overflow:hidden; padding:0; border-radius:16px; transition:transform .18s ease, box-shadow .18s ease;<?= $isHighlighted ? ' border:2px solid #FF7A18; box-shadow:0 12px 28px rgba(255,122,24,0.22);' : ' box-shadow:0 4px 18px rgba(15,23,42,0.06);' ?>">
+                        <?php if ($thumb): ?>
+                            <div onclick="openPosterModal('<?= Helper::e($thumb) ?>', <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>)" title="Click to view full poster" style="position:relative; width:100%; height:200px; background:#FFF8EB; cursor:zoom-in; overflow:hidden; border-bottom:1px solid var(--il-border);">
+                                <img src="<?= Helper::e($thumb) ?>" alt="<?= Helper::e($c['title']) ?>" style="width:100%; height:100%; object-fit:contain; display:block; transition:transform .2s ease;" onmouseover="this.style.transform='scale(1.03)'" onmouseout="this.style.transform='scale(1)'">
+                                <span style="position:absolute; right:8px; bottom:8px; background:rgba(15,23,42,0.72); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px;">🔍 View Poster</span>
+                            </div>
+                        <?php else: ?>
+                            <div style="height:86px; background:linear-gradient(135deg,#FF7A18,#F59E0B); display:flex; align-items:center; justify-content:space-between; padding:0 18px; color:#fff;">
+                                <span style="font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:0.04em;"><?= Helper::e($c['category'] ?? 'QuizWiz') ?></span>
+                                <span style="font-size:26px;">🎯</span>
+                            </div>
+                        <?php endif; ?>
+                        <div style="padding:16px; flex:1; display:flex; flex-direction:column;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px;">
+                                <span class="badge badge-primary"><?= Helper::e($c['duration'] ?? 'Test Series') ?></span>
+                                <?php if ($isEnrolled): ?>
+                                    <span class="badge badge-success">Enrolled ✓</span>
+                                <?php elseif ($isDeactivated): ?>
+                                    <span class="badge" style="background:#FEE2E2; color:#991B1B; font-weight:700;">⛔ Deactivated</span>
+                                <?php elseif (!empty($c['is_starred'])): ?>
+                                    <span class="badge" style="background:#FEF3C7; color:#92400E;">⭐ Featured</span>
+                                <?php endif; ?>
+                            </div>
+                            <h3 style="margin:0 0 6px; font-size:17px;"><?= Helper::e($c['title']) ?></h3>
+                            <?php if (!empty($c['prize_info'])): ?>
+                                <div style="margin-bottom:6px;"><span class="badge" style="background:#ECFDF5; color:#065F46; font-weight:700;">🏆 <?= Helper::e($c['prize_info']) ?></span></div>
+                            <?php endif; ?>
+                            <p class="muted" style="font-size:13px; margin:0 0 12px; flex:1;"><?= Helper::e(mb_strimwidth((string)($c['tagline'] ?: $c['overview'] ?? ''), 0, 105, '...')) ?></p>
+                            <?php if ($user): ?>
+                                <?php
+                                    $slotCounts = Aiverse::slotCountsForCourse($cid);
+                                    $currentSlot = $enrolledSlotMap[$cid] ?? '';
+                                    $currentSlotBase = $currentSlot !== '' ? explode(' (Batch', $currentSlot)[0] : '';
+                                    $defaultSelected = false;
+                                ?>
+                                <?php if (!$isEnrolled): ?>
+                                    <?php
+                                        $fullSlots = [];
+                                        foreach (Aiverse::TIME_SLOTS as $sl) {
+                                            if (($slotCounts[$sl] ?? 0) >= 50) $fullSlots[] = $sl;
+                                        }
+                                    ?>
+                                <?php elseif ($currentSlotBase === ''): ?>
+                                    <form method="post" action="/aiverse/enroll" style="margin-bottom:12px;">
+                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                        <input type="hidden" name="action" value="update_slot">
+                                        <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                        <label class="label" style="font-size:11.5px; font-weight:700; margin-bottom:4px; display:block;">🕒 Select Your Test Time Slot</label>
+                                        <div style="display:flex; gap:6px; align-items:center;">
+                                            <select name="batch_slot" class="form-control" style="font-size:12px; padding:5px 8px; flex:1;">
+                                                <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                                                    <?php $isFull = (($slotCounts[$sl] ?? 0) >= 50); ?>
+                                                    <option value="<?= Helper::e($sl) ?>"<?= $isFull ? ' disabled style="color:#94A3B8; background:#F1F5F9;"' : '' ?>><?= Helper::e($sl) ?><?= $isFull ? ' (Full)' : '' ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn btn-xs btn-primary">Save</button>
+                                        </div>
+                                    </form>
+                                <?php else: ?>
+                                    <div style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; background:#EEF2FF; padding:8px 10px; border-radius:8px;">
+                                        <span style="font-size:12px; font-weight:700; color:#3730A3;">🕒 Slot: <?= Helper::e($currentSlotBase) ?></span>
+                                        <a href="/dashboard" style="font-size:11.5px; font-weight:700; color:#FF7A18; text-decoration:underline;">Request Change →</a>
+                                    </div>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid var(--il-border); padding-top:12px;">
+                                <div style="flex-shrink:0;">
+                                    <?php if ($price > 0): ?>
+                                        <span style="font-size:19px; font-weight:800; color:var(--il-text);">₹<?= number_format($price, 2) ?></span>
+                                        <?php if (!empty($c['apply_gst'])): ?>
+                                            <div class="muted" style="font-size:10.5px;">₹<?= number_format($baseFee, 0) ?> + 18% GST</div>
+                                        <?php endif; ?>
+                                    <?php else: ?>
+                                        <span style="font-size:17px; font-weight:800; color:#16A34A;">FREE</span>
+                                    <?php endif; ?>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:100%;">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openShareModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode($c['prize_info'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)" title="Share course">📤 Share</button>
+                                    <?php if ($isEnrolled): ?>
+                                        <a href="/dashboard" class="btn btn-sm btn-outline-primary" style="white-space:nowrap;">Open Tests →</a>
+                                    <?php elseif ($isDeactivated): ?>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="white-space:nowrap; opacity:0.65; cursor:not-allowed;">🚫 Registrations Closed</button>
+                                    <?php elseif (!$user): ?>
+                                        <a href="/register" class="btn btn-sm btn-primary" style="white-space:nowrap;">Register &amp; Compete →</a>
+                                    <?php elseif ($price <= 0): ?>
+                                        <form id="freeEnrollForm_<?= $cid ?>" method="post" action="/aiverse/enroll" style="margin:0;">
+                                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                            <input type="hidden" name="course_id" value="<?= $cid ?>">
+                                            <input type="hidden" name="batch_slot" value="">
+                                            <button type="button" class="btn btn-sm btn-success" style="white-space:nowrap;"
+                                                onclick="openSlotPickerModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, 'FREE', true, this, <?= htmlspecialchars(json_encode($fullSlots ?? []), ENT_QUOTES, 'UTF-8') ?>)">Enroll Free</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-sm btn-primary" style="white-space:nowrap;"
+                                            onclick="openSlotPickerModal(<?= $cid ?>, <?= htmlspecialchars(json_encode($c['title']), ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars(json_encode('₹' . number_format($price, 2)), ENT_QUOTES, 'UTF-8') ?>, false, this, <?= htmlspecialchars(json_encode($fullSlots ?? []), ENT_QUOTES, 'UTF-8') ?>)">Buy Now</button>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
+
+<?php require \App\Helper::view('quizwiz/_share_modal.php'); ?>
+
+<div id="qwSlotModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.82); z-index:99999; align-items:center; justify-content:center; padding:18px;">
+    <div style="background:#fff; color:#0F172A; border-radius:16px; max-width:460px; width:100%; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.4); z-index:100000;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:17px;">🕒 Select Your Competition Time Slot</h3>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwSlotModal').style.display='none'">✕</button>
+        </div>
+        <div id="qwSlotCourseInfo" style="font-size:13.5px; font-weight:700; color:#FF7A18; margin-bottom:10px;"></div>
+        <div style="background:#FFF7ED; border:1px solid #FED7AA; color:#9A3412; border-radius:10px; padding:10px 12px; font-size:12.5px; line-height:1.45; margin-bottom:14px;">
+            ⚠️ You can <strong>only play during your selected 1-hour slot</strong>. Changing slots after purchase requires Admin approval.
+        </div>
+        <label class="label" style="font-size:12.5px; font-weight:700; display:block; margin-bottom:6px;">Choose Time Slot (6:00 AM – 11:00 PM) *</label>
+        <select id="qwModalSlotSelect" class="form-control" style="width:100%; padding:10px; font-size:13.5px; margin-bottom:14px;">
+            <option value="">— Select your preferred time slot —</option>
+            <?php foreach (Aiverse::TIME_SLOTS as $sl): ?>
+                <option value="<?= Helper::e($sl) ?>"><?= Helper::e($sl) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <div id="qwSlotError" style="display:none; color:#DC2626; font-size:12.5px; font-weight:600; margin-bottom:10px;"></div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('qwSlotModal').style.display='none'">Cancel</button>
+            <button type="button" id="qwSlotConfirmBtn" class="btn btn-sm btn-primary" onclick="confirmSlotAndProceed()">Confirm Slot &amp; Proceed →</button>
+        </div>
+    </div>
+</div>
+
+<div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+    <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); z-index:100000;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #E2E8F0; background:#fff;">
+            <strong id="qwPosterTitle" style="font-size:15px; color:#0F172A;">Course Poster</strong>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwPosterModal').style.display='none'">✕ Close</button>
+        </div>
+        <div style="background:#0F172A; display:flex; align-items:center; justify-content:center; max-height:80vh; overflow:auto; padding:12px;">
+            <img id="qwPosterImg" src="" alt="Poster" style="max-width:100%; max-height:76vh; object-fit:contain; display:block; border-radius:6px;">
+        </div>
+    </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+function openPosterModal(src, title) {
+    const modal = document.getElementById('qwPosterModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    document.getElementById('qwPosterImg').src = src;
+    document.getElementById('qwPosterTitle').textContent = title || 'Course Poster';
+    modal.style.display = 'flex';
+}
+<?php if (!empty($_GET['course'])): ?>
+document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('course-card-<?= (int)$_GET['course'] ?>');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+<?php endif; ?>
+function filterCourses() {
+    const q = (document.getElementById('courseSearch').value || '').toLowerCase().trim();
+    document.querySelectorAll('.course-card').forEach(card => {
+        card.style.display = card.dataset.title.includes(q) ? 'flex' : 'none';
+    });
+}
+let qwPendingPurchase = null;
+function openSlotPickerModal(courseId, title, priceLabel, isFree, triggerBtn, fullSlots) {
+    const modal = document.getElementById('qwSlotModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    qwPendingPurchase = { courseId, isFree, triggerBtn };
+    document.getElementById('qwSlotCourseInfo').textContent = title + ' · ' + priceLabel;
+    const errEl = document.getElementById('qwSlotError');
+    errEl.style.display = 'none';
+    const sel = document.getElementById('qwModalSlotSelect');
+    sel.value = '';
+    const fullSet = new Set(Array.isArray(fullSlots) ? fullSlots : []);
+    Array.from(sel.options).forEach(opt => {
+        if (!opt.value) return;
+        const isFull = fullSet.has(opt.value);
+        opt.disabled = isFull;
+        opt.textContent = opt.value + (isFull ? ' (Full)' : '');
+        opt.style.color = isFull ? '#94A3B8' : '';
+        opt.style.backgroundColor = isFull ? '#F1F5F9' : '';
+    });
+    modal.style.display = 'flex';
+}
+function confirmSlotAndProceed() {
+    if (!qwPendingPurchase) return;
+    const sel = document.getElementById('qwModalSlotSelect');
+    const errEl = document.getElementById('qwSlotError');
+    const chosenSlot = sel.value;
+    if (!chosenSlot) {
+        errEl.textContent = 'Please select a time slot before proceeding.';
+        errEl.style.display = 'block';
+        return;
+    }
+    const { courseId, isFree, triggerBtn } = qwPendingPurchase;
+    document.getElementById('qwSlotModal').style.display = 'none';
+    if (isFree) {
+        const form = document.getElementById('freeEnrollForm_' + courseId);
+        if (form) {
+            form.querySelector('[name=batch_slot]').value = chosenSlot;
+            form.submit();
+        }
+    } else {
+        buyCourse(courseId, triggerBtn, chosenSlot);
+    }
+}
+async function buyCourse(courseId, btn, preselectedSlot) {
+    const chosenSlot = preselectedSlot || '';
+    const orig = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = 'Starting...';
+    try {
+        const res = await fetch('/payment/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ course_id: courseId, batch_slot: chosenSlot })
+        });
+        const order = await res.json();
+        if (!order.success) {
+            alert(order.error || 'Could not start payment.');
+            btn.disabled = false;
+            btn.innerText = orig;
+            return;
+        }
+        const rzp = new Razorpay({
+            key: order.key_id,
+            amount: order.amount,
+            currency: order.currency,
+            name: order.company_name,
+            description: order.description,
+            order_id: order.order_id,
+            prefill: order.prefill,
+            theme: { color: order.theme_color || '#FF7A18' },
+            handler: async function (response) {
+                const vRes = await fetch('/payment/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_signature: response.razorpay_signature,
+                        course_id: courseId,
+                        batch_slot: chosenSlot,
+                        amount: order.amount_inr
+                    })
+                });
+                const vData = await vRes.json();
+                if (vData.success) {
+                    window.location.href = '/dashboard';
+                } else {
+                    alert(vData.error || 'Verification failed');
+                }
+            },
+            modal: {
+                ondismiss: function () { btn.disabled = false; btn.innerText = orig; }
+            }
+        });
+        rzp.open();
+    } catch (e) {
+        alert('Network error starting checkout.');
+        btn.disabled = false;
+        btn.innerText = orig;
+    }
+}
+</script>
+<?php require \App\Helper::view('layouts/footer.php'); ?>

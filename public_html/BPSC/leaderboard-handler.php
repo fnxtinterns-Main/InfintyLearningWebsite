@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bpsc') ? dirname(__DIR__, 2) . '/bpsc' : __DIR__);
 /**
  * Infinity Learning - BPSC TRE 4.0 Leaderboard API Handler
  * Handles real-time candidate merit ranking by District and State
@@ -6,11 +7,11 @@
 
 define('BPSC_PORTAL', true);
 
-require_once __DIR__ . '/config/config.php';
-require_once __DIR__ . '/config/constants.php';
-require_once __DIR__ . '/src/Auth.php';
-require_once __DIR__ . '/src/UserManager.php';
-require_once __DIR__ . '/src/LeaderboardManager.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/config/constants.php';
+require_once BPSC_ROOT . '/src/Auth.php';
+require_once BPSC_ROOT . '/src/UserManager.php';
+require_once BPSC_ROOT . '/src/LeaderboardManager.php';
 
 header('Content-Type: application/json; charset=utf-8');
 

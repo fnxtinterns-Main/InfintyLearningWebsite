@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bpsc') ? dirname(__DIR__, 2) . '/bpsc' : __DIR__);
 /**
  * Infinity Learning - Registration Action Handler Endpoint
  * Processes Candidate & Teacher registrations
@@ -6,10 +7,10 @@
 
 define('BPSC_PORTAL', true);
 
-require_once __DIR__ . '/config/config.php';
-require_once __DIR__ . '/config/constants.php';
-require_once __DIR__ . '/src/UserManager.php';
-require_once __DIR__ . '/src/Auth.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/config/constants.php';
+require_once BPSC_ROOT . '/src/UserManager.php';
+require_once BPSC_ROOT . '/src/Auth.php';
 
 $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) 
     || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')

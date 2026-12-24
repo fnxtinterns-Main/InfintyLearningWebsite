@@ -31,13 +31,13 @@ register_shutdown_function(function () {
     }
 });
 
-// ---- Path to app folder (prefer one level up outside public_html, fallback if inside) ----
-if (is_dir(__DIR__ . '/../infinitylearning')) {
-    define('APP_ROOT', __DIR__ . '/../infinitylearning');
-} elseif (is_dir(__DIR__ . '/infinitylearning')) {
-    define('APP_ROOT', __DIR__ . '/infinitylearning');
+// ---- Path to shared core folder (prefer one level up outside public_html, fallback if inside) ----
+if (is_dir(__DIR__ . '/../shared')) {
+    define('APP_ROOT', __DIR__ . '/../shared');
+} elseif (is_dir(__DIR__ . '/shared')) {
+    define('APP_ROOT', __DIR__ . '/shared');
 } else {
-    define('APP_ROOT', dirname(__DIR__) . '/infinitylearning');
+    define('APP_ROOT', dirname(__DIR__) . '/shared');
 }
 
 if (!file_exists(APP_ROOT . '/config/constants.php') || !file_exists(APP_ROOT . '/src/autoload.php')) {
@@ -317,12 +317,14 @@ if ($host === 'quizwiz.infintylearning.net') {
 }
 
 // ---- Route to view file ----
-if (isset($routes[$uri]) && file_exists(APP_ROOT . $routes[$uri])) {
-    require APP_ROOT . $routes[$uri];
+$routeTarget = isset($routes[$uri]) ? Helper::view(str_replace('/views/', '', $routes[$uri])) : null;
+if ($routeTarget && file_exists($routeTarget)) {
+    require $routeTarget;
 } else {
     http_response_code(404);
-    if (file_exists(APP_ROOT . '/views/404.php')) {
-        require APP_ROOT . '/views/404.php';
+    $notFound = Helper::view('404.php');
+    if (file_exists($notFound)) {
+        require $notFound;
     } else {
         echo '404 Not Found';
     }

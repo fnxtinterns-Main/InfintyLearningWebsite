@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-$appRoot = is_dir(__DIR__ . '/../../infinitylearning')
-    ? __DIR__ . '/../../infinitylearning'
-    : __DIR__ . '/../infinitylearning';
+$appRoot = is_dir(__DIR__ . '/../../shared')
+    ? __DIR__ . '/../../shared'
+    : __DIR__ . '/../shared';
 
 define('APP_ROOT', $appRoot);
 require_once APP_ROOT . '/config/constants.php';

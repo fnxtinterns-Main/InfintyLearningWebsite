@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bpsc') ? dirname(__DIR__, 2) . '/bpsc' : __DIR__);
 /**
  * Infinity Learning - Logout Action Handler Endpoint
  * Destroys session and returns to login gate
@@ -6,8 +7,8 @@
 
 define('BPSC_PORTAL', true);
 
-require_once __DIR__ . '/config/config.php';
-require_once __DIR__ . '/src/Auth.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/src/Auth.php';
 
 Auth::logout();
 

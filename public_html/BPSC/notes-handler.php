@@ -1,4 +1,5 @@
 <?php
+if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bpsc') ? dirname(__DIR__, 2) . '/bpsc' : __DIR__);
 /**
  * Infinity Learning - Study Notes & Handouts Handler
  * SQL-Powered Notes Persistence with upload date & time
@@ -9,10 +10,10 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 define('BPSC_PORTAL', true);
-require_once __DIR__ . '/config/config.php';
-require_once __DIR__ . '/config/constants.php';
-require_once __DIR__ . '/config/database.php';
-require_once __DIR__ . '/src/Auth.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/config/constants.php';
+require_once BPSC_ROOT . '/config/database.php';
+require_once BPSC_ROOT . '/src/Auth.php';
 
 function getStoredNotes(): array {
     $rows = Database::fetchAll("SELECT * FROM notes ORDER BY uploaded_at DESC");

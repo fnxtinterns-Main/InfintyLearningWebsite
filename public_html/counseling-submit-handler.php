@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../infinitylearning/config/constants.php';
-require_once __DIR__ . '/../infinitylearning/src/autoload.php';
+require_once __DIR__ . '/../shared/config/constants.php';
+require_once __DIR__ . '/../shared/src/autoload.php';
 
 use App\{Session, Auth, Counseling, Helper, Validator, Notification, Audit};
 
