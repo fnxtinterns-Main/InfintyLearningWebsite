@@ -100,6 +100,14 @@ final class Certificate
         if (is_file($tplPath)) {
             $pdf->Image($tplPath, 0, 0, $W, $H, 'JPG');
 
+            // Fix baked-in URL spelling under center Infinity Learning logo
+            $pdf->SetFillColor(253, 249, 237);
+            $pdf->Rect(122, 188.2, 53, 5.5, 'F');
+            $pdf->SetTextColor(55, 65, 81);
+            $pdf->SetFont('Helvetica', '', 9);
+            $pdf->SetXY(122, 188.5);
+            $pdf->Cell(53, 4.5, 'infintylearning.net', 0, 0, 'C');
+
             // Replace baked-in event title if a specific competition title is provided
             if (trim($eventTitle) !== '') {
                 $pdf->SetFillColor(254, 250, 238);
