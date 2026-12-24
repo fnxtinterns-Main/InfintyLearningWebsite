@@ -29,7 +29,8 @@ node_modules/
 public_html/uploads/*
 !public_html/uploads/.gitkeep
 !public_html/uploads/default/
-infinitylearning/storage/
+shared/storage/
+shared/logs/
 
 # Composer
 composer.phar
@@ -55,9 +56,9 @@ check_status.php
 test_otp.php
 
 # Database Dumps with Sensitive Customer Data
-infinitylearning/database/*dump*.sql
-infinitylearning/database/u999011396_*.sql
-infinitylearning/database/Main schema.sql
+shared/database/*dump*.sql
+shared/database/u999011396_*.sql
+shared/database/Main schema.sql
 *.sql.gz
 *.sql.bak
 

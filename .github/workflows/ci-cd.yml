@@ -34,50 +34,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup PHP 8.2
+      - name: Setup PHP 8.4
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.4'
           extensions: pdo, pdo_mysql, mbstring, openssl, fileinfo
           tools: composer:v2
 
       - name: Install Composer dependencies
-        working-directory: infinitylearning
+        working-directory: shared
         run: composer install --no-interaction --prefer-dist
 
       - name: PHP Lint
         run: |
-          find infinitylearning/src infinitylearning/views public_html -name "*.php" -print0 | xargs -0 -n1 -P4 php -l
+          find shared/src shared/views aiverse quizwiz bpsc chess futurenxt infinity public_html -name "*.php" -print0 | xargs -0 -n1 -P4 php -l
 
       - name: Dependency vulnerability audit
-        working-directory: infinitylearning
+        working-directory: shared
         run: composer audit
 
       - name: Run Unit & Smoke Tests
-        working-directory: infinitylearning
+        working-directory: shared
         # shortcut: >=80% coverage gate deferred until tests/run.php is migrated to PHPUnit TestCase classes
         run: php tests/run.php
-
-      # - name: Trivy Repo & Secrets Scan
-      #   uses: aquasecurity/trivy-action@0.29.0
-      #   with:
-      #     scan-type: fs
-      #     scan-ref: .
-      #     scanners: vuln,secret,misconfig
-      #     severity: CRITICAL,HIGH
-      #     exit-code: '1'
-
-      # - name: SonarQube Scan
-      #   if: ${{ vars.SONAR_HOST_URL != '' }}
-      #   uses: SonarSource/sonarqube-scan-action@v4
-      #   env:
-      #     SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      #     SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-      #   with:
-      #     args: >
-      #       -Dsonar.projectKey=infinitylearning
-      #       -Dsonar.sources=infinitylearning/src,public_html
-      #       -Dsonar.tests=infinitylearning/tests
 
   # ==========================================================
   # Step 2: Build Once (Commit SHA Tag Only, Never :latest)

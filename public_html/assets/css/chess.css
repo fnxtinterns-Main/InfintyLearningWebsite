@@ -69,6 +69,15 @@
   }
 }
 
+@media (max-width: 600px) {
+  .chess-grid {
+    gap: 16px;
+  }
+  .chess-board-wrap {
+    padding: 10px;
+  }
+}
+
 /* Board Container */
 .chess-board-wrap {
   background: var(--surface-1);

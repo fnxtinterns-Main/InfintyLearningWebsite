@@ -75,8 +75,16 @@ RewriteRule ^ - [END]
 # 4. Route everything else to index.php
 RewriteRule ^ index.php [END]
 
-# 5. Block directory listing
+# 5. Block directory listing & sensitive files
 Options -Indexes
+RewriteRule ^(\.git|\.env|shared/|storage/|database/|composer\.(json|lock)) - [F,L]
+
+# Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
 
 # ------------------------------------------------------------
 # 6. Custom Maintenance Document (503 Service Unavailable)

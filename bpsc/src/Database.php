@@ -25,9 +25,12 @@ class Database {
             if ($driver === 'mysql') {
                 $host = defined('DB_HOST') ? DB_HOST : '127.0.0.1';
                 $port = defined('DB_PORT') ? DB_PORT : '3306';
-                $dbname = defined('DB_NAME') ? DB_NAME : 'u999011396_inflearning';
-                $user = defined('DB_USER') ? DB_USER : 'u999011396_Inflearning';
-                $pass = defined('DB_PASS') ? DB_PASS : 'Infinitylearning@123';
+                $dbname = defined('DB_NAME') ? DB_NAME : '';
+                $user = defined('DB_USER') ? DB_USER : '';
+                $pass = defined('DB_PASS') ? DB_PASS : '';
+                if ($dbname === '' || $user === '' || $pass === '') {
+                    throw new \RuntimeException('BPSC database credentials are not configured in environment.');
+                }
 
                 $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset=utf8mb4";
 
