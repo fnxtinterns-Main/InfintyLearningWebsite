@@ -138,13 +138,14 @@ final class Auth
     {
         self::$cachedUser = $user;
         Session::regenerate();
-        $_SESSION['user_id']   = (int) $user['id'];
-        $_SESSION['role']      = $user['role'];
-        $_SESSION['email']     = $user['email'];
-        $_SESSION['school_id'] = $user['school_id'] ?? null;
-        $_SESSION['status']    = $user['status'] ?? 'active';
-        $_SESSION['logged_in'] = true;
-        $_SESSION['login_at']  = time();
+        $_SESSION['user_id']         = (int) $user['id'];
+        $_SESSION['role']            = $user['role'];
+        $_SESSION['email']           = $user['email'];
+        $_SESSION['school_id']       = $user['school_id'] ?? null;
+        $_SESSION['status']          = $user['status'] ?? 'active';
+        $_SESSION['session_version'] = (int) ($user['session_version'] ?? 1);
+        $_SESSION['logged_in']       = true;
+        $_SESSION['login_at']        = time();
     }
 
     public static function logout(): void
@@ -255,8 +256,40 @@ final class Auth
         if (self::$cachedUser !== null && ((int)(self::$cachedUser['id'] ?? 0) === $uid)) {
             return self::$cachedUser;
         }
-        self::$cachedUser = self::findById($uid);
+        $user = self::findById($uid);
+        if (!$user || in_array($user['status'] ?? '', [STATUS_SUSPENDED, STATUS_REJECTED], true)) {
+            self::logout();
+            return null;
+        }
+        if (array_key_exists('session_version', $user)
+            && isset($_SESSION['session_version'])
+            && (int)$_SESSION['session_version'] !== (int)($user['session_version'] ?? 1)) {
+            self::logout();
+            return null;
+        }
+        // Keep session role/school/status fresh from DB
+        $_SESSION['role']      = $user['role'];
+        $_SESSION['school_id'] = $user['school_id'] ?? null;
+        $_SESSION['status']    = $user['status'] ?? 'active';
+        self::$cachedUser = $user;
         return self::$cachedUser;
+    }
+
+    public static function bumpSessionVersion(int $userId): int
+    {
+        $db = Database::connect();
+        try {
+            $col = $db->query("SHOW COLUMNS FROM users LIKE 'session_version'")->fetch();
+            if (!$col) {
+                $db->exec("ALTER TABLE users ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 1");
+            }
+            $db->prepare("UPDATE users SET session_version = COALESCE(session_version, 1) + 1 WHERE id = ?")->execute([$userId]);
+            $stmt = $db->prepare("SELECT session_version FROM users WHERE id = ? LIMIT 1");
+            $stmt->execute([$userId]);
+            return (int)($stmt->fetchColumn() ?: 1);
+        } catch (\Throwable $e) {
+            return 1;
+        }
     }
 
     public static function id(): ?int
@@ -266,6 +299,10 @@ final class Auth
 
     public static function role(): ?string
     {
+        if (self::check()) {
+            $u = self::user();
+            return $u['role'] ?? null;
+        }
         return $_SESSION['role'] ?? null;
     }
 

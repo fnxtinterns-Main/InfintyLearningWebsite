@@ -4,7 +4,7 @@ if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 2) . '/bp
  * Infinity Learning - BPSC TRE 4.0 Portal
  * Documentation (.pdf) Download Handler
  */
-$filePath = __DIR__ . '/BPSC_TRE_PORTAL_DOCUMENTATION.pdf';
+$filePath = BPSC_ROOT . '/BPSC_TRE_PORTAL_DOCUMENTATION.pdf';
 
 if (!file_exists($filePath)) {
     http_response_code(404);

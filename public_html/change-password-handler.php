@@ -79,7 +79,8 @@ try {
     $db->prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?")
        ->execute([$newHash, $newSalt, (int)$me['id']]);
 
-    // Kill any other sessions (if you track them)
+    // Invalidate all other active sessions for this user via session_version
+    $_SESSION['session_version'] = Auth::bumpSessionVersion((int)$me['id']);
     $db->prepare("DELETE FROM sessions WHERE user_id = ?")->execute([(int)$me['id']]);
 
     // Regenerate our own session id to invalidate any prior cookies

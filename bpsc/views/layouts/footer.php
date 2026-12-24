@@ -5061,10 +5061,7 @@ $phpStoredQuestionBankJson = json_encode($sqlQuestionBank, JSON_UNESCAPED_UNICOD
         body: new URLSearchParams({
           action: 'record_test',
           paper_id: cbtActivePaper ? cbtActivePaper.id : 'QP_TEST',
-          paper_title: cbtActivePaper ? cbtActivePaper.title : 'BPSC CBT Test',
-          score: finalCalculatedScore,
-          total_marks: maxPossibleMarks,
-          accuracy: testRecord.accuracy
+          answers: JSON.stringify(cbtUserAnswers || {})
         })
       })
       .then(res => res.json())

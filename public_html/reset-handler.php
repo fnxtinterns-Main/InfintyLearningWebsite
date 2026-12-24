@@ -51,6 +51,7 @@ try {
     $db->prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?")->execute([$newHash, $newSalt, $user['id']]);
     $db->prepare("UPDATE password_resets SET consumed_at = NOW() WHERE id = ?")->execute([$row['id']]);
     $db->commit();
+    Auth::bumpSessionVersion((int)$user['id']);
     Audit::log('password.reset_completed', 'user', (int)$user['id']);
     Session::flash('success','Password updated. Please log in.');
     Helper::redirect('/login');

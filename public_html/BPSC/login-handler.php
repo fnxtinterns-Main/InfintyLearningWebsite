@@ -61,7 +61,30 @@ if (empty($identifier) || empty($password)) {
 }
 
 // Perform authentication attempt
+$ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+$rlFile = sys_get_temp_dir() . '/bpsc_rl_' . hash('sha256', $ip) . '.json';
+$now = time();
+$rl = is_file($rlFile) ? (json_decode((string)@file_get_contents($rlFile), true) ?: []) : [];
+$rl = array_values(array_filter($rl, fn($ts) => is_int($ts) && $ts > ($now - 900)));
+if (count($rl) >= 10) {
+    $msg = 'Too many login attempts. Please wait 15 minutes and try again.';
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => $msg]);
+    } else {
+        header('Location: index.php?error=' . urlencode($msg));
+    }
+    exit;
+}
+
 $result = Auth::attempt($identifier, $password, $role, $rememberMe);
+if ($result['success']) {
+    @unlink($rlFile);
+} else {
+    $rl[] = $now;
+    @file_put_contents($rlFile, json_encode($rl), LOCK_EX);
+}
 
 if (!$isAjax) {
     if ($result['success']) {

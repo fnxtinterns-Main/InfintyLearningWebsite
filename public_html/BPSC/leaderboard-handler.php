@@ -33,11 +33,62 @@ if ($method === 'POST') {
             exit;
         }
 
-        $paperId = trim($_POST['paper_id'] ?? 'QP_TEST');
-        $paperTitle = trim($_POST['paper_title'] ?? 'BPSC CBT Assessment');
-        $totalMarks = max(1.0, min(150.0, (float)($_POST['total_marks'] ?? 150.0)));
-        $score = max(0.0, min($totalMarks, (float)($_POST['score'] ?? 0.0)));
-        $accuracy = max(0.0, min(100.0, (float)($_POST['accuracy'] ?? round(($score / $totalMarks) * 100, 1))));
+        $paperId = trim($_POST['paper_id'] ?? '');
+        $answersRaw = $_POST['answers'] ?? '';
+        $answers = is_string($answersRaw) ? json_decode($answersRaw, true) : (is_array($answersRaw) ? $answersRaw : null);
+
+        if ($paperId === '' || !is_array($answers)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Valid paper_id and answers are required.']);
+            exit;
+        }
+
+        // Grade strictly on the server from the stored question paper
+        $paper = Database::fetchOne("SELECT id, title, questions, total_marks, penalty FROM question_papers WHERE id = :id LIMIT 1", [':id' => $paperId]);
+        if (!$paper) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Question paper not found.']);
+            exit;
+        }
+
+        $questions = !empty($paper['questions']) && is_string($paper['questions'])
+            ? (json_decode($paper['questions'], true) ?: [])
+            : [];
+        $defaultPenalty = abs((float)($paper['penalty'] ?? 0.33));
+        $netScore = 0.0;
+        $computedTotal = 0.0;
+
+        foreach ($questions as $q) {
+            $qId = (string)($q['id'] ?? '');
+            $posMarks = (float)($q['posMarks'] ?? $q['marks'] ?? 1.0);
+            $negMarks = isset($q['negMarks']) ? abs((float)$q['negMarks']) : (isset($q['penalty']) ? abs((float)$q['penalty']) : $defaultPenalty);
+            $computedTotal += $posMarks;
+
+            if ($qId === '' || !array_key_exists($qId, $answers) || $answers[$qId] === null || $answers[$qId] === '') {
+                continue;
+            }
+            $userChoice = (int)$answers[$qId];
+            $correctIdx = -1;
+            foreach (($q['options'] ?? []) as $oIdx => $opt) {
+                if (is_array($opt) && (!empty($opt['isCorrect']) || !empty($opt['correct']) || !empty($opt['is_correct']))) {
+                    $correctIdx = (int)$oIdx;
+                    break;
+                }
+            }
+            if ($correctIdx === -1) {
+                $correctIdx = (int)($q['ans'] ?? $q['correctAnswer'] ?? 0);
+            }
+            if ($userChoice === $correctIdx) {
+                $netScore += $posMarks;
+            } else {
+                $netScore -= $negMarks;
+            }
+        }
+
+        $totalMarks = $computedTotal > 0 ? $computedTotal : max(1.0, (float)($paper['total_marks'] ?? 150.0));
+        $score = round(max(0.0, min($totalMarks, $netScore)), 2);
+        $accuracy = $totalMarks > 0 ? round(($score / $totalMarks) * 100, 1) : 0.0;
+        $paperTitle = (string)($paper['title'] ?? 'BPSC CBT Assessment');
 
         $res = LeaderboardManager::recordTest($currentUserId, $paperId, $paperTitle, $score, $totalMarks, $accuracy);
 
@@ -73,4 +124,3 @@ echo json_encode([
     'data' => $data
 ]);
 exit;
-

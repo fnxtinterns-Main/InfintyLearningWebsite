@@ -201,12 +201,9 @@ require __DIR__ . '/../layouts/header.php';
                             $maskAadhar = !empty($realAadhar) ? '•••• •••• ' . substr($realAadhar, -4) : 'Not provided';
                             ?>
                             <div class="fnx-mask-wrap">
-                                <strong id="empAadharMask" data-mask="<?= htmlspecialchars($maskAadhar) ?>" data-real="<?= htmlspecialchars($realAadhar ?: 'Not provided') ?>" data-masked="1" style="color:#111827; font-family:monospace;">
+                                <strong id="empAadharMask" style="color:#111827; font-family:monospace;">
                                     <?= htmlspecialchars($maskAadhar) ?>
                                 </strong>
-                                <?php if (!empty($realAadhar)): ?>
-                                    <button type="button" class="fnx-eye-btn" onclick="fnxToggleMask('empAadharMask', this)" title="Show Aadhaar">👁️</button>
-                                <?php endif; ?>
                             </div>
                             <?php if (!empty($employee['aadhar_doc_path'])): ?>
                                 <div style="margin-top:2px;"><a href="<?= htmlspecialchars($employee['aadhar_doc_path']) ?>" target="_blank" style="color:var(--fnx-orange); font-size:12px; font-weight:700;">View Document ↗</a></div>
@@ -222,12 +219,9 @@ require __DIR__ . '/../layouts/header.php';
                             $maskPan = !empty($realPan) ? '••••••' . substr($realPan, -4) : 'Not provided';
                             ?>
                             <div class="fnx-mask-wrap">
-                                <strong id="empPanMask" data-mask="<?= htmlspecialchars($maskPan) ?>" data-real="<?= htmlspecialchars($realPan ?: 'Not provided') ?>" data-masked="1" style="color:#111827; font-family:monospace;">
+                                <strong id="empPanMask" style="color:#111827; font-family:monospace;">
                                     <?= htmlspecialchars($maskPan) ?>
                                 </strong>
-                                <?php if (!empty($realPan)): ?>
-                                    <button type="button" class="fnx-eye-btn" onclick="fnxToggleMask('empPanMask', this)" title="Show PAN">👁️</button>
-                                <?php endif; ?>
                             </div>
                             <?php if (!empty($employee['pan_doc_path'])): ?>
                                 <div style="margin-top:2px;"><a href="<?= htmlspecialchars($employee['pan_doc_path']) ?>" target="_blank" style="color:var(--fnx-orange); font-size:12px; font-weight:700;">View Document ↗</a></div>
@@ -279,12 +273,9 @@ require __DIR__ . '/../layouts/header.php';
                         $maskEmpAcc = !empty($realEmpAcc) ? '••••••••' . substr($realEmpAcc, -4) : '—';
                         ?>
                         <div class="fnx-mask-wrap">
-                            <strong id="empAccMask" data-mask="<?= htmlspecialchars($maskEmpAcc) ?>" data-real="<?= htmlspecialchars($realEmpAcc ?: '—') ?>" data-masked="1" style="font-family:monospace; color:#111827; font-size:13.5px;">
+                            <strong id="empAccMask" style="font-family:monospace; color:#111827; font-size:13.5px;">
                                 <?= htmlspecialchars($maskEmpAcc) ?>
                             </strong>
-                            <?php if (!empty($realEmpAcc)): ?>
-                                <button type="button" class="fnx-eye-btn" onclick="fnxToggleMask('empAccMask', this)" title="Show account number">👁️</button>
-                            <?php endif; ?>
                         </div>
                     </div>
                     <div style="display:flex; justify-content:space-between; padding-bottom:8px; border-bottom:1px solid var(--fnx-border);">
@@ -302,12 +293,9 @@ require __DIR__ . '/../layouts/header.php';
                         $maskEmpUpi = !empty($realEmpUpi) ? '••••' . substr($realEmpUpi, -6) : '—';
                         ?>
                         <div class="fnx-mask-wrap">
-                            <strong id="empUpiMask" data-mask="<?= htmlspecialchars($maskEmpUpi) ?>" data-real="<?= htmlspecialchars($realEmpUpi ?: '—') ?>" data-masked="1" style="font-family:monospace; color:#111827;">
+                            <strong id="empUpiMask" style="font-family:monospace; color:#111827;">
                                 <?= htmlspecialchars($maskEmpUpi) ?>
                             </strong>
-                            <?php if (!empty($realEmpUpi)): ?>
-                                <button type="button" class="fnx-eye-btn" onclick="fnxToggleMask('empUpiMask', this)" title="Show UPI ID">👁️</button>
-                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

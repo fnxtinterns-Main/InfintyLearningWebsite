@@ -45,7 +45,14 @@ if (!$studentUserId) {
 if (!$studentUserId && in_array($currentUser['role'] ?? '', ['admin', 'school', 'teacher'], true)) {
     try {
         $db = Database::connect();
-        $firstSt = $db->query("SELECT user_id FROM students ORDER BY id ASC LIMIT 1")->fetchColumn();
+        $mySchoolId = !empty($currentUser['school_id']) ? (int)$currentUser['school_id'] : 0;
+        if ($mySchoolId > 0) {
+            $stmtFirst = $db->prepare("SELECT s.user_id FROM students s JOIN users u ON u.id = s.user_id WHERE u.school_id = ? ORDER BY s.id ASC LIMIT 1");
+            $stmtFirst->execute([$mySchoolId]);
+            $firstSt = $stmtFirst->fetchColumn();
+        } else {
+            $firstSt = $db->query("SELECT user_id FROM students ORDER BY id ASC LIMIT 1")->fetchColumn();
+        }
         if ($firstSt) {
             $studentUserId = (int)$firstSt;
         }

@@ -8,38 +8,52 @@ if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bp
 
 define('BPSC_PORTAL', true);
 
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../config/constants.php';
-require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../src/Database.php';
-require_once __DIR__ . '/../src/UserManager.php';
-require_once __DIR__ . '/../src/Auth.php';
+require_once BPSC_ROOT . '/config/config.php';
+require_once BPSC_ROOT . '/config/constants.php';
+require_once BPSC_ROOT . '/config/database.php';
+require_once BPSC_ROOT . '/src/Database.php';
+require_once BPSC_ROOT . '/src/UserManager.php';
+require_once BPSC_ROOT . '/src/Auth.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (empty($_SESSION['bpsc_admin_csrf'])) {
+    $_SESSION['bpsc_admin_csrf'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['bpsc_admin_csrf'];
+
+$currentUser = Auth::user();
+$isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
 
 $message = '';
 $messageType = '';
-
-// Default requested credentials
-$targetEmail = 'fnxt.admin@gmail.com';
-$targetPassword = 'qweqweqwe1';
-$targetName = 'Master Administrator';
-$targetPhone = '+919876543211';
 
 // Handle Form Submissions
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($requestMethod === 'POST') {
     $action = $_POST['action'] ?? '';
+    $postedCsrf = (string)($_POST['csrf'] ?? '');
 
-    // 1. ACTION: Create or Reset Master Admin Account
-    if ($action === 'create_admin') {
-        $adminName = trim($_POST['name'] ?? $targetName);
-        $adminEmail = trim(strtolower($_POST['email'] ?? $targetEmail));
-        $adminPhone = trim($_POST['phone'] ?? $targetPhone);
-        $adminPassword = $_POST['password'] ?? $targetPassword;
-
-        if (empty($adminEmail) || empty($adminPassword)) {
-            $message = 'Email and password are required.';
+    if ($postedCsrf === '' || !hash_equals($csrfToken, $postedCsrf)) {
+        http_response_code(403);
+        $message = 'Invalid security token. Please refresh and try again.';
+        $messageType = 'error';
+    } elseif ($action === 'create_admin') {
+        if (!$isLoggedInAdmin) {
+            http_response_code(403);
+            $message = 'Administrator authentication required to provision admin accounts.';
             $messageType = 'error';
         } else {
+            $adminName = trim($_POST['name'] ?? '');
+            $adminEmail = trim(strtolower($_POST['email'] ?? ''));
+            $adminPhone = trim($_POST['phone'] ?? '');
+            $adminPassword = $_POST['password'] ?? '';
+
+            if (empty($adminName) || empty($adminEmail) || empty($adminPassword)) {
+                $message = 'Name, email, and password are required.';
+                $messageType = 'error';
+            } else {
             try {
                 $existing = Database::fetchOne("SELECT id FROM users WHERE LOWER(email) = :email", [':email' => $adminEmail]);
                 $hash = password_hash($adminPassword, PASSWORD_BCRYPT);
@@ -85,10 +99,8 @@ if ($requestMethod === 'POST') {
                 $messageType = 'error';
             }
         }
-    }
-
-    // 2. ACTION: Direct Login
-    if ($action === 'login_admin') {
+        }
+    } elseif ($action === 'login_admin') {
         $loginEmail = trim($_POST['email'] ?? '');
         $loginPassword = $_POST['password'] ?? '';
 
@@ -103,16 +115,15 @@ if ($requestMethod === 'POST') {
     }
 }
 
-// Fetch existing admin accounts
+// Only load admin directory for authenticated administrators
 $adminUsers = [];
-try {
-    $adminUsers = Database::fetchAll("SELECT id, name, email, phone, status, created_at FROM users WHERE role = 'admin' ORDER BY created_at ASC");
-} catch (Exception $e) {
-    // Database connection fallback
+if ($isLoggedInAdmin) {
+    try {
+        $adminUsers = Database::fetchAll("SELECT id, name, email, phone, status, created_at FROM users WHERE role = 'admin' ORDER BY created_at ASC");
+    } catch (Exception $e) {
+        // Database connection fallback
+    }
 }
-
-$currentUser = Auth::user();
-$isLoggedInAdmin = ($currentUser && ($currentUser['role'] ?? '') === 'admin');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -234,13 +245,13 @@ endif; ?>
 
           <form method="POST" action="" class="space-y-4">
             <input type="hidden" name="action" value="create_admin">
+            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($csrfToken); ?>">
 
             <div>
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Full Name
               </label>
-              <input type="text" name="name" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetName); ?>" required
+              <input type="text" name="name" value="" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange">
             </div>
 
@@ -248,8 +259,7 @@ echo htmlspecialchars($targetName); ?>" required
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Login ID / Email <span class="text-brand-orange">*</span>
               </label>
-              <input type="email" name="email" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetEmail); ?>" required
+              <input type="email" name="email" value="" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange font-mono">
             </div>
 
@@ -257,8 +267,7 @@ echo htmlspecialchars($targetEmail); ?>" required
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Phone Number
               </label>
-              <input type="text" name="phone" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetPhone); ?>"
+              <input type="text" name="phone" value=""
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange">
             </div>
 
@@ -266,8 +275,7 @@ echo htmlspecialchars($targetPhone); ?>"
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Password <span class="text-brand-orange">*</span>
               </label>
-              <input type="text" name="password" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetPassword); ?>" required
+              <input type="password" name="password" value="" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange font-mono">
             </div>
 
@@ -296,13 +304,13 @@ echo htmlspecialchars($targetPassword); ?>" required
 
           <form method="POST" action="" class="space-y-4">
             <input type="hidden" name="action" value="login_admin">
+            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars($csrfToken); ?>">
 
             <div>
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Admin Email
               </label>
-              <input type="email" name="email" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetEmail); ?>" required
+              <input type="email" name="email" value="" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 font-mono">
             </div>
 
@@ -310,8 +318,7 @@ echo htmlspecialchars($targetEmail); ?>" required
               <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                 Password
               </label>
-              <input type="password" name="password" value="<?php if (!defined('BPSC_ROOT')) define('BPSC_ROOT', is_dir(dirname(__DIR__, 3) . '/bpsc') ? dirname(__DIR__, 3) . '/bpsc' : dirname(__DIR__));
-echo htmlspecialchars($targetPassword); ?>" required
+              <input type="password" name="password" value="" required
                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 font-mono">
             </div>
 

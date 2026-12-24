@@ -58,9 +58,15 @@ if ($action === 'login') {
     $identity   = trim((string)($_POST['identity'] ?? $_POST['login_identifier'] ?? ''));
     $password   = trim((string)($_POST['password'] ?? ''));
     $rememberMe = !isset($_POST['remember_me']) ? false : !empty($_POST['remember_me']);
+    $ip         = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+
+    if (!\App\RateLimiter::hit('ip:' . $ip, 'fnx_login', 10, 900)) {
+        sendResponse(false, 'Too many login attempts. Please wait 15 minutes and try again.');
+    }
 
     $res = Auth::login($identity, $password, $rememberMe);
     if ($res['success']) {
+        \App\RateLimiter::clear('ip:' . $ip, 'fnx_login');
         $dest = $_SESSION['fnx_redirect_after_login'] ?? '/futurenxt/dashboard';
         unset($_SESSION['fnx_redirect_after_login']);
         if ($isAjax) {
