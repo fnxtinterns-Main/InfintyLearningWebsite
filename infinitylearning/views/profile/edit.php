@@ -69,10 +69,17 @@ require VIEW_PATH . '/layouts/header.php';
                 <h1><?= Helper::e($profile['full_name'] ?? ($school['name'] ?? 'Your Profile')) ?></h1>
                 <p class="muted"><?= Helper::e($user['email']) ?> · <span class="badge badge-brand"><?= Helper::e(ucfirst($role)) ?></span></p>
                 <?php if ($role === 'student'): ?>
+                    <?php
+                        $isQwProfile = !empty($isQuizWizSite) || \App\School::isQuizWiz((int)($user['school_id'] ?? 0));
+                    ?>
                     <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-                        <a href="/student/doubts" class="btn btn-primary btn-sm" style="font-weight:700;">💬 Student Doubt Portal</a>
-                        <a href="/student?id=<?= (int)$user['id'] ?>" class="btn btn-secondary btn-sm">👀 View Full Profile</a>
-                        <a href="/parent-pass?student_id=<?= (int)$user['id'] ?>" class="btn btn-outline-primary btn-sm">📱 Parent Progress Pass</a>
+                        <?php if ($isQwProfile): ?>
+                            <a href="/student/performance" class="btn btn-primary btn-sm" style="font-weight:700;">📊 Performance Report &amp; Badges</a>
+                        <?php else: ?>
+                            <a href="/student/doubts" class="btn btn-primary btn-sm" style="font-weight:700;">💬 Student Doubt Portal</a>
+                            <a href="/student?id=<?= (int)$user['id'] ?>" class="btn btn-secondary btn-sm">👀 View Full Profile</a>
+                            <a href="/parent-pass?student_id=<?= (int)$user['id'] ?>" class="btn btn-outline-primary btn-sm">📱 Parent Progress Pass</a>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
