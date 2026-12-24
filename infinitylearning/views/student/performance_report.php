@@ -110,9 +110,13 @@ $equippedBadge   = $seasonBadgeInfo['equipped'];
 $rankedCerts = [];
 if ($isStaff) {
     try {
-        $rcStmt = $db->prepare("SELECT id, title, certificate_type, metadata FROM certificates WHERE student_user_id = ? AND certificate_type != 'participant' ORDER BY issued_at DESC");
+        $rcStmt = $db->prepare("SELECT id, title, certificate_type, metadata FROM certificates WHERE student_user_id = ? ORDER BY issued_at DESC");
         $rcStmt->execute([$studentId]);
-        $rankedCerts = $rcStmt->fetchAll();
+        $rankedCerts = array_values(array_filter($rcStmt->fetchAll(), static function ($rc) {
+            if (($rc['certificate_type'] ?? 'participant') !== 'participant') return true;
+            $m = json_decode((string)($rc['metadata'] ?? '{}'), true) ?: [];
+            return !empty($m['rank']) && $m['rank'] !== 'Participant';
+        }));
     } catch (\Throwable $e) {}
 }
 

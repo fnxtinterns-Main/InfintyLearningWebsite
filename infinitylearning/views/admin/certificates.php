@@ -16,13 +16,22 @@ $q    = trim($_GET['q'] ?? '');
 
 $certs = Certificate::listForAdmin($scopeSchoolId, $type ?: null, $q ?: null, 300);
 if ($isQuizWizCerts) {
-    $certs = array_values(array_filter($certs, static fn($c) => ($c['certificate_type'] ?? 'participant') !== 'participant'));
+    $certs = array_values(array_filter($certs, static function ($c) {
+        if (($c['certificate_type'] ?? 'participant') !== 'participant') return true;
+        $m = json_decode((string)($c['metadata'] ?? '{}'), true) ?: [];
+        return !empty($m['rank']) && $m['rank'] !== 'Participant';
+    }));
 }
 
-$counts = ['total' => count($certs), 'winner' => 0, 'runner_up' => 0, 'participant' => 0];
+$counts = ['total' => count($certs), 'winner' => 0, 'runner_up' => 0, 'third' => 0, 'participant' => 0];
 foreach ($certs as $c) {
     $t = $c['certificate_type'] ?? 'participant';
-    if (isset($counts[$t])) $counts[$t]++;
+    $m = json_decode((string)($c['metadata'] ?? '{}'), true) ?: [];
+    if ($t === 'participant' && !empty($m['rank']) && $m['rank'] !== 'Participant') {
+        $counts['third']++;
+    } elseif (isset($counts[$t])) {
+        $counts[$t]++;
+    }
 }
 
 $pageTitle = 'Certificates — ' . ($isSuper ? 'Admin' : 'School Admin');
@@ -47,11 +56,13 @@ require VIEW_PATH . '/layouts/header.php';
             </div>
         </div>
 
-        <div class="grid grid-<?= $isQuizWizCerts ? '3' : '4' ?> mt-3">
+        <div class="grid grid-4 mt-3">
             <div class="stat"><span class="ico">📜</span><span class="n"><?= (int)$counts['total'] ?></span><span class="l">Total<?= $isQuizWizCerts ? ' Ranked' : '' ?></span></div>
-            <div class="stat" style="border-left:4px solid #16A34A"><span class="ico">🏆</span><span class="n"><?= (int)$counts['winner'] ?></span><span class="l">Winner</span></div>
-            <div class="stat" style="border-left:4px solid #2563EB"><span class="ico">🥈</span><span class="n"><?= (int)$counts['runner_up'] ?></span><span class="l">Runner-up</span></div>
-            <?php if (!$isQuizWizCerts): ?>
+            <div class="stat" style="border-left:4px solid #16A34A"><span class="ico">🏆</span><span class="n"><?= (int)$counts['winner'] ?></span><span class="l">1st Place</span></div>
+            <div class="stat" style="border-left:4px solid #2563EB"><span class="ico">🥈</span><span class="n"><?= (int)$counts['runner_up'] ?></span><span class="l">2nd Place</span></div>
+            <?php if ($isQuizWizCerts): ?>
+                <div class="stat" style="border-left:4px solid #D97706"><span class="ico">🥉</span><span class="n"><?= (int)$counts['third'] ?></span><span class="l">3rd Place</span></div>
+            <?php else: ?>
                 <div class="stat" style="border-left:4px solid #FF7A18"><span class="ico">🎓</span><span class="n"><?= (int)$counts['participant'] ?></span><span class="l">Participation</span></div>
             <?php endif; ?>
         </div>
@@ -128,7 +139,13 @@ require VIEW_PATH . '/layouts/header.php';
                                     <div class="muted" style="font-size:.78rem">🏅 <?= Helper::e($meta2['rank']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><span class="badge badge-<?= $meta['badge'] ?>"><?= $meta['label'] ?></span></td>
+                            <td>
+                                <?php if (!empty($meta2['rank']) && $meta2['rank'] !== 'Participant'): ?>
+                                    <span class="badge badge-<?= $meta['badge'] === 'muted' ? 'warning' : $meta['badge'] ?>"><?= Helper::e($meta2['rank']) ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-<?= $meta['badge'] ?>"><?= $meta['label'] ?></span>
+                                <?php endif; ?>
+                            </td>
                             <td><?= date('d M Y', strtotime($c['issued_at'])) ?></td>
                             <td>
                                 <a class="btn btn-ghost btn-sm" href="/cert-download.php?id=<?= (int)$c['id'] ?>">
