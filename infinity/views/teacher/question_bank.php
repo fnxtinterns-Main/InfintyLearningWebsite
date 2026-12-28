@@ -15,6 +15,11 @@ $isMathAI = \App\School::isMathAI($schoolId);
 $db = Database::connect();
 if ($isMathAI) {
     $subjects = $db->query("SELECT * FROM subjects WHERE LOWER(name) LIKE '%math%' ORDER BY id ASC")->fetchAll();
+} elseif ($isQuizWiz) {
+    $subjects = $db->query("SELECT * FROM subjects WHERE LOWER(name) LIKE '%quiz%' OR LOWER(name) LIKE '%general knowledge%' ORDER BY id ASC")->fetchAll();
+    if (empty($subjects)) {
+        $subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
+    }
 } else {
     $subjects = $db->query("SELECT * FROM subjects ORDER BY name ASC")->fetchAll();
 }
@@ -338,8 +343,8 @@ html[data-theme="light"] .kicker,
 </div>
 
 <!-- MODAL TO ADD NEW QUESTION (WITH IMAGE UPLOAD & AI OCR EXTRACTOR) -->
-<div id="newQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:20px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
-    <div class="card" style="background:var(--surface-1); color:var(--il-text); border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; max-height:90vh; overflow-y:auto; margin:auto; padding:26px 30px; box-shadow:0 24px 60px rgba(0,0,0,0.4); overscroll-behavior:contain;">
+<div id="newQuestionModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:99999; align-items:flex-start; justify-content:center; padding:80px 16px 24px; overflow-y:auto; overscroll-behavior:contain; backdrop-filter:blur(6px);">
+    <div class="card" style="background:var(--surface-1); color:var(--il-text); border:1px solid var(--il-border); border-radius:18px; max-width:760px; width:100%; max-height:calc(100vh - 104px); overflow-y:auto; margin:0 auto; padding:26px 30px; box-shadow:0 24px 60px rgba(0,0,0,0.4); overscroll-behavior:contain;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid var(--il-border); padding-bottom:14px;">
             <div>
                 <h3 style="margin:0; font-size:20px; color:var(--il-text);">➕ Add Question to Bank</h3>
@@ -397,8 +402,17 @@ html[data-theme="light"] .kicker,
                     </select>
                 </div>
                 <div>
-                    <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Grade</label>
-                    <input type="text" name="class_level" id="modalClassLevel" class="form-control" placeholder="e.g. Class X, Grade 8" style="width:100%;">
+                    <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);"><?= $isQuizWiz ? 'Competition Group' : 'Target Class / Grade' ?></label>
+                    <?php if ($isQuizWiz): ?>
+                        <select name="class_level" id="modalClassLevel" class="form-control" style="width:100%;">
+                            <option value="Universal">Universal (All Groups)</option>
+                            <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
+                            <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
+                            <option value="Group C (Teachers)">Group C – Teachers</option>
+                        </select>
+                    <?php else: ?>
+                        <input type="text" name="class_level" id="modalClassLevel" class="form-control" placeholder="e.g. Class X, Grade 8" style="width:100%;">
+                    <?php endif; ?>
                 </div>
             </div>
 
