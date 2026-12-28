@@ -49,8 +49,8 @@ final class Notice
             $id = (int)$db->lastInsertId();
             Audit::log('create_notice', 'notice', $id, "Published {$category} notice: '{$title}'", $authorId);
 
-            // Optionally send email notification if checkbox is ticked
-            if (!empty($data['send_email_notification'])) {
+            // Optionally send email notification if checkbox is ticked (unless caller defers after fastcgi_finish_request)
+            if (!empty($data['send_email_notification']) && empty($data['defer_email'])) {
                 EmailNotifier::broadcastNotice($id);
             }
 

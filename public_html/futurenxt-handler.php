@@ -630,8 +630,30 @@ if ($action === 'create_notice') {
         sendResponse(false, 'Permission denied: Only Admin, CEO, and CTO can broadcast company notices.');
     }
 
-    $res = Notice::create($_POST, $currentId);
+    $sendEmails = !empty($_POST['send_email_notification']);
+    $canDefer = $sendEmails && !$isAjax && function_exists('fastcgi_finish_request');
+    $res = Notice::create(array_merge($_POST, ['defer_email' => $canDefer]), $currentId);
+
     if ($res['success']) {
+        if ($canDefer) {
+            $msg = 'Notice published and broadcasted successfully!';
+            $_SESSION['fnx_success'] = $msg;
+            $redirect = (string)($_POST['redirect_url'] ?? $_SERVER['HTTP_REFERER'] ?? '/futurenxt/notices');
+            if (!str_starts_with($redirect, '/') || str_starts_with($redirect, '//')) {
+                $redirect = '/futurenxt/notices';
+            }
+            $delimiter = str_contains($redirect, '?') ? '&' : '?';
+            header('Location: ' . $redirect . $delimiter . 'success=' . urlencode($msg));
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+            @flush();
+            fastcgi_finish_request();
+            @ignore_user_abort(true);
+            @set_time_limit(180);
+            \App\FutureNxt\EmailNotifier::broadcastNotice((int)$res['id']);
+            exit;
+        }
         sendResponse(true, 'Notice published and broadcasted successfully!');
     } else {
         sendResponse(false, $res['error']);
