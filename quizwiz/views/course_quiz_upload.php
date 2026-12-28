@@ -23,9 +23,12 @@ $schoolId  = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 AcademicAssessment::ensureTable();
 $db = Database::connect();
 
-// GET: return existing folders & quizzes for a course
+// GET: return existing folders & quizzes for a course (or redirect browser visits to /school/courses)
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $courseId = (int)($_GET['course_id'] ?? 0);
+    if ($courseId <= 0 && !str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+        \App\Helper::redirect('/school/courses');
+    }
     if ($courseId <= 0) {
         echo json_encode(['success' => true, 'folders' => [], 'quizzes' => []]);
         exit;
@@ -52,6 +55,7 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 
 $courseId     = (int)($_POST['course_id'] ?? 0);
 $folderName   = trim((string)($_POST['folder_name'] ?? 'General')) ?: 'General';
+$classLevel   = trim((string)($_POST['class_level'] ?? 'Universal')) ?: 'Universal';
 $durationMin  = max(0, (int)($_POST['duration_minutes'] ?? 30));
 $perQSec      = max(0, (int)($_POST['per_question_seconds'] ?? 0));
 $subjectId    = max(1, (int)($_POST['subject_id'] ?? 1));
@@ -105,7 +109,7 @@ try {
             $totalMarks += $marks;
             $qId = QuestionBank::create([
                 'subject_id'     => $subjectId,
-                'class_level'    => 'Universal',
+                'class_level'    => $classLevel,
                 'question_text'  => $q['question_text'],
                 'question_type'  => $q['question_type'] ?? 'mcq',
                 'options'        => $q['options'] ?? [],
@@ -139,7 +143,7 @@ try {
             'course_id'            => $courseId,
             'folder_name'          => $folderName,
             'subject_id'           => $subjectId,
-            'class_level'          => 'Universal',
+            'class_level'          => $classLevel,
             'title'                => $quizTitle,
             'assessment_type'      => 'quizwiz',
             'total_marks'          => $totalMarks,

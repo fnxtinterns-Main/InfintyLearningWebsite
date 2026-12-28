@@ -657,9 +657,14 @@ html[data-theme="light"] .kicker,
             <div style="flex:1; overflow-y:auto; padding:22px 26px; overscroll-behavior:contain;">
                 <?php if ($isQuizWiz): ?>
                     <input type="hidden" id="qwSubject" value="<?= (int)($subjects[0]['id'] ?? 1) ?>">
-                    <input type="hidden" id="qwClassLevel" value="Universal">
-                    <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; font-weight:600; color:#1E40AF;">
-                        🌐 Universal Quiz Mode — Questions uploaded here are available across all QuizWiz tests and quizzes.
+                    <div style="margin-bottom:14px;">
+                        <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Competition Group *</label>
+                        <select id="qwClassLevel" class="form-control" required style="width:100%;">
+                            <option value="Universal" selected>🌐 Universal (All Groups)</option>
+                            <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
+                            <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
+                            <option value="Group C (Teachers)">Group C – Teachers</option>
+                        </select>
                     </div>
                 <?php else: ?>
                 <div class="grid grid-2" style="gap:14px; margin-bottom:16px;">
@@ -674,10 +679,10 @@ html[data-theme="light"] .kicker,
                         </select>
                     </div>
                     <div>
-                        <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Grade *</label>
+                        <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Group *</label>
                         <select id="qwClassLevel" class="form-control" required style="width:100%;">
                             <?php 
-                            $classes = ['Universal', 'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
+                            $classes = ['Universal', 'Group A (Classes 1-6)', 'Group B (Classes 7-12)', 'Group C (Teachers)', 'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
                             foreach ($classes as $c): ?>
                                 <option value="<?= $c ?>" <?= $c === 'Universal' ? 'selected' : '' ?>><?= $c ?></option>
                             <?php endforeach; ?>

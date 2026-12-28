@@ -587,11 +587,20 @@ window.addEventListener('click', function(e) {
 
         <form id="courseFolderForm" onsubmit="handleCourseFolderUpload(event)">
             <input type="hidden" id="cfCourseId" value="">
-            <div class="grid grid-3" style="gap:12px; margin-bottom:14px;">
+            <div class="grid grid-2" style="gap:12px; margin-bottom:14px;">
                 <div>
                     <label class="label">Folder Name *</label>
                     <input type="text" id="cfFolderName" list="cfFolderSuggestions" class="form-control" required value="General" placeholder="e.g. Current Affairs">
                     <datalist id="cfFolderSuggestions"></datalist>
+                </div>
+                <div>
+                    <label class="label">Competition Group</label>
+                    <select id="cfClassLevel" class="form-control">
+                        <option value="Universal">Universal (All Groups)</option>
+                        <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
+                        <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
+                        <option value="Group C (Teachers)">Group C – Teachers</option>
+                    </select>
                 </div>
                 <div>
                     <label class="label">Timer per Exam (Mins)</label>
@@ -675,6 +684,7 @@ async function handleCourseFolderUpload(e) {
     fd.append('csrf', '<?= Helper::e(Session::csrfToken()) ?>');
     fd.append('course_id', document.getElementById('cfCourseId').value);
     fd.append('folder_name', document.getElementById('cfFolderName').value);
+    fd.append('class_level', document.getElementById('cfClassLevel').value);
     fd.append('duration_minutes', document.getElementById('cfDurationMin').value);
     fd.append('per_question_seconds', document.getElementById('cfPerQSec').value);
     for (let i = 0; i < files.length; i++) {
