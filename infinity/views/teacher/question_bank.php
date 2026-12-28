@@ -416,7 +416,7 @@ html[data-theme="light"] .kicker,
                 </div>
             </div>
 
-            <div class="grid grid-3" style="margin-bottom:14px; gap:12px;">
+            <div class="grid grid-2" style="margin-bottom:14px; gap:12px;">
                 <div>
                     <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Question Type</label>
                     <select name="question_type" class="form-control" id="modalQuestionType" onchange="toggleOptionFields(this.value)" style="width:100%;">
@@ -438,6 +438,10 @@ html[data-theme="light"] .kicker,
                 <div>
                     <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Marks</label>
                     <input type="number" step="0.5" name="marks" id="modalMarks" class="form-control" value="1.0" min="0.5" style="width:100%;">
+                </div>
+                <div>
+                    <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Negative Marks (Penalty)</label>
+                    <input type="number" step="0.25" name="negative_marks" id="modalNegativeMarks" class="form-control" value="0" min="0" placeholder="0 (no penalty)" style="width:100%;">
                 </div>
             </div>
 
