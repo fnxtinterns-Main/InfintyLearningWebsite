@@ -28,6 +28,7 @@ if ($method !== 'POST' && $action !== 'list') {
     echo json_encode(['success' => false, 'message' => 'Method Not Allowed']);
     exit;
 }
+if ($method === 'POST') { if (!Auth::verifyCsrf()) { http_response_code(403); echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh.']); exit; } }
 $teacherId = trim($_POST['teacher_id'] ?? '');
 
 switch ($action) {

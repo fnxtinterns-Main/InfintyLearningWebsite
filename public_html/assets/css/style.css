@@ -3225,4 +3225,35 @@ html[data-theme="dark"] .school-nav-pill{
   margin: 0 auto !important;
   max-height: calc(100vh - 100px) !important;
   overflow-y: auto !important;
+}
+
+/* =========================================================
+   SKELETON LOADERS (#8), TOUCH TARGETS (#12) & CONTRAST (#13)
+   ========================================================= */
+@keyframes il-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2, #F1F5F9) 25%, var(--surface-3, #E2E8F0) 50%, var(--surface-2, #F1F5F9) 75%);
+  background-size: 200% 100%;
+  animation: il-shimmer 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+.skeleton-line { height: 14px; margin-bottom: 10px; }
+.skeleton-card { height: 120px; width: 100%; }
+
+:focus-visible {
+  outline: 2px solid var(--il-primary, #FF7A18);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .btn, .btn-sm, .btn-xs, button.form-control, select.form-control, input.form-control:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+  .btn-ghost, .notif-trigger, .user-trigger, .fnx-eye-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

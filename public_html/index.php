@@ -46,6 +46,7 @@ if (!file_exists(APP_ROOT . '/config/constants.php') || !file_exists(APP_ROOT . 
 
 require_once APP_ROOT . '/config/constants.php';
 require_once APP_ROOT . '/src/autoload.php';
+\App\ErrorMonitor::register('render_maintenance_break');
 
 // ---- Error display: OFF in production ----
 ini_set('display_errors', '0');
@@ -90,7 +91,9 @@ if (($host === 'infintylearning.net' || $host === 'www.infintylearning.net') && 
 }
 
 $routes = [
-       // Public
+    '/health'     => '/../public_html/health.php',
+    '/healthz'    => '/../public_html/health.php',
+    // Public
     '/'           => '/views/home.php',
     '/about'      => '/views/about.php',
     '/contact'    => '/views/contact.php',
@@ -317,6 +320,10 @@ if ($host === 'quizwiz.infintylearning.net') {
 }
 
 // ---- Route to view file ----
+if ($uri === '/health' || $uri === '/healthz') {
+    require __DIR__ . '/health.php';
+    exit;
+}
 $routeTarget = isset($routes[$uri]) ? Helper::view(str_replace('/views/', '', $routes[$uri])) : null;
 if ($routeTarget && file_exists($routeTarget)) {
     require $routeTarget;

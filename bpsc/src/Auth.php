@@ -243,4 +243,35 @@ class Auth {
             session_regenerate_id(true);
         }
     }
+
+    public static function csrfToken(): string {
+        self::ensureSession();
+        if (empty($_SESSION['bpsc_csrf'])) {
+            $_SESSION['bpsc_csrf'] = bin2hex(random_bytes(32));
+        }
+        return (string)$_SESSION['bpsc_csrf'];
+    }
+
+    public static function verifyCsrf(?string $token = null): bool {
+        self::ensureSession();
+        $expected = (string)($_SESSION['bpsc_csrf'] ?? '');
+        if ($expected === '') return false;
+        $candidate = $token ?? ($_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        return is_string($candidate) && $candidate !== '' && hash_equals($expected, $candidate);
+    }
+
+    /** File-backed per-IP/key rate limiter (shared across requests without DB dependency). */
+    public static function rateLimitHit(string $bucket, int $maxAttempts = 10, int $windowSeconds = 900): bool {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $file = sys_get_temp_dir() . '/bpsc_rl_' . hash('sha256', $bucket . '|' . $ip) . '.json';
+        $now = time();
+        $hits = is_file($file) ? (json_decode((string)@file_get_contents($file), true) ?: []) : [];
+        $hits = array_values(array_filter($hits, static fn($ts) => is_int($ts) && $ts > ($now - $windowSeconds)));
+        if (count($hits) >= $maxAttempts) {
+            return false;
+        }
+        $hits[] = $now;
+        @file_put_contents($file, json_encode($hits), LOCK_EX);
+        return true;
+    }
 }

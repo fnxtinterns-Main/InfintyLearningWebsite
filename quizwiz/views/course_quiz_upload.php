@@ -171,6 +171,7 @@ try {
         'quizzes'         => $createdQuizzes,
     ]);
 } catch (\Throwable $e) {
+    error_log('course_quiz_upload error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Could not process the uploaded quiz file. Please check the template format and try again.']);
 }

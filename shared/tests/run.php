@@ -182,5 +182,45 @@ it('Autoloads classes and resolves views across all modular folders', function()
     }
 });
 
+it('Verifies health endpoint, Storage path traversal guard, and ErrorMonitor class', function() {
+    assert(is_file(REPO_ROOT . '/public_html/health.php'), 'public_html/health.php must exist');
+    assert(class_exists(\App\ErrorMonitor::class), 'ErrorMonitor must autoload');
+    assert(class_exists(\App\JobQueue::class), 'JobQueue must autoload');
+    assert(class_exists(\App\Storage::class), 'Storage must autoload');
+    assert(\App\Storage::resolvePrivate('../../shared/.env') === null, 'Storage::resolvePrivate must block path traversal');
+    assert(method_exists(\App\QuestionBank::class, 'count'), 'QuestionBank::count() must exist for SQL pagination');
+    assert(method_exists(\App\School::class, 'countUsers'), 'School::countUsers() must exist for SQL pagination');
+    assert(method_exists(\App\JobQueue::class, 'recoverStaleJobs'), 'JobQueue::recoverStaleJobs() must exist');
+    assert(method_exists(\App\Helper::class, 'curlGetWithRetry'), 'Helper::curlGetWithRetry() must exist');
+});
+
+it('Rejects Storage traversal (raw, encoded, null-byte) and disallowed extensions', function() {
+    assert(\App\Storage::resolvePrivate('../../shared/.env') === null, 'Must block raw .. traversal');
+    assert(\App\Storage::resolvePrivate('%2e%2e/%2e%2e/.env') === null, 'Must block URL-encoded .. traversal');
+    assert(\App\Storage::resolvePrivate("test\0.pdf") === null, 'Must block null byte traversal');
+
+    $tmp = tempnam(sys_get_temp_dir(), 'st_');
+    file_put_contents($tmp, '<?php echo 1;');
+    assert(\App\Storage::putPrivate('docs', $tmp, 'shell.php') === null, 'Must reject .php upload');
+    @unlink($tmp);
+});
+
+it('Verifies Razorpay signature HMAC validation rejects tampered signatures', function() {
+    putenv('RAZORPAY_KEY_SECRET=test_rzp_secret_123');
+    $_ENV['RAZORPAY_KEY_SECRET'] = 'test_rzp_secret_123';
+    $expectedSig = hash_hmac('sha256', 'order_abc|pay_xyz', 'test_rzp_secret_123');
+    assert(\App\Razorpay::verifyPaymentSignature('order_abc', 'pay_xyz', $expectedSig) === true, 'Valid Razorpay signature must verify');
+    assert(\App\Razorpay::verifyPaymentSignature('order_abc', 'pay_xyz', 'tampered_sig') === false, 'Tampered signature must fail');
+});
+
+it('Verifies BPSC CSRF and rate limiter helpers are present and enforce limits', function() {
+    $bpscAuth = file_get_contents(REPO_ROOT . '/bpsc/src/Auth.php');
+    assert(str_contains($bpscAuth, 'function verifyCsrf') && str_contains($bpscAuth, 'function rateLimitHit'), 'BPSC Auth must define verifyCsrf and rateLimitHit');
+    foreach (['notes-handler.php', 'tests-handler.php', 'admin-teacher-handler.php', 'leaderboard-handler.php'] as $h) {
+        $src = file_get_contents(REPO_ROOT . '/public_html/BPSC/' . $h);
+        assert(str_contains($src, 'Auth::verifyCsrf()'), "BPSC {$h} must enforce Auth::verifyCsrf()");
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

@@ -507,59 +507,44 @@ final class StudentProfile
         // 1. Gather all unique activity dates (YYYY-MM-DD)
         $dates = [];
 
-        // Attendance present
+        // Single UNION query across all 6 activity tables (falls back per-table only if an optional table is absent)
         try {
-            $stmt = $db->prepare("SELECT DISTINCT attendance_date FROM attendance WHERE student_user_id IN ($inClause) AND status = 'present'");
-            $stmt->execute($ids);
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
+            $unionSql = "
+                SELECT attendance_date AS dt FROM attendance WHERE student_user_id IN ($inClause) AND status = 'present'
+                UNION
+                SELECT DATE(updated_at) AS dt FROM lesson_progress WHERE student_user_id IN ($inClause)
+                UNION
+                SELECT DATE(created_at) AS dt FROM lesson_quiz_attempts WHERE student_user_id IN ($inClause)
+                UNION
+                SELECT DATE(submitted_at) AS dt FROM assessment_submissions WHERE student_user_id IN ($inClause)
+                UNION
+                SELECT DATE(registered_at) AS dt FROM activity_registrations WHERE user_id IN ($inClause)
+                UNION
+                SELECT DATE(played_at) AS dt FROM chess_games WHERE white_user_id IN ($inClause) OR black_user_id IN ($inClause)
+            ";
+            $uStmt = $db->prepare($unionSql);
+            $uStmt->execute(array_merge($ids, $ids, $ids, $ids, $ids, $ids, $ids));
+            foreach ($uStmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
                 if ($d) $dates[substr((string)$d, 0, 10)] = true;
             }
-        } catch (\Throwable $e) {}
-
-        // Lesson progress
-        try {
-            $stmt = $db->prepare("SELECT DISTINCT DATE(updated_at) FROM lesson_progress WHERE student_user_id IN ($inClause)");
-            $stmt->execute($ids);
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
-                if ($d) $dates[substr((string)$d, 0, 10)] = true;
+        } catch (\Throwable $e) {
+            foreach ([
+                ["SELECT DISTINCT attendance_date FROM attendance WHERE student_user_id IN ($inClause) AND status = 'present'", $ids],
+                ["SELECT DISTINCT DATE(updated_at) FROM lesson_progress WHERE student_user_id IN ($inClause)", $ids],
+                ["SELECT DISTINCT DATE(created_at) FROM lesson_quiz_attempts WHERE student_user_id IN ($inClause)", $ids],
+                ["SELECT DISTINCT DATE(submitted_at) FROM assessment_submissions WHERE student_user_id IN ($inClause)", $ids],
+                ["SELECT DISTINCT DATE(registered_at) FROM activity_registrations WHERE user_id IN ($inClause)", $ids],
+                ["SELECT DISTINCT DATE(played_at) FROM chess_games WHERE white_user_id IN ($inClause) OR black_user_id IN ($inClause)", array_merge($ids, $ids)],
+            ] as [$qSql, $qParams]) {
+                try {
+                    $stmt = $db->prepare($qSql);
+                    $stmt->execute($qParams);
+                    foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
+                        if ($d) $dates[substr((string)$d, 0, 10)] = true;
+                    }
+                } catch (\Throwable $ignored) {}
             }
-        } catch (\Throwable $e) {}
-
-        // Quiz attempts
-        try {
-            $stmt = $db->prepare("SELECT DISTINCT DATE(created_at) FROM lesson_quiz_attempts WHERE student_user_id IN ($inClause)");
-            $stmt->execute($ids);
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
-                if ($d) $dates[substr((string)$d, 0, 10)] = true;
-            }
-        } catch (\Throwable $e) {}
-
-        // Assessment submissions
-        try {
-            $stmt = $db->prepare("SELECT DISTINCT DATE(submitted_at) FROM assessment_submissions WHERE student_user_id IN ($inClause)");
-            $stmt->execute($ids);
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
-                if ($d) $dates[substr((string)$d, 0, 10)] = true;
-            }
-        } catch (\Throwable $e) {}
-
-        // Activity registrations
-        try {
-            $stmt = $db->prepare("SELECT DISTINCT DATE(registered_at) FROM activity_registrations WHERE user_id IN ($inClause)");
-            $stmt->execute($ids);
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
-                if ($d) $dates[substr((string)$d, 0, 10)] = true;
-            }
-        } catch (\Throwable $e) {}
-
-        // Chess games
-        try {
-            $stmt = $db->prepare("SELECT DISTINCT DATE(played_at) FROM chess_games WHERE white_user_id IN ($inClause) OR black_user_id IN ($inClause)");
-            $stmt->execute(array_merge($ids, $ids));
-            foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $d) {
-                if ($d) $dates[substr((string)$d, 0, 10)] = true;
-            }
-        } catch (\Throwable $e) {}
+        }
 
         $dateList = array_keys($dates);
         rsort($dateList); // newest first

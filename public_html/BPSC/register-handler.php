@@ -27,6 +27,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!Auth::rateLimitHit('bpsc_register', 10, 3600)) {
+    $msg = 'Too many registration attempts. Please try again later.';
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => $msg]);
+    } else {
+        header('Location: index.php?reg_error=' . urlencode($msg));
+    }
+    exit;
+}
+
 $regType = trim($_POST['reg_type'] ?? 'student');
 
 if ($regType === 'teacher') {

@@ -56,7 +56,8 @@ final class Notice
 
             return ['success' => true, 'id' => $id];
         } catch (\Throwable $e) {
-            return ['success' => false, 'error' => 'Database error: ' . $e->getMessage()];
+            error_log('Notice::create error: ' . $e->getMessage());
+            return ['success' => false, 'error' => 'Could not publish notice right now. Please try again.'];
         }
     }
 

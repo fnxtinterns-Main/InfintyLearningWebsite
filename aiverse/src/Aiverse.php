@@ -762,37 +762,41 @@ final class Aiverse
     public static function getCourses(string $status = 'published', ?int $schoolId = null, bool $onlyStarredFifo = false, bool $onlyActiveWindow = false): array
     {
         self::ensureSchema();
-        $db = Database::connect();
-        $where = [];
-        $params = [];
+        $ver = Cache::get('aiverse:courses:ver') ?: '1';
+        $cacheKey = 'aiverse:courses:v' . $ver . ':' . md5(json_encode([$status, $schoolId, $onlyStarredFifo, $onlyActiveWindow, $onlyActiveWindow ? date('Y-m-d') : '']));
+        return Cache::remember($cacheKey, 300, static function () use ($status, $schoolId, $onlyStarredFifo, $onlyActiveWindow): array {
+            $db = Database::connect();
+            $where = [];
+            $params = [];
 
-        if ($status !== 'all') {
-            $where[] = 'status = ?';
-            $params[] = $status;
-        }
-        if ($schoolId !== null && $schoolId > 0) {
-            $where[] = 'school_id = ?';
-            $params[] = $schoolId;
-        } elseif ($schoolId === 0) {
-            $where[] = 'school_id IS NULL';
-        }
-        if ($onlyStarredFifo) {
-            $where[] = 'is_starred = 1';
-        }
-        if ($onlyActiveWindow) {
-            $where[] = '(active_from IS NULL OR active_from <= CURDATE())';
-            $where[] = '(active_until IS NULL OR active_until >= CURDATE())';
-        }
+            if ($status !== 'all') {
+                $where[] = 'status = ?';
+                $params[] = $status;
+            }
+            if ($schoolId !== null && $schoolId > 0) {
+                $where[] = 'school_id = ?';
+                $params[] = $schoolId;
+            } elseif ($schoolId === 0) {
+                $where[] = 'school_id IS NULL';
+            }
+            if ($onlyStarredFifo) {
+                $where[] = 'is_starred = 1';
+            }
+            if ($onlyActiveWindow) {
+                $where[] = '(active_from IS NULL OR active_from <= CURDATE())';
+                $where[] = '(active_until IS NULL OR active_until >= CURDATE())';
+            }
 
-        $sql = 'SELECT * FROM `aiverse_courses`';
-        if ($where) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= $onlyStarredFifo ? ' ORDER BY starred_at ASC, id ASC' : ' ORDER BY is_starred DESC, id ASC';
+            $sql = 'SELECT * FROM `aiverse_courses`';
+            if ($where) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= $onlyStarredFifo ? ' ORDER BY starred_at ASC, id ASC' : ' ORDER BY is_starred DESC, id ASC';
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll();
+        });
     }
 
     public static function getCourse(int $id): ?array
@@ -853,6 +857,7 @@ final class Aiverse
                 $badge, $isStarred, $starredAt, $overview, $curriculum,
                 $outcomes, $prerequisites, $includes, $thumbnailUrl, $status, $id
             ]);
+            Cache::set('aiverse:courses:ver', (string)microtime(true), 86400);
             return $id;
         }
 
@@ -868,6 +873,7 @@ final class Aiverse
             $badge, $isStarred, $starredAt, $overview, $curriculum,
             $outcomes, $prerequisites, $includes, $thumbnailUrl, $status
         ]);
+        Cache::set('aiverse:courses:ver', (string)microtime(true), 86400);
         return (int)$db->lastInsertId();
     }
 
@@ -876,7 +882,9 @@ final class Aiverse
         self::ensureSchema();
         $db = Database::connect();
         $stmt = $db->prepare("DELETE FROM `aiverse_courses` WHERE id = ?");
-        return $stmt->execute([$id]);
+        $ok = $stmt->execute([$id]);
+        Cache::set('aiverse:courses:ver', (string)microtime(true), 86400);
+        return $ok;
     }
 
     // ==========================================

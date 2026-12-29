@@ -22,6 +22,10 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 }
 
 $user    = Auth::user();
+if (!\App\RateLimiter::hit('user:' . (int)$user['id'], 'counseling_submit', 5, 3600)) {
+    Session::flash('error', 'Too many counseling requests. Please try again later.');
+    Helper::redirect('/counseling/apply');
+}
 $student = Auth::findStudentByUserId((int)$user['id']);
 $schoolId = !empty($user['school_id']) ? (int)$user['school_id'] : null;
 

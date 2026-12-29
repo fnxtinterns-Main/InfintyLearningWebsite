@@ -8,7 +8,11 @@ $school = School::find($schoolId);
 if (!$school) { Auth::logout(); Helper::redirect('/login'); }
 
 $status = $_GET['status'] ?? 'pending';
-$students = School::users($schoolId, 'student', $status ?: null);
+$stPerPage = 30;
+$stTotal = School::countUsers($schoolId, 'student', $status ?: null);
+$stTotalPages = max(1, (int)ceil($stTotal / $stPerPage));
+$stPage = max(1, min($stTotalPages, (int)($_GET['page'] ?? 1)));
+$students = School::users($schoolId, 'student', $status ?: null, $stPerPage, ($stPage - 1) * $stPerPage);
 $activeTeachers = School::users($schoolId, 'teacher', 'active');
 
 // Batch-load season points & badges for every student in this school
@@ -33,9 +37,14 @@ if (!empty($students)) {
         foreach ($ptsRows->fetchAll() as $pr) {
             $studentStatsMap[(int)$pr['student_user_id']] = ['pts' => (float)$pr['cur_pts'], 'q' => (int)$pr['q_cnt']];
         }
-        $bRows = $sDb->query("SELECT student_user_id, badge_key, season_year, equipped FROM student_season_badges")->fetchAll();
-        foreach ($bRows as $br) {
-            $studentBadgesMap[(int)$br['student_user_id']][] = $br;
+        $studentIds = array_values(array_unique(array_map(static fn($stRow) => (int)$stRow['id'], $students)));
+        if (!empty($studentIds)) {
+            $inPh = implode(',', array_fill(0, count($studentIds), '?'));
+            $bStmt = $sDb->prepare("SELECT student_user_id, badge_key, season_year, equipped FROM student_season_badges WHERE student_user_id IN ($inPh)");
+            $bStmt->execute($studentIds);
+            foreach ($bStmt->fetchAll() as $br) {
+                $studentBadgesMap[(int)$br['student_user_id']][] = $br;
+            }
         }
     } catch (\Throwable $e) {}
 }
@@ -293,6 +302,21 @@ require \App\Helper::view('layouts/header.php');
                     </form>
                 <?php endif; ?>
             <?php endforeach; ?>
+            <?php if ($stTotalPages > 1): ?>
+                <?php $stBase = $status ? ('?status=' . urlencode($status) . '&') : '?'; ?>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid var(--il-border); font-size:13px;">
+                    <span class="muted">Showing <?= (($stPage - 1) * $stPerPage) + 1 ?>–<?= min($stPage * $stPerPage, $stTotal) ?> of <strong><?= $stTotal ?></strong> students</span>
+                    <div style="display:flex; gap:8px;">
+                        <?php if ($stPage > 1): ?>
+                            <a href="<?= $stBase ?>page=<?= $stPage - 1 ?>" class="btn btn-secondary btn-sm">← Prev</a>
+                        <?php endif; ?>
+                        <span class="badge" style="padding:6px 12px;">Page <?= $stPage ?> / <?= $stTotalPages ?></span>
+                        <?php if ($stPage < $stTotalPages): ?>
+                            <a href="<?= $stBase ?>page=<?= $stPage + 1 ?>" class="btn btn-secondary btn-sm">Next →</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>

@@ -6641,6 +6641,27 @@ $phpStoredQuestionBankJson = json_encode($sqlQuestionBank, JSON_UNESCAPED_UNICOD
       }, 1500);
     }
 
+    (function () {
+      const origFetch = window.fetch;
+      window.fetch = function (input, init) {
+        init = init || {};
+        const method = String(init.method || 'GET').toUpperCase();
+        const urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        let sameOrigin = true;
+        try { sameOrigin = new URL(urlStr, window.location.origin).origin === window.location.origin; } catch (e) {}
+        if (sameOrigin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+          const meta = document.querySelector('meta[name="csrf-token"]');
+          if (meta && meta.content) {
+            init.headers = new Headers(init.headers || {});
+            if (!init.headers.has('X-CSRF-Token')) {
+              init.headers.set('X-CSRF-Token', meta.content);
+            }
+          }
+        }
+        return origFetch.call(this, input, init);
+      };
+    })();
+
     window.onload = init;
   </script>
 </body>

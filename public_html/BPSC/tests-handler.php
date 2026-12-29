@@ -93,6 +93,7 @@ if ($method === 'GET') {
 }
 
 if ($method === 'POST') {
+    if (!Auth::verifyCsrf()) { http_response_code(403); echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh.']); exit; }
     $user = Auth::user();
     if (!$user || !in_array($user['role'] ?? '', ['admin', 'teacher'], true)) {
         http_response_code(403);

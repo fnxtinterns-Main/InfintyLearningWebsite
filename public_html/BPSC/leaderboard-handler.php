@@ -25,6 +25,16 @@ if ($method === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'record_test') {
+        if (!Auth::verifyCsrf()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh.']);
+            exit;
+        }
+        if (!Auth::rateLimitHit('leaderboard_record', 30, 3600)) {
+            http_response_code(429);
+            echo json_encode(['success' => false, 'message' => 'Too many submissions. Please wait before submitting again.']);
+            exit;
+        }
         if (!$currentUserId) {
             echo json_encode([
                 'success' => false,

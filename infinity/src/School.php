@@ -577,10 +577,23 @@ final class School
         ];
     }
 
-    public static function countUsers(int $schoolId): int
+    public static function countUsers(int $schoolId, ?string $role = null, ?string $status = null): int
     {
+        self::ensureSchema();
         $db = Database::connect();
-        return (int)$db->query("SELECT COUNT(*) FROM users WHERE school_id=" . (int)$schoolId)->fetchColumn();
+        $sql = "SELECT COUNT(*) FROM users u WHERE u.school_id = ?";
+        $params = [$schoolId];
+        if ($role && in_array($role, ['student', 'teacher'], true)) {
+            $sql .= " AND u.role = ?";
+            $params[] = $role;
+        }
+        if ($status && in_array($status, ['pending', 'active', 'suspended', 'rejected'], true)) {
+            $sql .= " AND u.status = ?";
+            $params[] = $status;
+        }
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn();
     }
 
     // =========================================================
@@ -622,7 +635,7 @@ final class School
         return $stmt->fetchAll();
     }
 
-    public static function users(int $schoolId, ?string $role = null, ?string $status = null): array
+    public static function users(int $schoolId, ?string $role = null, ?string $status = null, int $limit = 500, int $offset = 0): array
     {
         self::ensureSchema();
         $db = Database::connect();
@@ -656,7 +669,7 @@ final class School
             $sql .= " AND u.status = ?";
             $params[] = $status;
         }
-        $sql .= " ORDER BY u.created_at DESC LIMIT 500";
+        $sql .= " ORDER BY u.created_at DESC LIMIT " . max(1, $limit) . " OFFSET " . max(0, $offset);
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();

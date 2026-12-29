@@ -3,6 +3,7 @@ use App\Helper;
 use App\Database;
 use App\Audit;
 use App\Auth;
+use App\Session;
 
 $pageTitle = 'Data Principal Rights & Nomination Portal (DPDP Act 2023) — Infinity Learning';
 
@@ -10,7 +11,101 @@ $msg = '';
 $error = '';
 $user = Auth::user();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Self-service authenticated DPDP Export (JSON / ZIP) & Erasure
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['dpdp_action'] ?? '', ['export_data', 'erase_account'], true)) {
+    if (!$user) {
+        http_response_code(401);
+        $error = 'Please log in to export or erase your own account data.';
+    } elseif (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        http_response_code(403);
+        $error = 'Invalid security token. Please refresh and try again.';
+    } else {
+        $uid = (int)$user['id'];
+        $db = Database::connect();
+
+        if (($_POST['dpdp_action'] ?? '') === 'export_data') {
+            $safeUser = $user;
+            unset($safeUser['password_hash'], $safeUser['password_salt']);
+
+            $fetchRows = static function (string $sql, array $params) use ($db): array {
+                try {
+                    $st = $db->prepare($sql);
+                    $st->execute($params);
+                    return $st->fetchAll() ?: [];
+                } catch (\Throwable $e) {
+                    return [];
+                }
+            };
+
+            $bundle = [
+                'exported_at_utc'  => gmdate('c'),
+                'account'          => $safeUser,
+                'student_profile'  => $fetchRows("SELECT * FROM students WHERE user_id = ?", [$uid]),
+                'teacher_profile'  => $fetchRows("SELECT * FROM teachers WHERE user_id = ?", [$uid]),
+                'enrollments'      => $fetchRows("SELECT * FROM aiverse_enrollments WHERE student_user_id = ?", [$uid]),
+                'assessments'      => $fetchRows("SELECT id, assessment_id, score_obtained, status, submitted_at FROM assessment_submissions WHERE student_user_id = ?", [$uid]),
+                'certificates'     => $fetchRows("SELECT id, title, issued_at FROM certificates WHERE student_user_id = ?", [$uid]),
+                'privacy_requests' => $fetchRows("SELECT id, request_type, status, created_at FROM privacy_requests WHERE user_id = ?", [$uid]),
+            ];
+            $json = json_encode($bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            Audit::log('dpdp.self_export', 'user', $uid);
+
+            if (class_exists('ZipArchive')) {
+                $tmpZip = tempnam(sys_get_temp_dir(), 'dpdp_') . '.zip';
+                $zip = new \ZipArchive();
+                if ($zip->open($tmpZip, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
+                    $zip->addFromString('my_data_export.json', (string)$json);
+                    $zip->close();
+                    header('Content-Type: application/zip');
+                    header('Content-Disposition: attachment; filename="infinity_learning_data_' . $uid . '.zip"');
+                    header('Content-Length: ' . filesize($tmpZip));
+                    readfile($tmpZip);
+                    @unlink($tmpZip);
+                    exit;
+                }
+            }
+
+            header('Content-Type: application/json; charset=utf-8');
+            header('Content-Disposition: attachment; filename="infinity_learning_data_' . $uid . '.json"');
+            echo $json;
+            exit;
+        }
+
+        if (($_POST['dpdp_action'] ?? '') === 'erase_account') {
+            $confirmPw = (string)($_POST['confirm_password'] ?? '');
+            if ($confirmPw === '' || !Auth::verifyPassword($confirmPw, (string)$user['password_hash'])) {
+                $error = 'Current password is incorrect. Erasure cancelled.';
+            } else {
+                $db->beginTransaction();
+                try {
+                    // Anonymize personal identifiers while preserving payment_transactions / fee records for statutory tax retention
+                    $anonEmail = 'deleted_' . $uid . '_' . bin2hex(random_bytes(4)) . '@anonymized.local';
+                    $db->prepare("UPDATE users SET email = ?, phone = NULL, status = 'suspended' WHERE id = ?")->execute([$anonEmail, $uid]);
+                    try {
+                        $db->prepare("UPDATE students SET full_name = 'Deleted User', school_name = NULL, city = NULL, state = NULL, district = NULL, pincode = NULL WHERE user_id = ?")->execute([$uid]);
+                    } catch (\Throwable $e) {}
+                    try {
+                        $db->prepare("UPDATE teachers SET full_name = 'Deleted User' WHERE user_id = ?")->execute([$uid]);
+                    } catch (\Throwable $e) {}
+                    $db->prepare("INSERT INTO privacy_requests (user_id, request_type, full_name, email, details, ip_address, status, created_at) VALUES (?, 'deletion_erasure', 'Deleted User', ?, 'Self-service erasure completed; financial records retained per statutory requirement.', ?, 'completed', NOW())")
+                       ->execute([$uid, $anonEmail, $_SERVER['REMOTE_ADDR'] ?? null]);
+                    $db->commit();
+                    Auth::bumpSessionVersion($uid);
+                    Audit::log('dpdp.self_erasure', 'user', $uid);
+                    Auth::logout();
+                    Session::flash('success', 'Your personal data has been erased and your account deactivated.');
+                    Helper::redirect('/login');
+                } catch (\Throwable $e) {
+                    $db->rollBack();
+                    error_log('DPDP self erasure error: ' . $e->getMessage());
+                    $error = 'Could not complete account erasure right now. Please try again.';
+                }
+            }
+        }
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST['dpdp_action'])) {
     $requestType = $_POST['request_type'] ?? '';
     $fullName    = trim($_POST['full_name'] ?? '');
     $email       = strtolower(trim($_POST['email'] ?? ''));
@@ -99,6 +194,26 @@ require \App\Helper::view('layouts/header.php');
 <section class="section">
     <div class="container-narrow">
         <div class="card" style="padding:32px; border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,0.04);">
+            <?php if ($user): ?>
+                <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:18px; margin-bottom:24px;">
+                    <h3 style="margin:0 0 8px; font-size:16px; color:#0F172A;">Self-Service Data Export &amp; Account Erasure</h3>
+                    <p style="font-size:13px; color:#475569; margin:0 0 12px;">Download your personal data (JSON/ZIP) or permanently anonymize your profile. Financial receipts are retained as required by Indian tax law.</p>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+                        <form method="POST" action="/data-request" style="margin:0;">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                            <input type="hidden" name="dpdp_action" value="export_data">
+                            <button type="submit" class="btn btn-secondary btn-sm">⬇ Download My Data (ZIP/JSON)</button>
+                        </form>
+                        <form method="POST" action="/data-request" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0;" onsubmit="return confirm('Permanently erase your personal profile and deactivate your account?');">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                            <input type="hidden" name="dpdp_action" value="erase_account">
+                            <input type="password" name="confirm_password" required placeholder="Current password to erase" class="form-control" style="max-width:210px; font-size:13px;">
+                            <button type="submit" class="btn btn-sm" style="background:#DC2626; color:#fff; border:none;">🗑 Erase My Account</button>
+                        </form>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if ($msg): ?>
                 <div style="background:#ECFDF5; border:1.5px solid #A7F3D0; border-radius:12px; padding:22px; color:#065F46; margin-bottom:24px;">
                     <h3 style="margin:0 0 8px; font-size:18px; font-weight:800; display:flex; align-items:center; gap:8px;">

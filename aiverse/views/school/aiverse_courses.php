@@ -630,7 +630,7 @@ window.addEventListener('click', function(e) {
 
         <div style="margin-top:20px; border-top:1px solid var(--il-border); padding-top:14px;">
             <h4 style="margin:0 0 10px; font-size:14px;">Existing Folders &amp; Quizzes</h4>
-            <div id="cfExistingList" class="muted" style="font-size:13px;">Loading...</div>
+            <div id="cfExistingList" class="muted" style="font-size:13px;"><div class="skeleton skeleton-line" style="width:70%;"></div><div class="skeleton skeleton-line" style="width:90%;"></div></div>
         </div>
     </div>
 </div>

@@ -59,6 +59,13 @@ if ($isAdmin) {
     $filters['school_id'] = $schoolId;
 }
 
+$qbPerPage = 25;
+$qbTotal = QuestionBank::count($filters);
+$qbTotalPages = max(1, (int)ceil($qbTotal / $qbPerPage));
+$qbPage = max(1, min($qbTotalPages, (int)($_GET['page'] ?? 1)));
+$filters['limit'] = $qbPerPage;
+$filters['offset'] = ($qbPage - 1) * $qbPerPage;
+
 $questions = QuestionBank::list($filters);
 
 $pageTitle = 'Question Bank — Academic Vault';
@@ -337,6 +344,25 @@ html[data-theme="light"] .kicker,
                         </div>
                     <?php endforeach; ?>
                 </div>
+                <?php if ($qbTotalPages > 1): ?>
+                    <?php
+                    $qbQuery = $_GET;
+                    unset($qbQuery['page']);
+                    $qbBase = '?' . ($qbQuery ? http_build_query($qbQuery) . '&' : '');
+                    ?>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid var(--il-border); font-size:13px;">
+                        <span class="muted">Showing <?= (($qbPage - 1) * $qbPerPage) + 1 ?>–<?= min($qbPage * $qbPerPage, $qbTotal) ?> of <strong><?= $qbTotal ?></strong> questions</span>
+                        <div style="display:flex; gap:8px;">
+                            <?php if ($qbPage > 1): ?>
+                                <a href="<?= $qbBase ?>page=<?= $qbPage - 1 ?>" class="btn btn-secondary btn-sm">← Prev</a>
+                            <?php endif; ?>
+                            <span class="badge" style="padding:6px 12px;">Page <?= $qbPage ?> / <?= $qbTotalPages ?></span>
+                            <?php if ($qbPage < $qbTotalPages): ?>
+                                <a href="<?= $qbBase ?>page=<?= $qbPage + 1 ?>" class="btn btn-secondary btn-sm">Next →</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

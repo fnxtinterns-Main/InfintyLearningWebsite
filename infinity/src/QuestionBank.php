@@ -284,11 +284,48 @@ final class QuestionBank
         ";
 
         if (!empty($filters['limit'])) {
-            $sql .= ' LIMIT ' . (int)$filters['limit'];
+            $sql .= ' LIMIT ' . max(1, (int)$filters['limit']);
+            if (!empty($filters['offset'])) {
+                $sql .= ' OFFSET ' . max(0, (int)$filters['offset']);
+            }
         }
 
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    public static function count(array $filters = []): int
+    {
+        $db = Database::connect();
+        $where = ['1=1'];
+        $params = [];
+
+        if (!empty($filters['exact_teacher_id'])) {
+            $where[] = 'q.teacher_user_id = ?';
+            $params[] = (int)$filters['exact_teacher_id'];
+        } elseif (!empty($filters['teacher_user_id'])) {
+            $where[] = '(q.teacher_user_id = ? OR q.school_id = ?)';
+            $params[] = (int)$filters['teacher_user_id'];
+            $params[] = (int)($filters['school_id'] ?? 0);
+        } elseif (!empty($filters['school_id'])) {
+            $where[] = 'q.school_id = ?';
+            $params[] = (int)$filters['school_id'];
+        }
+        if (!empty($filters['subject_id'])) { $where[] = 'q.subject_id = ?'; $params[] = (int)$filters['subject_id']; }
+        if (!empty($filters['chapter_id'])) { $where[] = 'q.chapter_id = ?'; $params[] = (int)$filters['chapter_id']; }
+        if (!empty($filters['class_level'])) { $where[] = 'q.class_level = ?'; $params[] = $filters['class_level']; }
+        if (!empty($filters['difficulty'])) { $where[] = 'q.difficulty = ?'; $params[] = $filters['difficulty']; }
+        if (!empty($filters['question_type'])) { $where[] = 'q.question_type = ?'; $params[] = $filters['question_type']; }
+        if (!empty($filters['search'])) {
+            $where[] = '(q.question_text LIKE ? OR q.explanation LIKE ?)';
+            $term = '%' . $filters['search'] . '%';
+            $params[] = $term;
+            $params[] = $term;
+        }
+
+        $stmt = $db->prepare("SELECT COUNT(*) FROM question_bank q WHERE " . implode(' AND ', $where));
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn();
     }
 }

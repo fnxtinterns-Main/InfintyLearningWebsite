@@ -195,4 +195,36 @@ final class Helper
 
         return (defined('VIEW_PATH') ? VIEW_PATH : $repoRoot . '/shared/views') . '/' . $rel;
     }
+
+    /**
+     * Safe idempotent HTTP GET with connection/request timeouts and exponential backoff (#26).
+     */
+    public static function curlGetWithRetry(string $url, array $headers = [], int $timeoutSec = 10, int $maxRetries = 2): ?string
+    {
+        if (!function_exists('curl_init')) return null;
+        for ($attempt = 0; $attempt <= $maxRetries; $attempt++) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT        => $timeoutSec,
+                CURLOPT_HTTPHEADER     => $headers,
+            ]);
+            $body = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err  = curl_errno($ch);
+            curl_close($ch);
+
+            if ($err === 0 && $code >= 200 && $code < 300 && is_string($body)) {
+                return $body;
+            }
+            if ($err === 0 && $code >= 400 && $code < 500 && $code !== 429) {
+                return null; // Non-retryable client error
+            }
+            if ($attempt < $maxRetries) {
+                usleep((int)(200000 * (2 ** $attempt)));
+            }
+        }
+        return null;
+    }
 }
