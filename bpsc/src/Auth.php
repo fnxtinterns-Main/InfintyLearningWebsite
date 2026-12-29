@@ -245,7 +245,9 @@ class Auth {
     }
 
     public static function csrfToken(): string {
-        self::ensureSession();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
         if (empty($_SESSION['bpsc_csrf'])) {
             $_SESSION['bpsc_csrf'] = bin2hex(random_bytes(32));
         }
@@ -253,7 +255,9 @@ class Auth {
     }
 
     public static function verifyCsrf(?string $token = null): bool {
-        self::ensureSession();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
         $expected = (string)($_SESSION['bpsc_csrf'] ?? '');
         if ($expected === '') return false;
         $candidate = $token ?? ($_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
