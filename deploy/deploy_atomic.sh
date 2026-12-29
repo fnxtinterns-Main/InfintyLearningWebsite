@@ -17,7 +17,14 @@ mkdir -p "$RELEASES_DIR" "$(dirname "$LOG_FILE")"
 log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*" | tee -a "$LOG_FILE"; }
 
 if [ "${1:-}" = "rollback" ]; then
-    PREV="$(ls -1dt "$RELEASES_DIR"/* 2>/dev/null | sed -n '2p' || true)"
+    CURR="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
+    PREV=""
+    for cand in $(ls -1dt "$RELEASES_DIR"/* 2>/dev/null); do
+        if [ "$(readlink -f "$cand")" != "$CURR" ]; then
+            PREV="$cand"
+            break
+        fi
+    done
     if [ -z "$PREV" ]; then
         log "ERROR: No previous release found to roll back to."
         exit 1
