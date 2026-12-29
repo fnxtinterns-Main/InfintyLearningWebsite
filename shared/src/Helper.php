@@ -213,7 +213,7 @@ final class Helper
             $body = curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $err  = curl_errno($ch);
-            curl_close($ch);
+            if (PHP_VERSION_ID < 80000) curl_close($ch);
 
             if ($err === 0 && $code >= 200 && $code < 300 && is_string($body)) {
                 return $body;
