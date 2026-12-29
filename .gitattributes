@@ -1,0 +1,2 @@
+*.sh text eol=lf
+shared/cron/job_worker.php text eol=lf
