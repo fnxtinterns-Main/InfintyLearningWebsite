@@ -208,10 +208,77 @@ final class DiscordNotifier
         );
     }
 
-    public static function sendDeploymentAlert(bool $success, string $event, string $description = '', bool $rollback = false): bool
+    public static function sendDeploymentAlert(bool $success, string $event, string $description = '', bool $rollback = false, array $meta = []): bool
     {
-        $sev = $rollback ? 'warning' : ($success ? 'info' : 'critical');
-        return self::sendAlert('Deployment', $sev, $event, $description, $rollback ? 'Rolled back' : ($success ? 'Live' : 'Failed'), 'deploy:' . $event, 'Infinity Learning', 'deploy', true);
+        if (!self::isEnabled('deploy')) {
+            return false;
+        }
+        $env = strtolower((string)($meta['environment'] ?? Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging'))));
+        $base = defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2);
+        $git = static function (string $fmt) use ($base): string {
+            if (!function_exists('exec')) {
+                return '';
+            }
+            $out = [];
+            $code = 1;
+            @exec('git -C ' . escapeshellarg($base) . ' ' . $fmt . ' 2>/dev/null', $out, $code);
+            return $code === 0 && isset($out[0]) ? trim((string)$out[0]) : '';
+        };
+
+        $fullSha    = (string)($meta['sha'] ?? (getenv('GITHUB_SHA') ?: $git('rev-parse HEAD')));
+        $shortSha   = $fullSha !== '' ? substr($fullSha, 0, 7) : 'unknown';
+        $branch     = (string)($meta['branch'] ?? (getenv('GITHUB_REF_NAME') ?: $git('rev-parse --abbrev-ref HEAD')));
+        $author     = (string)($meta['author'] ?? (getenv('GITHUB_ACTOR') ?: $git('log -1 --format=%an')));
+        $commitMsg  = (string)($meta['message'] ?? $git('log -1 --format=%s'));
+        $commitTime = (string)($meta['commit_time'] ?? $git('log -1 --format=%cI'));
+        $releaseTag = (string)($meta['release_tag'] ?? ($fullSha !== '' ? 'sha-' . $fullSha : 'manual'));
+        $runNumber  = (string)($meta['run_number'] ?? (getenv('GITHUB_RUN_NUMBER') ? '#' . getenv('GITHUB_RUN_NUMBER') : 'Manual'));
+        $runUrl     = (string)($meta['run_url'] ?? '');
+        if ($runUrl === '' && getenv('GITHUB_REPOSITORY') && getenv('GITHUB_RUN_ID')) {
+            $runUrl = 'https://github.com/' . getenv('GITHUB_REPOSITORY') . '/actions/runs/' . getenv('GITHUB_RUN_ID');
+        }
+
+        $title = $rollback
+            ? 'FUTURENXT — ROLLBACK TRIGGERED'
+            : ($success ? 'FUTURENXT — DEPLOYMENT SUCCESSFUL' : 'FUTURENXT — DEPLOYMENT FAILED');
+        $desc = trim($description) !== ''
+            ? self::sanitize($description)
+            : ($success ? 'New release deployed and passed all post-deployment health & smoke checks.' : self::sanitize($event));
+        $statusText   = $rollback ? 'ROLLED BACK' : ($success ? 'SUCCESS' : 'FAILED');
+        $rollbackText = $rollback ? 'Triggered' : 'Not required';
+        $color        = $rollback ? self::COLORS['warning'] : ($success ? self::COLORS['recovered'] : self::COLORS['critical']);
+
+        $fields = [
+            ['name' => 'Application',       'value' => (string)($meta['application'] ?? 'Infinity Learning'), 'inline' => true],
+            ['name' => 'Environment',       'value' => $env, 'inline' => true],
+            ['name' => 'Short Commit SHA',  'value' => "`{$shortSha}`", 'inline' => true],
+            ['name' => 'Branch',            'value' => '`' . ($branch !== '' ? $branch : 'main') . '`', 'inline' => true],
+            ['name' => 'Release Tag',       'value' => $releaseTag, 'inline' => true],
+            ['name' => 'Deployment Status', 'value' => $statusText, 'inline' => true],
+            ['name' => 'Rollback Status',   'value' => $rollbackText, 'inline' => true],
+            ['name' => 'Workflow Run #',    'value' => $runNumber, 'inline' => true],
+            ['name' => 'Commit Author',     'value' => $author !== '' ? self::sanitize($author) : 'ec2-deploy', 'inline' => true],
+            ['name' => 'Full Commit SHA',   'value' => '`' . ($fullSha !== '' ? $fullSha : 'unknown') . '`', 'inline' => false],
+            ['name' => 'Commit Message',    'value' => $commitMsg !== '' ? self::sanitize($commitMsg) : self::sanitize($event), 'inline' => false],
+            ['name' => 'Commit Timestamp',  'value' => $commitTime !== '' ? $commitTime : gmdate('c'), 'inline' => false],
+        ];
+        if ($runUrl !== '') {
+            $fields[] = ['name' => 'GitHub Actions Run', 'value' => $runUrl, 'inline' => false];
+        } else {
+            $fields[] = ['name' => 'Host', 'value' => (gethostname() ?: 'server'), 'inline' => false];
+        }
+
+        return self::send([
+            'username' => 'FutureNXT Deployer',
+            'embeds'   => [[
+                'title'       => $title,
+                'description' => $desc,
+                'color'       => $color,
+                'fields'      => $fields,
+                'footer'      => ['text' => "FutureNXT CI/CD Pipeline · Commit {$shortSha}"],
+                'timestamp'   => gmdate('c'),
+            ]],
+        ], 'deploy');
     }
 
     public static function sendDailyReport(array $rows, bool $healthy = true): bool
