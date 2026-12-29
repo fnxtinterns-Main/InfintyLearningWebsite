@@ -27,19 +27,33 @@ final class DiscordNotifier
 
     private static bool $sending = false;
 
-    public static function isEnabled(): bool
+    public static function webhookForChannel(string $channel = 'alerts'): string
+    {
+        $envKey = match ($channel) {
+            'deploy'  => 'ALERT_DEPLOY_WEBHOOK_URL',
+            'reports' => 'ALERT_REPORT_WEBHOOK_URL',
+            default   => 'ALERT_WEBHOOK_URL',
+        };
+        $url = trim((string)Env::get($envKey, ''));
+        if ($url === '' && $envKey !== 'ALERT_WEBHOOK_URL') {
+            $url = trim((string)Env::get('ALERT_WEBHOOK_URL', ''));
+        }
+        return $url;
+    }
+
+    public static function isEnabled(string $channel = 'alerts'): bool
     {
         $enabled = filter_var((string)Env::get('ALERT_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
-        $url = trim((string)Env::get('ALERT_WEBHOOK_URL', ''));
+        $url = self::webhookForChannel($channel);
         return $enabled && $url !== '' && self::isValidWebhookUrl($url);
     }
 
-    public static function send(array $payload): bool
+    public static function send(array $payload, string $channel = 'alerts'): bool
     {
-        if (self::$sending || !self::isEnabled() || !function_exists('curl_init')) {
+        if (self::$sending || !self::isEnabled($channel) || !function_exists('curl_init')) {
             return false;
         }
-        $url = trim((string)Env::get('ALERT_WEBHOOK_URL', ''));
+        $url = self::webhookForChannel($channel);
         self::$sending = true;
         try {
             $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -97,14 +111,16 @@ final class DiscordNotifier
         string $description = '',
         string $status = 'Action required',
         ?string $incidentKey = null,
-        string $application = 'Infinity Learning'
+        string $application = 'Infinity Learning',
+        string $channel = 'alerts',
+        bool $bypassMinLevel = false
     ): bool {
         $sev = strtolower(trim($severity));
         if (!isset(self::LEVELS[$sev])) $sev = 'error';
 
         $minSev = strtolower(trim((string)Env::get('ALERT_MIN_LEVEL', 'warning')));
         $minRank = self::LEVELS[$minSev] ?? self::LEVELS['warning'];
-        if ($sev !== 'recovered' && self::LEVELS[$sev] < $minRank) {
+        if (!$bypassMinLevel && $sev !== 'recovered' && self::LEVELS[$sev] < $minRank) {
             return false;
         }
 
@@ -143,7 +159,7 @@ final class DiscordNotifier
         return self::send([
             'username' => 'FutureNXT Server Monitor',
             'embeds'   => [$embed],
-        ]);
+        ], $channel);
     }
 
     public static function markRecovered(string $incidentKey, string $component, string $event, string $description = 'Service is responding normally again.'): bool
@@ -185,14 +201,41 @@ final class DiscordNotifier
             $success ? 'Backup operation completed' : 'Backup operation failed',
             $message,
             $success ? 'Completed' : 'Failed',
-            'backup:' . $component
+            'backup:' . $component,
+            'Infinity Learning',
+            'deploy',
+            true
         );
     }
 
     public static function sendDeploymentAlert(bool $success, string $event, string $description = '', bool $rollback = false): bool
     {
         $sev = $rollback ? 'warning' : ($success ? 'info' : 'critical');
-        return self::sendAlert('Deployment', $sev, $event, $description, $rollback ? 'Rolled back' : ($success ? 'Live' : 'Failed'), 'deploy:' . $event);
+        return self::sendAlert('Deployment', $sev, $event, $description, $rollback ? 'Rolled back' : ($success ? 'Live' : 'Failed'), 'deploy:' . $event, 'Infinity Learning', 'deploy', true);
+    }
+
+    public static function sendDailyReport(array $rows, bool $healthy = true): bool
+    {
+        if (!self::isEnabled('reports')) {
+            return false;
+        }
+        $env  = strtoupper((string)Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging')));
+        $date = gmdate('d F Y');
+        $fields = [];
+        foreach ($rows as $label => $val) {
+            $fields[] = ['name' => (string)$label, 'value' => (string)$val, 'inline' => true];
+        }
+        return self::send([
+            'username' => 'FutureNXT Server Monitor',
+            'embeds'   => [[
+                'title'       => 'FUTURENXT — DAILY SERVER REPORT (' . ($healthy ? 'HEALTHY' : 'ATTENTION') . ')',
+                'description' => "{$date} · {$env}",
+                'color'       => $healthy ? self::COLORS['recovered'] : self::COLORS['warning'],
+                'fields'      => $fields,
+                'footer'      => ['text' => "{$env} · Daily Summary · " . gmdate('H:i:s') . ' UTC'],
+                'timestamp'   => gmdate('c'),
+            ]],
+        ], 'reports');
     }
 
     public static function sendJobFailureAlert(int $jobId, string $jobType, int $attempts, string $error, bool $permanent = false): bool
