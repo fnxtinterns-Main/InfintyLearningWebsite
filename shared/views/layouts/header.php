@@ -186,6 +186,7 @@ header,
 @media (max-width: 820px) {
     .navbar { padding: 0 0.75rem !important; }
     .school-nav-pill, .cmd-kbd-badge { display: none !important; }
+    .nav-actions { order: 2 !important; gap: 4px !important; }
     .nav-toggle {
         display: flex !important;
         align-items: center !important;
@@ -195,10 +196,22 @@ header,
         font-size: 1.4rem !important;
         cursor: pointer !important;
         color: var(--il-primary) !important;
-        padding: 4px 6px !important;
+        padding: 6px 8px !important;
+        min-width: 40px !important;
+        min-height: 40px !important;
+        flex-shrink: 0 !important;
         order: 3 !important;
-        margin-left: 4px !important;
+        margin-left: 2px !important;
     }
+}
+@media (max-width: 480px) {
+    .navbar { padding: 0 0.5rem !important; gap: 4px !important; }
+    .nav-brand { min-width: 0 !important; flex-shrink: 1 !important; overflow: hidden !important; }
+    .nav-brand img { max-height: 36px !important; width: auto !important; max-width: 105px !important; }
+    .cmd-trigger-btn { display: none !important; }
+    .theme-toggle-btn, .notif-trigger { min-width: 36px !important; min-height: 36px !important; padding: 6px !important; }
+}
+@media (max-width: 820px) {
     .nav-links {
         display: none !important;
         position: absolute !important;

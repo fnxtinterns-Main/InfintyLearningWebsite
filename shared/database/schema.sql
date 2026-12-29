@@ -7,12 +7,11 @@
 --                 7 (analytics-ready), 8 (portfolio-ready)
 -- =========================================================
 
-DROP DATABASE IF EXISTS infinitylearning;
-
-CREATE DATABASE infinitylearning
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-USE infinitylearning;
+-- Safe Initialization:
+--   This schema loads into the database already selected by the caller/connection.
+--   For a brand-new database, an administrator must explicitly create it first:
+--     CREATE DATABASE <db_name> CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+--     mysql --default-character-set=utf8mb4 <db_name> < shared/database/schema.sql
 
 -- =========================================================
 -- 1. USERS (central identity — phone-OTP verified, email login)
