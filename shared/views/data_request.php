@@ -80,7 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['dpdp_action'] ?? '
                 try {
                     // Anonymize personal identifiers while preserving payment_transactions / fee records for statutory tax retention
                     $anonEmail = 'deleted_' . $uid . '_' . bin2hex(random_bytes(4)) . '@anonymized.local';
-                    $db->prepare("UPDATE users SET email = ?, phone = NULL, status = 'suspended' WHERE id = ?")->execute([$anonEmail, $uid]);
+                    $anonPhone = 'DEL_' . $uid . '_' . bin2hex(random_bytes(3));
+                    $db->prepare("UPDATE users SET email = ?, phone = ?, status = 'suspended' WHERE id = ?")->execute([$anonEmail, $anonPhone, $uid]);
                     try {
                         $db->prepare("UPDATE students SET full_name = 'Deleted User', school_name = NULL, city = NULL, state = NULL, district = NULL, pincode = NULL WHERE user_id = ?")->execute([$uid]);
                     } catch (\Throwable $e) {}
