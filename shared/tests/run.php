@@ -222,5 +222,21 @@ it('Verifies BPSC CSRF and rate limiter helpers are present and enforce limits',
     }
 });
 
+it('Validates DiscordNotifier URL validation, secret scrubbing, and fail-safe disabled mode', function() {
+    assert(\App\DiscordNotifier::isValidWebhookUrl('https://discord.com/api/webhooks/123456/AbCdEf_123') === true, 'Valid Discord webhook must pass');
+    assert(\App\DiscordNotifier::isValidWebhookUrl('http://discord.com/api/webhooks/123/abc') === false, 'Non-HTTPS webhook must fail');
+    assert(\App\DiscordNotifier::isValidWebhookUrl('https://evil.example.com/webhooks/123/abc') === false, 'Non-Discord webhook must fail');
+
+    $scrubbed = \App\DiscordNotifier::sanitize('Failed with password=MySecret123 https://discord.com/api/webhooks/999/secretTok user@example.com');
+    assert(!str_contains($scrubbed, 'MySecret123'), 'Password must be scrubbed');
+    assert(!str_contains($scrubbed, 'secretTok'), 'Webhook URL must be scrubbed');
+    assert(!str_contains($scrubbed, 'user@example.com'), 'Email must be scrubbed');
+
+    putenv('ALERT_ENABLED=true');
+    putenv('ALERT_WEBHOOK_URL=https://invalid.example.com/hook');
+    assert(\App\DiscordNotifier::isEnabled() === false, 'Invalid webhook must disable DiscordNotifier safely');
+    assert(\App\DiscordNotifier::sendAlert('Test', 'critical', 'Test event') === false, 'Disabled notifier must return false without throwing');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

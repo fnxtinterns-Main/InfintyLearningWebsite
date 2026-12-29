@@ -34,9 +34,17 @@ fi
 
 MY_CNF="$(mktemp)"
 chmod 600 "$MY_CNF"
+notify_discord() {
+    local ok="$1" msg="$2"
+    php -r 'require_once $argv[1] . "/shared/config/constants.php"; require_once $argv[1] . "/shared/src/autoload.php"; \App\DiscordNotifier::sendBackupAlert($argv[2] === "1", $argv[3], "Restore Verification");' "$ROOT_DIR" "$ok" "$msg" >/dev/null 2>&1 || true
+}
 cleanup() {
+    rc=$?
     mysql --defaults-extra-file="$MY_CNF" -e "DROP DATABASE IF EXISTS \`$TEST_DB\`;" >/dev/null 2>&1 || true
     rm -f "$MY_CNF"
+    if [ "$rc" -ne 0 ]; then
+        notify_discord "0" "Restore verification failed for $(basename "${BACKUP_FILE:-unknown}")"
+    fi
 }
 trap cleanup EXIT
 
@@ -59,3 +67,4 @@ for tbl in users schools students aiverse_courses payment_transactions; do
 done
 
 echo "Restore verification PASSED for $BACKUP_FILE"
+notify_discord "1" "Isolated restore into ${TEST_DB} verified core tables from $(basename "$BACKUP_FILE")."

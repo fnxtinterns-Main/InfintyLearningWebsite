@@ -56,9 +56,11 @@ if ! curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null; then
     if [ -n "$PREV_LINK" ]; then
         ln -sfn "$PREV_LINK" "$CURRENT_LINK"
     fi
+    php -r 'require_once $argv[1] . "/shared/config/constants.php"; require_once $argv[1] . "/shared/src/autoload.php"; \App\DiscordNotifier::sendDeploymentAlert(false, "Deployment rolled back", "Health check failed; reverted to previous release.", true);' "${PREV_LINK:-$BASE_DIR}" >/dev/null 2>&1 || true
     exit 1
 fi
 
 # Keep last 5 releases
 ls -1dt "$RELEASES_DIR"/* 2>/dev/null | tail -n +6 | xargs -r rm -rf
 log "Atomic deploy succeeded: $REL"
+php -r 'require_once $argv[1] . "/shared/config/constants.php"; require_once $argv[1] . "/shared/src/autoload.php"; \App\DiscordNotifier::sendDeploymentAlert(true, "Deployment succeeded", "Release " . basename($argv[1]) . " passed health check.", false);' "$REL" >/dev/null 2>&1 || true

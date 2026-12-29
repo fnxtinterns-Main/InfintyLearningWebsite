@@ -14,6 +14,10 @@ LOG_FILE="$ROOT_DIR/shared/logs/backup.log"
 mkdir -p "$(dirname "$LOG_FILE")"
 
 log() { echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] $*" | tee -a "$LOG_FILE"; }
+notify_discord() {
+    local ok="$1" msg="$2"
+    php -r 'require_once $argv[1] . "/shared/config/constants.php"; require_once $argv[1] . "/shared/src/autoload.php"; \App\DiscordNotifier::sendBackupAlert($argv[2] === "1", $argv[3], "Daily Backup");' "$ROOT_DIR" "$ok" "$msg" >/dev/null 2>&1 || true
+}
 
 if [ ! -f "$ENV_FILE" ]; then
     log "ERROR: Env file not found"
@@ -48,6 +52,7 @@ log "Starting backup for database '${DB_NAME}'"
 if ! mysqldump --defaults-extra-file="$MY_CNF" --single-transaction --quick --routines --triggers "$DB_NAME" | gzip -9 > "$OUT_FILE"; then
     rm -f "$OUT_FILE"
     log "ERROR: mysqldump failed"
+    notify_discord "0" "mysqldump failed for database ${DB_NAME}"
     exit 1
 fi
 
@@ -56,6 +61,7 @@ SIZE="$(wc -c < "$OUT_FILE")"
 if [ "$SIZE" -lt 256 ] || ! gzip -t "$OUT_FILE" 2>/dev/null; then
     rm -f "$OUT_FILE"
     log "ERROR: Backup archive failed integrity check ($SIZE bytes)"
+    notify_discord "0" "Backup archive failed integrity check (${SIZE} bytes)"
     exit 1
 fi
 log "Backup created: $OUT_FILE ($SIZE bytes)"
@@ -79,3 +85,4 @@ if [ -n "${BACKUP_REMOTE_DEST:-}" ]; then
 fi
 
 log "Backup completed successfully"
+notify_discord "1" "Archive $(basename "$OUT_FILE") (${SIZE} bytes) created and verified."

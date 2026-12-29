@@ -56,6 +56,9 @@ final class ErrorMonitor
         }
 
         self::maybeSendAlert($e, $msg, $uri, $method);
+        try {
+            DiscordNotifier::sendException($e, $method, $uri);
+        } catch (\Throwable $ignored) {}
     }
 
     private static function maybeSendAlert(\Throwable $e, string $msg, string $uri, string $method): void

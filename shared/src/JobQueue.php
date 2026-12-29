@@ -58,7 +58,11 @@ final class JobQueue
             WHERE status = 'processing' AND locked_at < DATE_SUB(NOW(), INTERVAL ? SECOND) AND attempts < max_attempts
         ");
         $s2->execute([max(60, $staleSeconds)]);
-        return $s1->rowCount() + $s2->rowCount();
+        $recovered = $s1->rowCount() + $s2->rowCount();
+        if ($s1->rowCount() > 0) {
+            DiscordNotifier::sendAlert('JobQueue', 'error', 'Stuck background jobs exceeded max attempts', $s1->rowCount() . ' job(s) marked failed after stale lock timeout.', 'Failed', 'job:stale_failed');
+        }
+        return $recovered;
     }
 
     public static function claimNext(string $workerId): ?array
@@ -119,10 +123,12 @@ final class JobQueue
         if ($attempts >= $maxAttempts) {
             $db->prepare("UPDATE background_jobs SET status = 'failed', locked_by = NULL, last_error = ? WHERE id = ?")
                ->execute([substr($error, 0, 2000), $jobId]);
+            DiscordNotifier::sendJobFailureAlert($jobId, 'background_job', $attempts, $error, true);
             return;
         }
         $delaySec = (int)(30 * (2 ** max(0, $attempts - 1)));
         $db->prepare("UPDATE background_jobs SET status = 'pending', locked_by = NULL, last_error = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND) WHERE id = ?")
            ->execute([substr($error, 0, 2000), $delaySec, $jobId]);
+        DiscordNotifier::sendJobFailureAlert($jobId, 'background_job', $attempts, $error, false);
     }
 }
