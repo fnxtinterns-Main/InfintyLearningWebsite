@@ -162,7 +162,7 @@ header,
     flex-shrink: 0 !important;
     margin-left: auto !important;
 }
-@media (min-width: 821px) {
+@media (min-width: 981px) {
     .nav-links {
         display: flex !important;
         align-items: center !important;
@@ -183,13 +183,13 @@ header,
         border-radius: 999px !important;
     }
 }
-@media (max-width: 1180px) and (min-width: 821px) {
+@media (max-width: 1180px) and (min-width: 981px) {
     .school-nav-pill, .cmd-kbd-badge { display: none !important; }
     .nav-links { justify-content: flex-start !important; overflow-x: auto !important; scrollbar-width: none !important; gap: 2px !important; }
     .nav-links::-webkit-scrollbar { display: none; }
     .nav-links a { padding: 4px 6px !important; font-size: 11.5px !important; }
 }
-@media (max-width: 820px) {
+@media (max-width: 980px) {
     .navbar { padding: 0 0.75rem !important; }
     .school-nav-pill, .cmd-kbd-badge { display: none !important; }
     .nav-actions { order: 2 !important; gap: 4px !important; }
@@ -212,18 +212,14 @@ header,
 }
 @media (max-width: 480px) {
     .navbar { padding: 0 0.5rem !important; gap: 4px !important; }
-    .nav-brand { min-width: 0 !important; flex-shrink: 1 !important; overflow: hidden !important; }
-    .nav-brand img { max-height: 36px !important; width: auto !important; max-width: 105px !important; }
+    .nav-brand { min-width: 72px !important; flex-shrink: 0 !important; overflow: visible !important; }
+    .nav-brand img { max-height: 36px !important; width: auto !important; max-width: 96px !important; }
     .cmd-trigger-btn { display: none !important; }
-    .theme-toggle-btn, .notif-trigger { min-width: 36px !important; min-height: 36px !important; padding: 6px !important; }
+    .notif-trigger { width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 6px !important; justify-content: center !important; border-radius: 999px !important; }
+    .notif-trigger::after { content: none !important; display: none !important; }
+    .theme-toggle-btn { min-width: 36px !important; min-height: 36px !important; padding: 6px !important; }
 }
-@media (max-width: 1180px) and (min-width: 821px) {
-    .school-nav-pill, .cmd-kbd-badge { display: none !important; }
-    .nav-links { justify-content: flex-start !important; overflow-x: auto !important; scrollbar-width: none !important; gap: 2px !important; }
-    .nav-links::-webkit-scrollbar { display: none; }
-    .nav-links a { padding: 4px 6px !important; font-size: 11.5px !important; }
-}
-@media (max-width: 820px) {
+@media (max-width: 980px) {
     .nav-links {
         display: none !important;
         position: absolute !important;
@@ -686,7 +682,7 @@ select option {
     <div class="nav-actions" style="display:flex; align-items:center; gap:8px; flex-shrink:0; margin-left:auto;">
         <?php if ($user): ?>
             <div class="user-menu notif-menu" id="notifMenu">
-                <button class="notif-trigger" aria-haspopup="true" aria-expanded="false" type="button" aria-label="Notifications">
+                <button class="notif-trigger" aria-haspopup="true" aria-expanded="false" type="button" aria-label="Notifications" title="Notifications">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
