@@ -8,9 +8,11 @@ CREATE TABLE IF NOT EXISTS fnx_employees (
     emp_code VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    password_salt VARCHAR(64) NULL,
     session_version INT UNSIGNED NOT NULL DEFAULT 1,
     full_name VARCHAR(150) NOT NULL,
     role ENUM('admin', 'ceo', 'cto', 'office_manager', 'manager', 'employee', 'intern') NOT NULL DEFAULT 'employee',
+    manager_id BIGINT UNSIGNED NULL,
     designation VARCHAR(150) NOT NULL,
     department VARCHAR(100) NOT NULL DEFAULT 'General',
     phone VARCHAR(25) NULL,
@@ -45,7 +47,8 @@ CREATE TABLE IF NOT EXISTS fnx_employees (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_role (role),
-    INDEX idx_status (status)
+    INDEX idx_status (status),
+    INDEX idx_manager (manager_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS fnx_tasks (
@@ -55,6 +58,7 @@ CREATE TABLE IF NOT EXISTS fnx_tasks (
     description LONGTEXT NULL,
     priority ENUM('low', 'medium', 'high', 'urgent') NOT NULL DEFAULT 'medium',
     due_date DATE NOT NULL,
+    due_time TIME NULL DEFAULT '18:00:00',
     status ENUM('pending', 'in_progress', 'submitted', 'approved', 'rejected', 'reopened') NOT NULL DEFAULT 'pending',
     created_by BIGINT UNSIGNED NOT NULL,
     doc_path VARCHAR(255) NULL,
@@ -62,6 +66,7 @@ CREATE TABLE IF NOT EXISTS fnx_tasks (
     doc_notes TEXT NULL,
     approved_by BIGINT UNSIGNED NULL,
     approved_at DATETIME NULL,
+    reminder_sent_at DATETIME NULL,
     review_feedback TEXT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -165,6 +170,23 @@ CREATE TABLE IF NOT EXISTS fnx_password_resets (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_emp_otp (employee_id, otp_code),
     FOREIGN KEY (employee_id) REFERENCES fnx_employees(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS fnx_notices (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    category ENUM('holiday', 'event', 'notice', 'urgent', 'policy') NOT NULL DEFAULT 'notice',
+    target_audience ENUM('all', 'employees', 'interns', 'managers') NOT NULL DEFAULT 'all',
+    content TEXT NOT NULL,
+    notice_date DATE NOT NULL,
+    is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+    status ENUM('published', 'archived') NOT NULL DEFAULT 'published',
+    created_by BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_date (notice_date),
+    INDEX idx_category (category),
+    INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- First admin account is bootstrapped from FNX_BOOTSTRAP_ADMIN_* environment variables.

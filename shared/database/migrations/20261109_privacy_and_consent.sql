@@ -1,8 +1,6 @@
 -- Migration: 20261109_privacy_and_consent.sql
 -- Adds columns for DPDP/GDPR compliance, consent recording, and privacy requests.
 
-USE u999011396_inflearning;
-
 ALTER TABLE users 
 ADD COLUMN IF NOT EXISTS terms_accepted_at DATETIME NULL AFTER email_verified_at,
 ADD COLUMN IF NOT EXISTS terms_accepted_ip VARCHAR(45) NULL AFTER terms_accepted_at,

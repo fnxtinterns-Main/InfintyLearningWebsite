@@ -6390,12 +6390,13 @@ $phpStoredQuestionBankJson = json_encode($sqlQuestionBank, JSON_UNESCAPED_UNICOD
         }).join("");
       }
 
-      document.getElementById("adminRevenueDisplay").innerText = `₹${totalSuccess.toLocaleString('en-IN')}`;
-      document.getElementById("adminSuccessTxnCount").innerText = `${successCount} Successful Orders`;
-      document.getElementById("adminPendingRevenueDisplay").innerText = `₹${totalPending.toLocaleString('en-IN')}`;
-      document.getElementById("adminPendingTxnCount").innerText = `${pendingCount} Under Verification`;
-      document.getElementById("adminRefundDisplay").innerText = `₹${totalRefund.toLocaleString('en-IN')}`;
-      document.getElementById("adminRefundTxnCount").innerText = `${refundCount} Refunded Orders`;
+      const setLedgerText = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+      setLedgerText("adminRevenueDisplay", `₹${totalSuccess.toLocaleString('en-IN')}`);
+      setLedgerText("adminSuccessTxnCount", `${successCount} Successful Orders`);
+      setLedgerText("adminPendingRevenueDisplay", `₹${totalPending.toLocaleString('en-IN')}`);
+      setLedgerText("adminPendingTxnCount", `${pendingCount} Under Verification`);
+      setLedgerText("adminRefundDisplay", `₹${totalRefund.toLocaleString('en-IN')}`);
+      setLedgerText("adminRefundTxnCount", `${refundCount} Refunded Orders`);
     }
 
     function updatePaymentStatusByIndex(index, newStatus) {

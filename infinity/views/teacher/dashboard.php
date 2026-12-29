@@ -6,6 +6,7 @@ use App\Announcement;
 use App\Lesson;
 use App\Database;
 
+Auth::requireRole('teacher', 'admin');
 $user = Auth::user();
 $teacher = Auth::findTeacherByUserId((int)$user['id']);
 $batches = Batch::all((int)$user['id']);
