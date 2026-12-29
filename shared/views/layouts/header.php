@@ -183,6 +183,12 @@ header,
         border-radius: 999px !important;
     }
 }
+@media (max-width: 1180px) and (min-width: 821px) {
+    .school-nav-pill, .cmd-kbd-badge { display: none !important; }
+    .nav-links { justify-content: flex-start !important; overflow-x: auto !important; scrollbar-width: none !important; gap: 2px !important; }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a { padding: 4px 6px !important; font-size: 11.5px !important; }
+}
 @media (max-width: 820px) {
     .navbar { padding: 0 0.75rem !important; }
     .school-nav-pill, .cmd-kbd-badge { display: none !important; }
@@ -210,6 +216,12 @@ header,
     .nav-brand img { max-height: 36px !important; width: auto !important; max-width: 105px !important; }
     .cmd-trigger-btn { display: none !important; }
     .theme-toggle-btn, .notif-trigger { min-width: 36px !important; min-height: 36px !important; padding: 6px !important; }
+}
+@media (max-width: 1180px) and (min-width: 821px) {
+    .school-nav-pill, .cmd-kbd-badge { display: none !important; }
+    .nav-links { justify-content: flex-start !important; overflow-x: auto !important; scrollbar-width: none !important; gap: 2px !important; }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a { padding: 4px 6px !important; font-size: 11.5px !important; }
 }
 @media (max-width: 820px) {
     .nav-links {
@@ -301,6 +313,10 @@ html:not([data-theme]) .theme-moon-icon { display: inline-block; }
     letter-spacing: 0.03em;
     padding: 4px 12px;
     border-radius: 999px;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     white-space: nowrap;
@@ -347,6 +363,12 @@ html[data-theme="dark"] .school-crest-nav {
     gap: 8px;
     flex-shrink: 0;
     margin-left: auto;
+}
+@media (max-width: 1180px) and (min-width: 821px) {
+    .school-nav-pill, .cmd-kbd-badge { display: none !important; }
+    .nav-links { justify-content: flex-start !important; overflow-x: auto !important; scrollbar-width: none !important; gap: 2px !important; }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a { padding: 4px 6px !important; font-size: 11.5px !important; }
 }
 @media (max-width: 820px) {
     .nav-actions {
