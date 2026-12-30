@@ -8,7 +8,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 ENV_FILE="${ENV_FILE:-$ROOT_DIR/shared/.env}"
+if [ ! -f "$ENV_FILE" ] && [ -f "$ROOT_DIR/.env" ]; then
+    ENV_FILE="$ROOT_DIR/.env"
+fi
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/infintylearning}"
+RESTORE_LOG="$ROOT_DIR/shared/logs/restore_verify.log"
+mkdir -p "$(dirname "$RESTORE_LOG")"
 
 if [ ! -f "$ENV_FILE" ]; then
     echo "ERROR: Env file not found" >&2
@@ -43,6 +48,7 @@ cleanup() {
     mysql --defaults-extra-file="$MY_CNF" -e "DROP DATABASE IF EXISTS \`$TEST_DB\`;" >/dev/null 2>&1 || true
     rm -f "$MY_CNF"
     if [ "$rc" -ne 0 ]; then
+        echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] FAILED: $(basename "${BACKUP_FILE:-unknown}")" >> "$RESTORE_LOG"
         notify_discord "0" "Restore verification failed for $(basename "${BACKUP_FILE:-unknown}")"
     fi
 }
@@ -66,5 +72,6 @@ for tbl in users schools students aiverse_courses payment_transactions; do
     echo "  [OK] $tbl: $cnt rows"
 done
 
+echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] PASSED: $BACKUP_FILE" >> "$RESTORE_LOG"
 echo "Restore verification PASSED for $BACKUP_FILE"
 notify_discord "1" "Isolated restore into ${TEST_DB} verified core tables from $(basename "$BACKUP_FILE")."

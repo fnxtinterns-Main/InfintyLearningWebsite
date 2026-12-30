@@ -281,22 +281,30 @@ final class DiscordNotifier
         ], 'deploy');
     }
 
-    public static function sendDailyReport(array $rows, bool $healthy = true): bool
+    public static function sendDailyReport(array $rows, bool $healthy = true, array $meta = []): bool
     {
         if (!self::isEnabled('reports')) {
             return false;
         }
-        $env  = strtoupper((string)Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging')));
+        $env  = strtoupper((string)($meta['environment'] ?? Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging'))));
         $date = gmdate('d F Y');
         $fields = [];
         foreach ($rows as $label => $val) {
-            $fields[] = ['name' => (string)$label, 'value' => (string)$val, 'inline' => true];
+            if (is_array($val) && array_key_exists('value', $val)) {
+                $fields[] = [
+                    'name'   => (string)$label,
+                    'value'  => (string)$val['value'],
+                    'inline' => (bool)($val['inline'] ?? true),
+                ];
+            } else {
+                $fields[] = ['name' => (string)$label, 'value' => (string)$val, 'inline' => true];
+            }
         }
         return self::send([
-            'username' => 'FutureNXT Server Monitor',
+            'username' => 'Infinity Learning Monitor',
             'embeds'   => [[
-                'title'       => 'FUTURENXT — DAILY SERVER REPORT (' . ($healthy ? 'HEALTHY' : 'ATTENTION') . ')',
-                'description' => "{$date} · {$env}",
+                'title'       => 'INFINITY LEARNING — DAILY SERVER REPORT (' . ($healthy ? 'HEALTHY' : 'ATTENTION') . ')',
+                'description' => (string)($meta['description'] ?? "{$date} · {$env}"),
                 'color'       => $healthy ? self::COLORS['recovered'] : self::COLORS['warning'],
                 'fields'      => $fields,
                 'footer'      => ['text' => "{$env} · Daily Summary · " . gmdate('H:i:s') . ' UTC'],

@@ -1,0 +1,79 @@
+name: Infinity Learning Daily Health & Monitor
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # 09:00 IST / 03:30 UTC daily
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    name: Production & Staging Health Monitor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Production & Staging Health Endpoints
+        id: probe
+        run: |
+          prod_code=$(curl -s -o /tmp/prod_h.json -w "%{http_code}" --max-time 10 "https://infintylearning.net/healthz" || echo "000")
+          echo "prod_code=$prod_code" >> "$GITHUB_OUTPUT"
+          echo "PROD /healthz -> HTTP $prod_code"
+          cat /tmp/prod_h.json || true
+
+          if [ -n "${{ vars.STAGING_HEALTH_URL }}" ]; then
+            stg_code=$(curl -s -o /tmp/stg_h.json -w "%{http_code}" --max-time 10 "${{ vars.STAGING_HEALTH_URL }}" || echo "000")
+            echo "stg_code=$stg_code" >> "$GITHUB_OUTPUT"
+            echo "STAGING /healthz -> HTTP $stg_code"
+          else
+            echo "stg_code=NOT_CONFIGURED" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post Infinity Learning Health Report to Discord
+        if: always() && secrets.DISCORD_REPORT_WEBHOOK != ''
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
+          PROD_CODE: ${{ steps.probe.outputs.prod_code }}
+          STG_CODE: ${{ steps.probe.outputs.stg_code }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          STATUS="HEALTHY"
+          COLOR=2278750
+          if [ "$PROD_CODE" != "200" ]; then
+            STATUS="ATTENTION"
+            COLOR=15158332
+          fi
+          PAYLOAD=$(jq -n \
+            --arg title "INFINITY LEARNING — DAILY SERVER REPORT ($STATUS)" \
+            --arg desc "Event: ${GITHUB_EVENT_NAME} · Branch: ${GITHUB_REF_NAME}" \
+            --arg prod "HTTP ${PROD_CODE}" \
+            --arg stg "${STG_CODE}" \
+            --arg sha "$SHORT_SHA" \
+            --arg fullsha "$GITHUB_SHA" \
+            --arg actor "$GITHUB_ACTOR" \
+            --arg runurl "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --argjson color "$COLOR" \
+            '{
+              username: "Infinity Learning Monitor",
+              embeds: [{
+                title: $title,
+                description: $desc,
+                color: $color,
+                fields: [
+                  {name: "Application", value: "Infinity Learning", inline: true},
+                  {name: "Production /healthz", value: $prod, inline: true},
+                  {name: "Staging /healthz", value: $stg, inline: true},
+                  {name: "Short SHA | Branch", value: ($sha + " | " + env.GITHUB_REF_NAME), inline: true},
+                  {name: "Triggered By", value: $actor, inline: true},
+                  {name: "Full SHA", value: $fullsha, inline: false},
+                  {name: "GitHub Actions Run", value: $runurl, inline: false}
+                ]
+              }]
+            }')
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL" >/dev/null || echo "Discord webhook post failed (non-fatal)"
+
+      - name: Fail job if Production /healthz is not HTTP 200
+        if: steps.probe.outputs.prod_code != '200'
+        run: exit 1
