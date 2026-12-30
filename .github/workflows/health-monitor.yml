@@ -15,44 +15,60 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Production & Staging Health Endpoints
+      - name: Check Production & Staging Health Endpoints (Read-Only)
         id: probe
         run: |
+          t0=$(date +%s%3N)
           prod_code=$(curl -s -o /tmp/prod_h.json -w "%{http_code}" --max-time 10 "https://infintylearning.net/healthz" || echo "000")
+          t1=$(date +%s%3N)
+          prod_ms=$((t1 - t0))
           echo "prod_code=$prod_code" >> "$GITHUB_OUTPUT"
-          echo "PROD /healthz -> HTTP $prod_code"
-          cat /tmp/prod_h.json || true
+          echo "prod_ms=$prod_ms" >> "$GITHUB_OUTPUT"
+          echo "PRODUCTION /healthz -> HTTP $prod_code (${prod_ms}ms)"
 
           if [ -n "${{ vars.STAGING_HEALTH_URL }}" ]; then
+            s0=$(date +%s%3N)
             stg_code=$(curl -s -o /tmp/stg_h.json -w "%{http_code}" --max-time 10 "${{ vars.STAGING_HEALTH_URL }}" || echo "000")
-            echo "stg_code=$stg_code" >> "$GITHUB_OUTPUT"
-            echo "STAGING /healthz -> HTTP $stg_code"
+            s1=$(date +%s%3N)
+            stg_ms=$((s1 - s0))
+            echo "stg_status=HTTP ${stg_code} (${stg_ms}ms)" >> "$GITHUB_OUTPUT"
           else
-            echo "stg_code=NOT_CONFIGURED" >> "$GITHUB_OUTPUT"
+            echo "stg_status=NOT CONFIGURED (set vars.STAGING_HEALTH_URL)" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Post Infinity Learning Health Report to Discord
+      - name: Post Infinity Learning Health Report to Discord (#daily-health-reports)
         if: always() && secrets.DISCORD_REPORT_WEBHOOK != ''
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
           PROD_CODE: ${{ steps.probe.outputs.prod_code }}
-          STG_CODE: ${{ steps.probe.outputs.stg_code }}
+          PROD_MS: ${{ steps.probe.outputs.prod_ms }}
+          STG_STATUS: ${{ steps.probe.outputs.stg_status }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_TS: ${{ github.event.head_commit.timestamp }}
         run: |
           SHORT_SHA="${GITHUB_SHA:0:7}"
           STATUS="HEALTHY"
           COLOR=2278750
           if [ "$PROD_CODE" != "200" ]; then
-            STATUS="ATTENTION"
+            STATUS="DOWN"
             COLOR=15158332
+          elif [[ "$STG_STATUS" == *"000"* ]] || [[ "$STG_STATUS" == *"50"* ]]; then
+            STATUS="DEGRADED"
+            COLOR=15844367
           fi
           PAYLOAD=$(jq -n \
             --arg title "INFINITY LEARNING — DAILY SERVER REPORT ($STATUS)" \
             --arg desc "Event: ${GITHUB_EVENT_NAME} · Branch: ${GITHUB_REF_NAME}" \
-            --arg prod "HTTP ${PROD_CODE}" \
-            --arg stg "${STG_CODE}" \
+            --arg prod "HTTP ${PROD_CODE} (${PROD_MS}ms)" \
+            --arg stg "${STG_STATUS}" \
             --arg sha "$SHORT_SHA" \
+            --arg branch "${GITHUB_REF_NAME}" \
             --arg fullsha "$GITHUB_SHA" \
             --arg actor "$GITHUB_ACTOR" \
+            --arg msg "${COMMIT_MSG:-Scheduled/Manual Health Check}" \
+            --arg ts "${COMMIT_TS:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
+            --arg wf "${GITHUB_WORKFLOW}" \
+            --arg runnum "#${GITHUB_RUN_NUMBER}" \
             --arg runurl "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             --argjson color "$COLOR" \
             '{
@@ -63,16 +79,40 @@ jobs:
                 color: $color,
                 fields: [
                   {name: "Application", value: "Infinity Learning", inline: true},
-                  {name: "Production /healthz", value: $prod, inline: true},
-                  {name: "Staging /healthz", value: $stg, inline: true},
-                  {name: "Short SHA | Branch", value: ($sha + " | " + env.GITHUB_REF_NAME), inline: true},
+                  {name: "Overall Health", value: $title, inline: true},
+                  {name: "PRODUCTION /healthz", value: $prod, inline: true},
+                  {name: "STAGING /healthz", value: $stg, inline: true},
+                  {name: "Short SHA | Branch", value: ($sha + " | " + $branch), inline: true},
                   {name: "Triggered By", value: $actor, inline: true},
+                  {name: "Workflow | Run #", value: ($wf + " (" + $runnum + ")"), inline: true},
                   {name: "Full SHA", value: $fullsha, inline: false},
+                  {name: "Commit Message", value: $msg, inline: false},
+                  {name: "Commit Timestamp", value: $ts, inline: false},
                   {name: "GitHub Actions Run", value: $runurl, inline: false}
                 ]
               }]
             }')
-          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL" >/dev/null || echo "Discord webhook post failed (non-fatal)"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL" >/dev/null || echo "Discord report webhook post failed (non-fatal)"
+
+      - name: Push-Triggered Monitor Alert (#server_alerts on failure)
+        if: always() && github.event_name == 'push' && steps.probe.outputs.prod_code != '200' && secrets.DISCORD_ALERT_WEBHOOK != ''
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_ALERT_WEBHOOK }}
+          PROD_CODE: ${{ steps.probe.outputs.prod_code }}
+        run: |
+          PAYLOAD=$(jq -n \
+            --arg desc "Push-triggered health check detected PRODUCTION /healthz HTTP ${PROD_CODE} on branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA:0:7}, actor ${GITHUB_ACTOR})." \
+            --arg runurl "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            '{
+              username: "Infinity Learning Monitor",
+              embeds: [{
+                title: "INFINITY LEARNING — PUSH MONITOR ALERT",
+                description: $desc,
+                color: 15158332,
+                fields: [{name: "GitHub Actions Run", value: $runurl, inline: false}]
+              }]
+            }')
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL" >/dev/null || true
 
       - name: Fail job if Production /healthz is not HTTP 200
         if: steps.probe.outputs.prod_code != '200'

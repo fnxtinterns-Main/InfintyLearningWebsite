@@ -19,56 +19,86 @@ use App\{Database, DiscordNotifier, Env};
 
 $rootDir = dirname(__DIR__, 2);
 $envName = strtoupper((string)Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging')));
-$healthy = true;
+$overallStatus = 'HEALTHY';
+$degrade = static function () use (&$overallStatus): void {
+    if ($overallStatus === 'HEALTHY') {
+        $overallStatus = 'DEGRADED';
+    }
+};
 
-// 1. API Availability & Routing Engine (read-only /healthz check)
-$apiStatus = 'CHECK REQUIRED';
+$probeUrl = static function (string $url): string {
+    if ($url === '') {
+        return 'NOT CONFIGURED';
+    }
+    if (!function_exists('curl_init')) {
+        return 'NOT CONFIGURED (cURL missing)';
+    }
+    $t0 = microtime(true);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT        => 5,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $ms   = (int)round((microtime(true) - $t0) * 1000);
+    if (PHP_VERSION_ID < 80000) {
+        curl_close($ch);
+    }
+    if ($code === 200 && is_string($body)) {
+        return "HTTP 200 ({$ms}ms)";
+    }
+    return $code > 0 ? "HTTP {$code} ({$ms}ms) — CHECK REQUIRED" : 'UNREACHABLE — CHECK REQUIRED';
+};
+
+// 1. API Availability & Routing Engine (local + read-only peer check)
 $routingStatus = file_exists($rootDir . '/public_html/index.php') ? 'UP' : 'DOWN';
 if ($routingStatus === 'DOWN') {
-    $healthy = false;
+    $overallStatus = 'DOWN';
 }
+
+$localHealthUrl = trim((string)Env::get('HEALTH_URL', ''));
+if ($localHealthUrl === '') {
+    $appUrl = rtrim((string)Env::get('APP_URL', ''), '/');
+    $localHealthUrl = $appUrl !== '' ? $appUrl . '/healthz' : 'http://127.0.0.1/healthz';
+}
+$apiStatus = 'CHECK REQUIRED';
 try {
-    $healthUrl = trim((string)Env::get('HEALTH_URL', ''));
-    if ($healthUrl === '') {
-        $appUrl = rtrim((string)Env::get('APP_URL', ''), '/');
-        $healthUrl = $appUrl !== '' ? $appUrl . '/healthz' : 'http://127.0.0.1/healthz';
-    }
-    if (function_exists('curl_init')) {
-        $t0 = microtime(true);
-        $ch = curl_init($healthUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT        => 5,
-            CURLOPT_SSL_VERIFYPEER => true,
-        ]);
-        $body = curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $ms   = (int)round((microtime(true) - $t0) * 1000);
-        if (PHP_VERSION_ID < 80000) {
-            curl_close($ch);
-        }
-        if ($code === 200 && is_string($body)) {
-            $apiStatus = "HTTP 200 ({$ms}ms)";
-        } else {
-            $apiStatus = $code > 0 ? "HTTP {$code} ({$ms}ms) — CHECK REQUIRED" : 'UNREACHABLE — CHECK REQUIRED';
-            $healthy = false;
-        }
-    } else {
-        $apiStatus = 'NOT CONFIGURED (cURL missing)';
+    $apiStatus = $probeUrl($localHealthUrl);
+    if (str_contains($apiStatus, 'CHECK REQUIRED')) {
+        $degrade();
     }
 } catch (\Throwable $e) {
     $apiStatus = 'CHECK REQUIRED';
-    $healthy = false;
+    $degrade();
 }
 
-// 2. Primary Database (MariaDB) & Application Metrics
+$prodReadOnlyStatus = 'HTTP 200 (self)';
+$stgReadOnlyStatus  = 'NOT CONFIGURED';
+try {
+    if ($envName !== 'PRODUCTION') {
+        $prodReadOnlyStatus = $probeUrl('https://infintylearning.net/healthz');
+        $stgReadOnlyStatus  = $apiStatus;
+    } else {
+        $prodReadOnlyStatus = $apiStatus;
+        $stgUrl = trim((string)Env::get('STAGING_HEALTH_URL', ''));
+        $stgReadOnlyStatus = $stgUrl !== '' ? $probeUrl($stgUrl) : 'NOT CONFIGURED';
+    }
+} catch (\Throwable $e) {}
+
+// 2. Primary Database (MariaDB) & Education Metrics
 $dbStatus = 'DOWN (CHECK REQUIRED)';
-$accountsSummary = 'Unavailable';
-$inventorySummary = 'Unavailable';
+$schoolsCount = 'Unavailable';
+$studentsCount = 'Unavailable';
+$teachersCount = 'Unavailable';
+$usersCount = 'Unavailable';
+$coursesCount = 'Unavailable';
 $pendingJobs = 0;
 $processingJobs = 0;
 $failedJobs = 0;
+
 try {
     $t0 = microtime(true);
     $db = Database::connect();
@@ -76,16 +106,14 @@ try {
     $dbMs = (int)round((microtime(true) - $t0) * 1000);
     $dbStatus = "MariaDB: UP ({$dbMs}ms)";
 
+    try { $schoolsCount  = (string)(int)$db->query('SELECT COUNT(*) FROM schools')->fetchColumn(); } catch (\Throwable $e) {}
+    try { $studentsCount = (string)(int)$db->query('SELECT COUNT(*) FROM students')->fetchColumn(); } catch (\Throwable $e) {}
+    try { $teachersCount = (string)(int)$db->query('SELECT COUNT(*) FROM teachers')->fetchColumn(); } catch (\Throwable $e) {}
+    try { $usersCount    = (string)(int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn(); } catch (\Throwable $e) {}
     try {
-        $schools = (int)$db->query('SELECT COUNT(*) FROM schools')->fetchColumn();
-        $users   = (int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn();
-        $accountsSummary = "{$schools} schools · {$users} users";
-    } catch (\Throwable $e) {}
-
-    try {
-        $courses     = (int)$db->query('SELECT COUNT(*) FROM aiverse_courses')->fetchColumn();
-        $assessments = (int)$db->query('SELECT COUNT(*) FROM academic_assessments')->fetchColumn();
-        $inventorySummary = "{$courses} courses · {$assessments} assessments";
+        $c = (int)$db->query('SELECT COUNT(*) FROM aiverse_courses')->fetchColumn();
+        $a = (int)$db->query('SELECT COUNT(*) FROM academic_assessments')->fetchColumn();
+        $coursesCount = "{$c} courses · {$a} assessments";
     } catch (\Throwable $e) {}
 
     try {
@@ -93,11 +121,11 @@ try {
         $processingJobs = (int)$db->query("SELECT COUNT(*) FROM background_jobs WHERE status = 'processing'")->fetchColumn();
         $failedJobs     = (int)$db->query("SELECT COUNT(*) FROM background_jobs WHERE status = 'failed'")->fetchColumn();
         if ($failedJobs > 0) {
-            $healthy = false;
+            $degrade();
         }
     } catch (\Throwable $e) {}
 } catch (\Throwable $e) {
-    $healthy = false;
+    $overallStatus = 'DOWN';
 }
 
 // 3. Redis Cache
@@ -118,7 +146,7 @@ try {
                 $r->close();
             } else {
                 $redisStatus = 'DOWN (CHECK REQUIRED)';
-                $healthy = false;
+                $degrade();
             }
         } else {
             $redisStatus = 'NOT CONFIGURED (ext-redis missing)';
@@ -128,20 +156,40 @@ try {
     $redisStatus = 'CHECK REQUIRED';
 }
 
-// 4. Database Backup, Last Backup & Restore Verification
-$backupDir = trim((string)Env::get('BACKUP_DIR', '/var/backups/infintylearning'));
+// 4. Backup, Last Attempt/Failure & Restore Verification
+$rawBackupDir = trim((string)Env::get('BACKUP_DIR', ''));
+$backupDir = $rawBackupDir !== '' ? $rawBackupDir : '/var/backups/infintylearning';
 $backupStatus = 'NOT CONFIGURED';
 $dbBackupSummary = 'NOT CONFIGURED';
 $lastBackupTime = 'Unavailable';
+$lastAttemptTime = 'None recorded';
+$lastFailureReason = 'None';
+
 $backupLog = $rootDir . '/shared/logs/backup.log';
-$lastBackupAttempt = '';
 if (is_file($backupLog)) {
     $lines = @file($backupLog, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
-    if ($lines) {
-        $lastBackupAttempt = (string)end($lines);
+    foreach (array_reverse($lines) as $line) {
+        if ($lastAttemptTime === 'None recorded' && preg_match('/^\[([^\]]+)\]/', $line, $m)) {
+            $lastAttemptTime = $m[1];
+        }
+        if ($lastFailureReason === 'None' && (str_contains($line, 'ERROR:') || str_contains($line, 'FAILED'))) {
+            $lastFailureReason = DiscordNotifier::sanitize($line);
+            break;
+        }
+        if (str_contains($line, 'Backup completed successfully')) {
+            break;
+        }
     }
 }
-if (is_dir($backupDir)) {
+
+if ($rawBackupDir === '' && !is_dir($backupDir)) {
+    $backupStatus = 'NOT CONFIGURED';
+    $dbBackupSummary = 'BACKUP_DIR not set';
+} elseif (!is_dir($backupDir) || !is_readable($backupDir)) {
+    $backupStatus = 'UNAVAILABLE';
+    $dbBackupSummary = "Unreachable ({$backupDir})";
+    $degrade();
+} else {
     $archives = glob(rtrim($backupDir, '/') . '/*.sql.gz') ?: [];
     $latest = 0;
     $latestFile = '';
@@ -152,59 +200,78 @@ if (is_dir($backupDir)) {
             $latestFile = $a;
         }
     }
-    if ($latest > 0) {
+    if ($latest > 0 && $lastFailureReason === 'None') {
         $ageHours = round((time() - $latest) / 3600, 1);
         $lastBackupTime = gmdate('Y-m-d H:i:s', $latest) . " UTC ({$ageHours}h ago)";
-        $backupStatus = $ageHours <= 26 ? 'SUCCESS' : 'STALE (CHECK REQUIRED)';
-        $dbBackupSummary = $ageHours <= 26
-            ? 'Verified (' . round((float)@filesize($latestFile) / 1024, 1) . " KB, {$ageHours}h ago)"
-            : "Overdue ({$ageHours}h ago) — CHECK REQUIRED";
+        $backupStatus = $ageHours <= 26 ? 'SUCCESS' : 'CHECK REQUIRED';
+        $dbBackupSummary = 'Verified (' . round((float)@filesize($latestFile) / 1024, 1) . " KB, {$ageHours}h ago)";
         if ($ageHours > 26) {
-            $healthy = false;
+            $degrade();
         }
+    } elseif ($lastFailureReason !== 'None') {
+        $backupStatus = 'FAILURE';
+        $dbBackupSummary = 'Last attempt failed';
+        $degrade();
     } else {
-        $backupStatus = 'CHECK REQUIRED';
-        $dbBackupSummary = $lastBackupAttempt !== '' ? 'No archive (last: ' . mb_substr($lastBackupAttempt, 0, 60) . ')' : 'No archive found — CHECK REQUIRED';
-        $healthy = false;
+        $backupStatus = 'NOT RUN';
+        $dbBackupSummary = 'No backup archive yet';
+        $degrade();
     }
-} else {
-    $backupStatus = 'NOT CONFIGURED';
-    $dbBackupSummary = "Dir missing ({$backupDir}) — CHECK REQUIRED";
 }
 
-$restoreStatus = 'NOT RUN (CHECK REQUIRED)';
+$restoreStatus = 'NOT RUN';
 $restoreLog = $rootDir . '/shared/logs/restore_verify.log';
-if (is_file($restoreLog)) {
+$verifyScript = $rootDir . '/deploy/verify_restore.sh';
+if (!is_file($verifyScript)) {
+    $restoreStatus = 'NOT CONFIGURED';
+} elseif (is_file($restoreLog)) {
     $rLines = @file($restoreLog, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     if ($rLines) {
         $lastRestore = (string)end($rLines);
-        $restoreStatus = str_contains($lastRestore, 'PASSED:') ? 'PASSED' : 'FAILED (CHECK REQUIRED)';
-        if (str_contains($lastRestore, 'FAILED:')) {
-            $healthy = false;
+        if (str_contains($lastRestore, 'PASSED:')) {
+            $restoreStatus = 'PASSED';
+        } elseif (str_contains($lastRestore, 'FAILED:')) {
+            $restoreStatus = 'FAILED';
+            $degrade();
+        } else {
+            $restoreStatus = 'CHECK REQUIRED';
         }
     }
 }
 
-// 5. Storage & Disk Utilization
-$storageOk = is_dir($rootDir . '/public_html/uploads') && is_writable($rootDir . '/public_html/uploads');
-$storageStatus = $storageOk ? 'Available (Writable)' : 'CHECK REQUIRED (Uploads not writable)';
-if (!$storageOk) {
-    $healthy = false;
+// 5. Storage, Disk & Worker Cron Freshness
+$uploadsDir = $rootDir . '/public_html/uploads';
+$storageStatus = (!is_dir($uploadsDir))
+    ? 'NOT CONFIGURED'
+    : (is_writable($uploadsDir) ? 'AVAILABLE' : 'UNAVAILABLE');
+if ($storageStatus !== 'AVAILABLE') {
+    $degrade();
 }
 
 $diskPct = 'Unknown';
+$diskFree = 'Unknown';
 $tot = @disk_total_space('/');
 $free = @disk_free_space('/');
 if ($tot && $free !== false && $tot > 0) {
     $pct = round((($tot - $free) / $tot) * 100, 1);
     $freeGb = round($free / (1024 * 1024 * 1024), 2);
-    $diskPct = "{$pct}% used ({$freeGb} GB free)";
+    $diskPct = "{$pct}%";
+    $diskFree = "{$freeGb} GB free";
     if ($pct >= (float)Env::get('MONITOR_DISK_CRIT', 90)) {
-        $healthy = false;
+        $overallStatus = 'DOWN';
+    } elseif ($pct >= (float)Env::get('MONITOR_DISK_WARN', 80)) {
+        $degrade();
     }
 }
 
-// 6. Commit & Run Details
+$workerLog = $rootDir . '/shared/logs/worker.log';
+$cronStatus = 'NOT CONFIGURED';
+if (is_file($workerLog)) {
+    $ageSec = time() - (int)@filemtime($workerLog);
+    $cronStatus = $ageSec <= 300 ? "ACTIVE (worker {$ageSec}s ago)" : "STALE ({$ageSec}s ago — CHECK REQUIRED)";
+}
+
+// 6. Commit & Workflow Details
 $git = static function (string $fmt) use ($rootDir): string {
     if (!function_exists('exec') || !is_dir($rootDir . '/.git')) {
         return '';
@@ -215,41 +282,52 @@ $git = static function (string $fmt) use ($rootDir): string {
     return $code === 0 && isset($out[0]) ? trim((string)$out[0]) : '';
 };
 $fullSha    = (string)(getenv('GITHUB_SHA') ?: $git('rev-parse HEAD'));
-$shortSha   = $fullSha !== '' ? substr($fullSha, 0, 7) : (string)Env::get('APP_COMMIT_SHA', '500a6ea');
+$shortSha   = $fullSha !== '' ? substr($fullSha, 0, 7) : (string)Env::get('APP_COMMIT_SHA', '1e36b8e');
 $branch     = (string)(getenv('GITHUB_REF_NAME') ?: ($git('rev-parse --abbrev-ref HEAD') ?: 'main'));
 $author     = (string)(getenv('GITHUB_ACTOR') ?: ($git('log -1 --format=%an') ?: 'Aviraj'));
+$triggered  = (string)(getenv('GITHUB_ACTOR') ?: 'EC2 Cron (' . get_current_user() . ')');
 $commitMsg  = (string)($git('log -1 --format=%s') ?: 'Scheduled daily health check');
 $commitTime = (string)($git('log -1 --format=%cI') ?: gmdate('c'));
-$workflow   = getenv('GITHUB_WORKFLOW') ?: 'EC2 Daily Health Cron';
+$wfName     = getenv('GITHUB_WORKFLOW') ?: 'Infinity Learning Daily Health Cron';
+$runNumber  = getenv('GITHUB_RUN_NUMBER') ? '#' . getenv('GITHUB_RUN_NUMBER') : 'Cron';
 $runUrl     = (getenv('GITHUB_REPOSITORY') && getenv('GITHUB_RUN_ID'))
     ? 'https://github.com/' . getenv('GITHUB_REPOSITORY') . '/actions/runs/' . getenv('GITHUB_RUN_ID')
-    : 'Local Host (' . (gethostname() ?: 'ec2') . ')';
+    : 'Host: ' . (gethostname() ?: 'ec2');
 
-$sent = DiscordNotifier::sendDailyReport([
-    'Application'             => 'Infinity Learning',
-    'Environment'             => $envName,
-    'Overall Health'          => $healthy ? 'HEALTHY' : 'ATTENTION (CHECK REQUIRED)',
-    'API Availability'        => $apiStatus,
+$fields = [
+    'Application | Env'       => "Infinity Learning ({$envName})",
+    'Overall Health'          => $overallStatus,
+    'PRODUCTION /healthz'     => $prodReadOnlyStatus,
+    'STAGING /healthz'        => $stgReadOnlyStatus,
     'Routing Engine'          => $routingStatus,
     'Primary Database'        => $dbStatus,
     'Redis Cache'             => $redisStatus,
     'Database Backup'         => $dbBackupSummary,
-    'Registered Accounts'     => $accountsSummary,
-    'Courses & Assessments'   => $inventorySummary,
-    'Job Queue'               => "{$pendingJobs} pending · {$processingJobs} processing · {$failedJobs} failed",
-    'Backup Status'           => $backupStatus,
-    'Restore Verification'    => $restoreStatus,
+    'Schools | Accounts'      => "{$schoolsCount} schools · {$usersCount} users",
+    'Students | Teachers'     => "{$studentsCount} students · {$teachersCount} teachers",
+    'Courses & Assessments'   => $coursesCount,
+    'Job Queue'               => "{$pendingJobs} pending · {$processingJobs} proc · {$failedJobs} failed",
+    'Backup | Restore'        => "{$backupStatus} | {$restoreStatus}",
     'Storage Status'          => $storageStatus,
     'Last Backup'             => $lastBackupTime,
-    'PHP Application'         => 'Online (PHP ' . PHP_VERSION . ')',
-    'Disk Utilization'        => $diskPct,
-    'Discord Alerts'          => DiscordNotifier::isEnabled('alerts') ? 'Connected' : 'NOT CONFIGURED',
-    'Commit Author'           => $author,
+    'Last Backup Attempt'     => $lastAttemptTime,
+    'PHP | Disk'              => 'PHP ' . PHP_VERSION . " · {$diskPct} ({$diskFree})",
+    'Cron | Discord Alerts'   => "{$cronStatus} · " . (DiscordNotifier::isEnabled('alerts') ? 'Alerts OK' : 'Alerts OFF'),
     'Short SHA | Branch'      => "`{$shortSha}` | `{$branch}`",
-    'Full SHA'                => ['value' => '`' . ($fullSha !== '' ? $fullSha : $shortSha) . '`', 'inline' => false],
-    'Commit Message'          => ['value' => DiscordNotifier::sanitize($commitMsg), 'inline' => false],
-    'Commit Timestamp'        => ['value' => $commitTime, 'inline' => false],
-    'Workflow & Run'          => ['value' => "{$workflow} — {$runUrl}", 'inline' => false],
-], $healthy, ['environment' => $envName]);
+    'Commit Author | Actor'   => "{$author} | {$triggered}",
+    'Workflow | Run #'        => "{$wfName} ({$runNumber})",
+];
 
-echo "[" . gmdate('c') . "] Daily report sent=" . ($sent ? 'true' : 'false') . "\n";
+if ($lastFailureReason !== 'None') {
+    $fields['Last Backup Failure Reason'] = ['value' => $lastFailureReason, 'inline' => false];
+}
+$fields['Full SHA']         = ['value' => '`' . ($fullSha !== '' ? $fullSha : $shortSha) . '`', 'inline' => false];
+$fields['Commit Message']   = ['value' => DiscordNotifier::sanitize($commitMsg), 'inline' => false];
+$fields['Commit Timestamp & Run'] = ['value' => "{$commitTime}\n{$runUrl}", 'inline' => false];
+
+$sent = DiscordNotifier::sendDailyReport($fields, $overallStatus === 'HEALTHY', [
+    'environment'    => $envName,
+    'overall_status' => $overallStatus,
+]);
+
+echo "[" . gmdate('c') . "] Daily report ({$overallStatus}) sent=" . ($sent ? 'true' : 'false') . "\n";

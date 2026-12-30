@@ -287,6 +287,12 @@ final class DiscordNotifier
             return false;
         }
         $env  = strtoupper((string)($meta['environment'] ?? Env::get('ALERT_ENVIRONMENT', (string)Env::get('APP_ENV', 'staging'))));
+        $statusLabel = strtoupper((string)($meta['overall_status'] ?? ($healthy ? 'HEALTHY' : 'DEGRADED')));
+        $color = match ($statusLabel) {
+            'HEALTHY' => self::COLORS['recovered'],
+            'DOWN'    => self::COLORS['critical'],
+            default   => self::COLORS['warning'],
+        };
         $date = gmdate('d F Y');
         $fields = [];
         foreach ($rows as $label => $val) {
@@ -303,9 +309,9 @@ final class DiscordNotifier
         return self::send([
             'username' => 'Infinity Learning Monitor',
             'embeds'   => [[
-                'title'       => 'INFINITY LEARNING — DAILY SERVER REPORT (' . ($healthy ? 'HEALTHY' : 'ATTENTION') . ')',
+                'title'       => "INFINITY LEARNING — DAILY SERVER REPORT ({$statusLabel})",
                 'description' => (string)($meta['description'] ?? "{$date} · {$env}"),
-                'color'       => $healthy ? self::COLORS['recovered'] : self::COLORS['warning'],
+                'color'       => $color,
                 'fields'      => $fields,
                 'footer'      => ['text' => "{$env} · Daily Summary · " . gmdate('H:i:s') . ' UTC'],
                 'timestamp'   => gmdate('c'),
