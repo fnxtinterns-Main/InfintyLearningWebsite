@@ -36,10 +36,8 @@ if ($role === 'student') {
     Helper::redirect('/dashboard');
 }
 
-$report = $attemptId > 0 ? WrittenCommunication::buildReport($db, $attemptId, $restrictStudentId) : null;
-if ($report && $isStaff && !Auth::isSuperAdmin() && $schoolId > 0 && (int)($report['attempt']['school_id'] ?? 0) !== $schoolId) {
-    $report = null;
-}
+$restrictSchoolId = ($isStaff && !Auth::isSuperAdmin()) ? ($schoolId > 0 ? $schoolId : -1) : null;
+$report = $attemptId > 0 ? WrittenCommunication::buildReport($db, $attemptId, $restrictStudentId, $restrictSchoolId) : null;
 
 $pageTitle = 'Written Communication Report — QuizWiz';
 require Helper::view('layouts/header.php');

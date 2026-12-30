@@ -583,15 +583,15 @@ final class WrittenCommunication
         }
     }
 
-    public static function approveReview(PDO $db, int $attemptId, int $reviewerId, array $finalMarksByQuestion, array $notesByQuestion, string $teacherFeedback): array
+    public static function approveReview(PDO $db, int $attemptId, int $reviewerId, array $finalMarksByQuestion, array $notesByQuestion, string $teacherFeedback, ?int $restrictSchoolId = null): array
     {
         $db->beginTransaction();
         try {
             $attStmt = $db->prepare("SELECT * FROM wc_attempts WHERE id = ? FOR UPDATE");
             $attStmt->execute([$attemptId]);
             $attempt = $attStmt->fetch(PDO::FETCH_ASSOC);
-            if (!$attempt) {
-                throw new InvalidArgumentException('Attempt not found.');
+            if (!$attempt || ($restrictSchoolId !== null && (int)($attempt['school_id'] ?? 0) !== $restrictSchoolId)) {
+                throw new InvalidArgumentException('Attempt not found or access denied.');
             }
 
             $ansStmt = $db->prepare("
@@ -646,7 +646,7 @@ final class WrittenCommunication
         }
     }
 
-    public static function buildReport(PDO $db, int $attemptId, ?int $restrictStudentId = null): ?array
+    public static function buildReport(PDO $db, int $attemptId, ?int $restrictStudentId = null, ?int $restrictSchoolId = null): ?array
     {
         self::ensureTables($db);
         $sql = "
@@ -662,6 +662,10 @@ final class WrittenCommunication
         if ($restrictStudentId !== null) {
             $sql .= " AND att.student_user_id = ?";
             $params[] = $restrictStudentId;
+        }
+        if ($restrictSchoolId !== null) {
+            $sql .= " AND att.school_id = ?";
+            $params[] = $restrictSchoolId;
         }
         $stmt = $db->prepare($sql . " LIMIT 1");
         $stmt->execute($params);

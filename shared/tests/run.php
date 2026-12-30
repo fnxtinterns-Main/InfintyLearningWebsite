@@ -313,5 +313,23 @@ it('Written Communication Assessment config, rubric, descriptive eval & NATT iso
     assert(!str_contains(json_encode($nattSkills), 'Communication'), 'NATT must never include Communication');
 });
 
+it('Written Communication cross-school authorization guards and CSRF checks', function () {
+    $rmApprove = new \ReflectionMethod(\App\WrittenCommunication::class, 'approveReview');
+    $paramsA   = $rmApprove->getParameters();
+    assert(count($paramsA) >= 7 && $paramsA[6]->getName() === 'restrictSchoolId' && $paramsA[6]->allowsNull(), 'approveReview must accept nullable restrictSchoolId');
+
+    $rmReport = new \ReflectionMethod(\App\WrittenCommunication::class, 'buildReport');
+    $paramsR  = $rmReport->getParameters();
+    assert(count($paramsR) >= 4 && $paramsR[3]->getName() === 'restrictSchoolId' && $paramsR[3]->allowsNull(), 'buildReport must accept nullable restrictSchoolId');
+
+    $reviewSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/written_comm_review.php');
+    assert($reviewSrc !== false, 'written_comm_review.php must exist');
+    assert(str_contains($reviewSrc, "Auth::requireRole('admin', 'school_admin', 'teacher')"), 'Staff role check required');
+    assert(str_contains($reviewSrc, 'Session::verifyCsrf'), 'CSRF check required in review handler');
+    assert(str_contains($reviewSrc, '$restrictSchoolId'), 'School isolation variable required in review view');
+    assert(str_contains($reviewSrc, 'approveReview($db, $aid, (int)$user[\'id\'], $marks, $notes, $fb, $restrictSchoolId)'), 'approveReview must receive restrictSchoolId');
+    assert(str_contains($reviewSrc, 'buildReport($db, $selectedId, null, $restrictSchoolId)'), 'buildReport must receive restrictSchoolId');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

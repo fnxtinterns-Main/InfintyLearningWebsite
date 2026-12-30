@@ -7,7 +7,7 @@ use App\Notification;
 $user = Auth::user();
 $role = Auth::role();
 $currentHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? '')[0]);
-$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$currentPath = (string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 $isQuizWizSite = ($currentHost === 'quizwiz.infintylearning.net') || str_starts_with($currentPath, '/quizwiz');
 $isActive = fn(string $p) => $currentPath === $p ? ' class="active"' : '';
 
@@ -828,7 +828,7 @@ select option {
 <?php
 // 4.B: Breadcrumbs Engine
 $crumbs = [];
-$cleanUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$cleanUri = (string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 $rawSegments = array_values(array_filter(explode('/', trim($cleanUri, '/'))));
 $isAuthPage = in_array($cleanUri, ['/login', '/register', '/forgot', '/reset', '/otp'], true);
 if (!$isAuthPage && !empty($rawSegments) && $cleanUri !== '/') {

@@ -10,6 +10,8 @@ use App\WrittenCommunication;
 Auth::requireRole('admin', 'school_admin', 'teacher');
 $user     = Auth::user();
 $schoolId = (int)($user['school_id'] ?? 0);
+$isSuperAdmin = Auth::isSuperAdmin();
+$restrictSchoolId = $isSuperAdmin ? null : ($schoolId > 0 ? $schoolId : -1);
 $db       = Database::connect();
 WrittenCommunication::ensureTables($db);
 
@@ -18,6 +20,7 @@ $flashErr = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'approve_wc') {
     if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
+        http_response_code(403);
         $flashErr = 'Invalid security token.';
     } else {
         try {
@@ -25,9 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'appro
             $marks = is_array($_POST['final_marks'] ?? null) ? $_POST['final_marks'] : [];
             $notes = is_array($_POST['evaluator_notes'] ?? null) ? $_POST['evaluator_notes'] : [];
             $fb    = (string)($_POST['teacher_feedback'] ?? '');
-            WrittenCommunication::approveReview($db, $aid, (int)$user['id'], $marks, $notes, $fb);
+            WrittenCommunication::approveReview($db, $aid, (int)$user['id'], $marks, $notes, $fb, $restrictSchoolId);
             $flashOk = "Attempt #{$aid} evaluated and published.";
         } catch (\Throwable $e) {
+            if ($e->getMessage() === 'Attempt not found or access denied.') {
+                http_response_code(403);
+            }
             $flashErr = $e->getMessage();
         }
     }
@@ -41,17 +47,22 @@ $sql = "
     WHERE att.status != 'in_progress'
 ";
 $params = [];
-if (!Auth::isSuperAdmin() && $schoolId > 0) {
+if ($restrictSchoolId !== null) {
     $sql .= " AND att.school_id = ?";
-    $params[] = $schoolId;
+    $params[] = $restrictSchoolId;
 }
 $sql .= " ORDER BY FIELD(att.status, 'pending_review', 'evaluated'), att.id DESC LIMIT 100";
 $stmt = $db->prepare($sql);
 $stmt->execute($params);
 $attempts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$selectedId = (int)($_GET['attempt_id'] ?? ($attempts[0]['id'] ?? 0));
-$selectedReport = $selectedId > 0 ? WrittenCommunication::buildReport($db, $selectedId, null) : null;
+$requestedId = isset($_GET['attempt_id']) ? (int)$_GET['attempt_id'] : 0;
+$selectedId = $requestedId > 0 ? $requestedId : (int)($attempts[0]['id'] ?? 0);
+$selectedReport = $selectedId > 0 ? WrittenCommunication::buildReport($db, $selectedId, null, $restrictSchoolId) : null;
+if ($requestedId > 0 && $selectedReport === null) {
+    http_response_code(403);
+    $flashErr = $flashErr ?? 'Attempt not found or access denied.';
+}
 
 $pageTitle = 'Written Communication Review — QuizWiz';
 require Helper::view('layouts/header.php');
