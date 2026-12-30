@@ -116,6 +116,7 @@ $routes = [
     '/quizwiz/store'      => '/views/quizwiz/store.php',
     '/quizwiz/daily-quiz' => '/views/quizwiz/daily_quiz.php',
     '/quizwiz/puzzles'    => '/views/quizwiz/puzzles.php',
+    '/natt-report'        => '/views/quizwiz/natt_report.php',
     '/counseling'         => '/views/counseling/landing.php',
     '/counseling/apply'   => '/views/counseling/apply.php',
 
@@ -298,6 +299,7 @@ if ($host === 'quizwiz.infintylearning.net') {
         '/store'       => '/views/quizwiz/store.php',
         '/daily-quiz'  => '/views/quizwiz/daily_quiz.php',
         '/puzzles'     => '/views/quizwiz/puzzles.php',
+        '/natt-report' => '/views/quizwiz/natt_report.php',
         '/upload-quiz' => '/views/quizwiz/course_quiz_upload.php',
     ]);
 } elseif ($host === 'futurenxt.infintylearning.net') {

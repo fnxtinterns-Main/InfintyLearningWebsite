@@ -237,6 +237,22 @@ require \App\Helper::view('layouts/header.php');
             <?php endif; ?>
         </div>
 
+        <!-- NATT DIAGNOSTIC & IMPROVEMENT SYSTEM -->
+        <?php $latestNatt = \App\NattDiagnostic::getLatestForStudent($db, $studentId); ?>
+        <div class="card" style="padding:18px 20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:4px solid #EA580C;">
+            <div>
+                <div style="font-size:11px; font-weight:800; color:#EA580C; text-transform:uppercase;">📊 NATT Diagnostic Assessment (Group C)</div>
+                <?php if ($latestNatt): ?>
+                    <h3 style="margin:4px 0 2px; font-size:16px;">Latest Score: <?= Helper::e((string)$latestNatt['total_obtained']) ?> / 500 (<?= Helper::e((string)$latestNatt['overall_percentage']) ?>%)</h3>
+                    <p class="muted" style="margin:0; font-size:13px;">Assessed on <?= Helper::e((string)$latestNatt['assessed_at']) ?> · View your Skills vs. Scores graph, improvement plan &amp; next quiz.</p>
+                <?php else: ?>
+                    <h3 style="margin:4px 0 2px; font-size:16px;">Personalized Diagnostic &amp; Improvement Report</h3>
+                    <p class="muted" style="margin:0; font-size:13px;">Check your 5-skill NATT performance profile, target bands, and recommended quizzes.</p>
+                <?php endif; ?>
+            </div>
+            <a href="/natt-report" class="btn btn-primary btn-sm">📊 Open NATT Report →</a>
+        </div>
+
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->
         <h2 style="font-size:1.2rem; margin:0 0 12px;">⭐ Featured Courses</h2>
         <?php if (empty($featuredCourses)): ?>

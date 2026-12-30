@@ -238,5 +238,49 @@ it('Validates DiscordNotifier URL validation, secret scrubbing, and fail-safe di
     assert(\App\DiscordNotifier::sendAlert('Test', 'critical', 'Test event') === false, 'Disabled notifier must return false without throwing');
 });
 
+// NATT Diagnostic Assessment tests
+it('Validates NATT band boundaries, Rajni Jaiswal fixture, and strict score validation', function() {
+    $cfg = \App\NattDiagnostic::getConfig();
+    assert(count($cfg['skills']) === 5, 'NATT must configure exactly 5 skills');
+    assert(!isset($cfg['skills']['communication']), 'Communication must not appear in NATT config');
+
+    $boundaries = [
+        0   => ['Below Average', 'Red'],
+        49  => ['Below Average', 'Red'],
+        50  => ['Moderate', 'Yellow'],
+        65  => ['Moderate', 'Yellow'],
+        66  => ['High', 'Green'],
+        85  => ['High', 'Green'],
+        86  => ['Very High', 'Blue'],
+        100 => ['Very High', 'Blue'],
+    ];
+    foreach ($boundaries as $sc => [$expBand, $expColor]) {
+        $b = \App\NattDiagnostic::classifyBand($sc);
+        assert($b['band'] === $expBand && $b['color_name'] === $expColor, "Boundary {$sc} expected {$expBand}/{$expColor}");
+    }
+
+    $rajni = \App\NattDiagnostic::analyze([
+        'verbal_ability'        => 52,
+        'quantitative_aptitude' => 89,
+        'reasoning'             => 67,
+        'reading_comprehension' => 55,
+        'gk_gs_current_affairs' => 27,
+    ], ['student_name' => 'Rajni Jaiswal', 'student_group' => 'Group C']);
+
+    assert($rajni['total_obtained'] === 290 && $rajni['total_max'] === 500, 'Rajni total must be 290/500');
+    assert($rajni['overall_percentage'] === 58, 'Rajni percentage must be 58%');
+    assert($rajni['strongest_skill']['label'] === 'Quantitative Aptitude', 'Strongest skill must be Quantitative Aptitude');
+    assert($rajni['weakest_skill']['label'] === 'GK - GS - Current Affairs', 'Weakest skill must be GK - GS - Current Affairs');
+    assert($rajni['next_recommendation']['skill_label'] === 'GK - GS - Current Affairs', 'First recommendation must be GK - GS - Current Affairs');
+    assert(!str_contains(json_encode($rajni), 'Communication'), 'Communication must not appear in NATT report');
+
+    // Invalid & missing score checks
+    foreach ([['verbal_ability' => 50], ['verbal_ability' => -1, 'quantitative_aptitude' => 50, 'reasoning' => 50, 'reading_comprehension' => 50, 'gk_gs_current_affairs' => 50], ['verbal_ability' => 101, 'quantitative_aptitude' => 50, 'reasoning' => 50, 'reading_comprehension' => 50, 'gk_gs_current_affairs' => 50]] as $bad) {
+        $threw = false;
+        try { \App\NattDiagnostic::validateScores($bad); } catch (\InvalidArgumentException $e) { $threw = true; }
+        assert($threw === true, 'Invalid or missing NATT scores must throw InvalidArgumentException');
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
