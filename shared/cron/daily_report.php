@@ -128,28 +128,91 @@ try {
     $overallStatus = 'DOWN';
 }
 
-// 3. Redis Cache
+// 3. Redis Cache (Upstash REST API + ext-redis / TLS socket)
 $redisStatus = 'NOT CONFIGURED';
 try {
     $redisEnabled = filter_var(Env::get('REDIS_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
-    $redisHost = trim((string)Env::get('REDIS_HOST', ''));
-    if ($redisEnabled || $redisHost !== '') {
+    $restUrl      = rtrim(trim((string)Env::get('UPSTASH_REDIS_REST_URL', '')), '/');
+    $restToken    = trim((string)Env::get('UPSTASH_REDIS_REST_TOKEN', ''));
+    $redisHost    = trim((string)Env::get('REDIS_HOST', ''));
+    $redisPort    = (int)Env::get('REDIS_PORT', 6379);
+    $redisPass    = (string)Env::get('REDIS_PASSWORD', '');
+    $redisTimeout = (float)Env::get('REDIS_TIMEOUT', 2.0);
+    if ($redisTimeout <= 0) {
+        $redisTimeout = 2.0;
+    }
+
+    if ($restUrl !== '' && $restToken !== '' && function_exists('curl_init')) {
+        $t0 = microtime(true);
+        $ch = curl_init($restUrl . '/ping');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $restToken, 'Accept: application/json'],
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $rMs  = (int)round((microtime(true) - $t0) * 1000);
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($ch);
+        }
+        if ($code === 200 && is_string($resp) && str_contains($resp, 'PONG')) {
+            $redisStatus = "UP ({$rMs}ms · Upstash REST)";
+        } else {
+            $redisStatus = 'DOWN (CHECK REQUIRED)';
+            $degrade();
+        }
+    } elseif ($redisEnabled || $redisHost !== '') {
+        $cleanHost = (string)preg_replace('#^(rediss?|tls|tcp)://#i', '', $redisHost !== '' ? $redisHost : '127.0.0.1');
         if (class_exists('Redis')) {
             $t0 = microtime(true);
             $r = new \Redis();
-            $rHost = $redisHost !== '' ? $redisHost : '127.0.0.1';
-            $rPort = (int)Env::get('REDIS_PORT', 6379);
-            if (@$r->connect($rHost, $rPort, 2.0)) {
-                $r->ping();
+            if (@$r->connect($cleanHost, $redisPort, $redisTimeout)) {
+                if ($redisPass !== '') {
+                    @$r->auth($redisPass);
+                }
+                $pong = @$r->ping();
+                $rMs  = (int)round((microtime(true) - $t0) * 1000);
+                @$r->close();
+                if ($pong === true || str_contains((string)$pong, 'PONG')) {
+                    $redisStatus = "UP ({$rMs}ms)";
+                } else {
+                    $redisStatus = 'DOWN (CHECK REQUIRED)';
+                    $degrade();
+                }
+            } else {
+                $redisStatus = 'DOWN (CHECK REQUIRED)';
+                $degrade();
+            }
+        } elseif ($cleanHost !== '') {
+            $scheme = str_contains($cleanHost, 'upstash.io') || str_starts_with(strtolower($redisHost), 'rediss://') ? 'tls' : 'tcp';
+            $t0 = microtime(true);
+            $fp = @stream_socket_client("{$scheme}://{$cleanHost}:{$redisPort}", $errno, $errstr, $redisTimeout);
+            if ($fp) {
+                stream_set_timeout($fp, (int)ceil($redisTimeout));
+                $authOk = true;
+                if ($redisPass !== '') {
+                    fwrite($fp, "*2\r\n\$4\r\nAUTH\r\n\$" . strlen($redisPass) . "\r\n{$redisPass}\r\n");
+                    $authOk = str_starts_with((string)fgets($fp, 256), '+OK');
+                }
+                fwrite($fp, "*1\r\n\$4\r\nPING\r\n");
+                $pingResp = (string)fgets($fp, 256);
                 $rMs = (int)round((microtime(true) - $t0) * 1000);
-                $redisStatus = "UP ({$rMs}ms)";
-                $r->close();
+                fclose($fp);
+                if ($authOk && str_contains($pingResp, 'PONG')) {
+                    $redisStatus = "UP ({$rMs}ms · {$scheme})";
+                } else {
+                    $redisStatus = 'DOWN (CHECK REQUIRED)';
+                    $degrade();
+                }
             } else {
                 $redisStatus = 'DOWN (CHECK REQUIRED)';
                 $degrade();
             }
         } else {
-            $redisStatus = 'NOT CONFIGURED (ext-redis missing)';
+            $redisStatus = 'CHECK REQUIRED';
         }
     }
 } catch (\Throwable $e) {
