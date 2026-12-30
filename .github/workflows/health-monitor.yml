@@ -37,7 +37,7 @@ jobs:
           fi
 
       - name: Post Infinity Learning Health Report to Discord (#daily-health-reports)
-        if: always() && secrets.DISCORD_REPORT_WEBHOOK != ''
+        if: always()
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
           PROD_CODE: ${{ steps.probe.outputs.prod_code }}
@@ -46,6 +46,10 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           COMMIT_TS: ${{ github.event.head_commit.timestamp }}
         run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "DISCORD_REPORT_WEBHOOK secret is not configured (skipping Discord report)."
+            exit 0
+          fi
           SHORT_SHA="${GITHUB_SHA:0:7}"
           STATUS="HEALTHY"
           COLOR=2278750
@@ -95,11 +99,15 @@ jobs:
           curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL" >/dev/null || echo "Discord report webhook post failed (non-fatal)"
 
       - name: Push-Triggered Monitor Alert (#server_alerts on failure)
-        if: always() && github.event_name == 'push' && steps.probe.outputs.prod_code != '200' && secrets.DISCORD_ALERT_WEBHOOK != ''
+        if: always() && github.event_name == 'push' && steps.probe.outputs.prod_code != '200'
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_ALERT_WEBHOOK }}
           PROD_CODE: ${{ steps.probe.outputs.prod_code }}
         run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "DISCORD_ALERT_WEBHOOK secret is not configured (skipping push failure alert)."
+            exit 0
+          fi
           PAYLOAD=$(jq -n \
             --arg desc "Push-triggered health check detected PRODUCTION /healthz HTTP ${PROD_CODE} on branch ${GITHUB_REF_NAME} (commit ${GITHUB_SHA:0:7}, actor ${GITHUB_ACTOR})." \
             --arg runurl "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
