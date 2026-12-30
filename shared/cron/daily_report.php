@@ -142,26 +142,61 @@ try {
         $redisTimeout = 2.0;
     }
 
-    if ($restUrl !== '' && $restToken !== '' && function_exists('curl_init')) {
+    if ($restUrl !== '' && $restToken !== '') {
         $t0 = microtime(true);
-        $ch = curl_init($restUrl . '/ping');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $restToken, 'Accept: application/json'],
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT        => 5,
-            CURLOPT_SSL_VERIFYPEER => true,
-        ]);
-        $resp = curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $rMs  = (int)round((microtime(true) - $t0) * 1000);
-        if (PHP_VERSION_ID < 80000) {
-            curl_close($ch);
-        }
-        if ($code === 200 && is_string($resp) && str_contains($resp, 'PONG')) {
-            $redisStatus = "UP ({$rMs}ms · Upstash REST)";
+        $code = 0;
+        $resp = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($restUrl . '/ping');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $restToken, 'Accept: application/json'],
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $resp = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if (PHP_VERSION_ID < 80000) {
+                curl_close($ch);
+            }
+        } elseif (filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
+            $ctx = stream_context_create([
+                'http' => [
+                    'method'        => 'GET',
+                    'header'        => "Authorization: Bearer {$restToken}\r\nAccept: application/json\r\n",
+                    'timeout'       => 5,
+                    'ignore_errors' => true,
+                ],
+                'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
+            ]);
+            $resp = @file_get_contents($restUrl . '/ping', false, $ctx);
+            if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $hm)) {
+                $code = (int)$hm[1];
+            }
         } else {
-            $redisStatus = 'DOWN (CHECK REQUIRED)';
+            $code = -1;
+        }
+        $rMs = (int)round((microtime(true) - $t0) * 1000);
+        if ($code === -1) {
+            $redisStatus = 'CHECK REQUIRED (No HTTP client)';
+            $degrade();
+        } elseif ($code === 200 && is_string($resp)) {
+            $decoded = json_decode($resp, true);
+            if (is_array($decoded) && ($decoded['result'] ?? '') === 'PONG') {
+                $redisStatus = "UP ({$rMs}ms · Upstash REST)";
+            } else {
+                $redisStatus = 'CHECK REQUIRED (Malformed REST response)';
+                $degrade();
+            }
+        } elseif ($code === 401 || $code === 403) {
+            $redisStatus = 'DOWN (Auth failed — CHECK REQUIRED)';
+            $degrade();
+        } elseif ($code > 0) {
+            $redisStatus = "DOWN (HTTP {$code} — CHECK REQUIRED)";
+            $degrade();
+        } else {
+            $redisStatus = 'DOWN (Timeout/Unreachable)';
             $degrade();
         }
     } elseif ($redisEnabled || $redisHost !== '') {
