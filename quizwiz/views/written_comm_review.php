@@ -82,7 +82,7 @@ require Helper::view('layouts/header.php');
                             <td style="padding:6px;"><?= Helper::e(ucwords(str_replace('_', ' ', $a['status']))) ?></td>
                             <td style="padding:6px;"><?= Helper::e((string)$a['objective_score']) ?> / 50</td>
                             <td style="padding:6px;"><?= $a['total_score'] !== null ? Helper::e((string)$a['total_score']) . ' / 100 (' . Helper::e((string)$a['performance_band']) . ')' : 'Pending Review' ?></td>
-                            <td style="padding:6px;"><a href="/written-comm/review?attempt_id=<?= (int)$a['id'] ?>" class="btn btn-sm btn-ghost">Review →</a></td>
+                            <td style="padding:6px;"><a href="/written-communication/review?attempt_id=<?= (int)$a['id'] ?>" class="btn btn-sm btn-ghost">Review →</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -91,7 +91,7 @@ require Helper::view('layouts/header.php');
     </div>
 
     <?php if ($selectedReport): $sAtt = $selectedReport['attempt']; ?>
-        <form method="post" action="/written-comm/review?attempt_id=<?= (int)$sAtt['id'] ?>" class="card" style="padding:20px;">
+        <form method="post" action="/written-communication/review?attempt_id=<?= (int)$sAtt['id'] ?>" class="card" style="padding:20px;">
             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
             <input type="hidden" name="action" value="approve_wc">
             <input type="hidden" name="attempt_id" value="<?= (int)$sAtt['id'] ?>">

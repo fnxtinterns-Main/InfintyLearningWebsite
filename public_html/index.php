@@ -117,9 +117,9 @@ $routes = [
     '/quizwiz/daily-quiz' => '/views/quizwiz/daily_quiz.php',
     '/quizwiz/puzzles'    => '/views/quizwiz/puzzles.php',
     '/natt-report'        => '/views/quizwiz/natt_report.php',
-    '/written-comm'       => '/views/quizwiz/written_comm_exam.php',
-    '/written-comm/report'=> '/views/quizwiz/written_comm_report.php',
-    '/written-comm/review'=> '/views/quizwiz/written_comm_review.php',
+    '/written-communication'        => '/views/quizwiz/written_comm_exam.php',
+    '/written-communication/report' => '/views/quizwiz/written_comm_report.php',
+    '/written-communication/review' => '/views/quizwiz/written_comm_review.php',
     '/counseling'         => '/views/counseling/landing.php',
     '/counseling/apply'   => '/views/counseling/apply.php',
 
@@ -303,9 +303,9 @@ if ($host === 'quizwiz.infintylearning.net') {
         '/daily-quiz'  => '/views/quizwiz/daily_quiz.php',
         '/puzzles'             => '/views/quizwiz/puzzles.php',
         '/natt-report'         => '/views/quizwiz/natt_report.php',
-        '/written-comm'        => '/views/quizwiz/written_comm_exam.php',
-        '/written-comm/report' => '/views/quizwiz/written_comm_report.php',
-        '/written-comm/review' => '/views/quizwiz/written_comm_review.php',
+        '/written-communication'        => '/views/quizwiz/written_comm_exam.php',
+        '/written-communication/report' => '/views/quizwiz/written_comm_report.php',
+        '/written-communication/review' => '/views/quizwiz/written_comm_review.php',
         '/upload-quiz'         => '/views/quizwiz/course_quiz_upload.php',
     ]);
 } elseif ($host === 'futurenxt.infintylearning.net') {
@@ -330,6 +330,17 @@ if ($host === 'quizwiz.infintylearning.net') {
 // ---- Route to view file ----
 if ($uri === '/health' || $uri === '/healthz') {
     require __DIR__ . '/health.php';
+    exit;
+}
+// Backward-compatible redirects from legacy /written-comm URLs to canonical /written-communication URLs
+$legacyWcRedirects = [
+    '/written-comm'        => '/written-communication',
+    '/written-comm/report' => '/written-communication/report',
+    '/written-comm/review' => '/written-communication/review',
+];
+if (isset($legacyWcRedirects[$uri])) {
+    $qs = $_SERVER['QUERY_STRING'] ?? '';
+    header('Location: ' . $legacyWcRedirects[$uri] . ($qs !== '' ? '?' . $qs : ''), true, 308);
     exit;
 }
 $routeTarget = isset($routes[$uri]) ? Helper::view(str_replace('/views/', '', $routes[$uri])) : null;

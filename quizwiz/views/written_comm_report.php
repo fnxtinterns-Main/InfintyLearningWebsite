@@ -64,9 +64,9 @@ require Helper::view('layouts/header.php');
         <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
             <a href="/dashboard" class="btn btn-sm btn-ghost">← Back to Dashboard</a>
             <?php if ($role === 'student'): ?>
-                <a href="/written-comm" class="btn btn-sm btn-ghost">✍️ Take / Resume Assessment</a>
+                <a href="/written-communication" class="btn btn-sm btn-ghost">✍️ Take / Resume Assessment</a>
             <?php elseif ($isStaff): ?>
-                <a href="/written-comm/review" class="btn btn-sm btn-ghost">🧑‍🏫 Teacher Review Queue</a>
+                <a href="/written-communication/review" class="btn btn-sm btn-ghost">🧑‍🏫 Teacher Review Queue</a>
             <?php endif; ?>
             <?php if ($report): ?>
                 <button type="button" onclick="window.print()" class="btn btn-sm btn-primary">🖨️ Download PDF / Print</button>
@@ -79,7 +79,7 @@ require Helper::view('layouts/header.php');
             <h2>No Written Communication Attempt Found</h2>
             <p class="muted">Complete the 90-minute Written Communication Assessment to generate your personalized report.</p>
             <?php if ($role === 'student'): ?>
-                <a href="/written-comm" class="btn btn-primary btn-sm">Start Assessment →</a>
+                <a href="/written-communication" class="btn btn-primary btn-sm">Start Assessment →</a>
             <?php endif; ?>
         </div>
     <?php else: $att = $report['attempt']; ?>
@@ -189,7 +189,7 @@ require Helper::view('layouts/header.php');
                 <ul style="margin:6px 0 0 18px; padding:0; font-size:12.5px;">
                     <?php foreach ($report['history'] as $h): ?>
                         <li>
-                            <a href="/written-comm/report?attempt_id=<?= (int)$h['id'] ?>">Attempt #<?= (int)$h['id'] ?></a> —
+                            <a href="/written-communication/report?attempt_id=<?= (int)$h['id'] ?>">Attempt #<?= (int)$h['id'] ?></a> —
                             <?= $h['total_score'] !== null ? Helper::e((string)$h['total_score']) . '/100 (' . Helper::e((string)$h['performance_band']) . ')' : 'Pending Review' ?>
                             (<?= Helper::e(substr((string)($h['submitted_at'] ?: $h['created_at']), 0, 10)) ?>)
                         </li>

@@ -46,12 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? $_POST['action
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_wc') {
     if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
         Session::flash('error', 'Invalid security token.');
-        Helper::redirect('/written-comm');
+        Helper::redirect('/written-communication');
     }
     $answers = is_array($_POST['answers'] ?? null) ? $_POST['answers'] : [];
     $flagged = array_map('intval', is_array($_POST['flagged'] ?? null) ? $_POST['flagged'] : []);
     WrittenCommunication::submitAttempt($db, $attemptId, $studentId, $answers, $flagged);
-    Helper::redirect('/written-comm/report?attempt_id=' . $attemptId);
+    Helper::redirect('/written-communication/report?attempt_id=' . $attemptId);
 }
 
 $cfg = WrittenCommunication::getDefaultConfig();
@@ -110,7 +110,7 @@ require Helper::view('layouts/header.php');
         <?php $firstSec = false; endforeach; ?>
     </div>
 
-    <form id="wcExamForm" method="post" action="/written-comm">
+    <form id="wcExamForm" method="post" action="/written-communication">
         <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
         <input type="hidden" name="action" value="submit_wc">
 
@@ -218,7 +218,7 @@ function wcSaveAnswer(qid, secKey, answer) {
     }
     const badge = document.getElementById('wcAutosaveBadge');
     if (badge) badge.textContent = 'Saving...';
-    fetch('/written-comm?action=autosave', {
+    fetch('/written-communication?action=autosave', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ csrf: WC_CSRF, question_id: qid, section_key: secKey, answer: answer })
@@ -238,7 +238,7 @@ function wcMarkFlag(qid, secKey, isFlagged) {
     const ta = document.getElementById('ta-' + qid);
     const checked = document.querySelector('input[name="answers[' + qid + ']"]:checked');
     const ans = ta ? ta.value : (checked ? checked.value : '');
-    fetch('/written-comm?action=autosave', {
+    fetch('/written-communication?action=autosave', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ csrf: WC_CSRF, question_id: qid, section_key: secKey, answer: ans, flagged: isFlagged })

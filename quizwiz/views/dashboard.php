@@ -273,8 +273,8 @@ require \App\Helper::view('layouts/header.php');
                 <?php endif; ?>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="/written-comm" class="btn btn-primary btn-sm" style="background:#4F46E5; border-color:#4F46E5;">✍️ Take Assessment</a>
-                <a href="/written-comm/report" class="btn btn-outline btn-sm">📄 View Report</a>
+                <a href="/written-communication" class="btn btn-primary btn-sm" style="background:#4F46E5; border-color:#4F46E5;">✍️ Take Assessment</a>
+                <a href="/written-communication/report" class="btn btn-outline btn-sm">📄 View Report</a>
             </div>
         </div>
 
