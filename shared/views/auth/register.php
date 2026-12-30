@@ -97,20 +97,23 @@ require \App\Helper::view('layouts/header.php');
                         <label>Class / Group *</label>
                         <select name="current_class" required>
                             <option value="">— select class or group —</option>
-                            <optgroup label="Group A – Classes 1 to 6">
-                                <?php for ($g = 1; $g <= 6; $g++): ?>
+                            <optgroup label="Group A – Classes 1 to 5">
+                                <?php for ($g = 1; $g <= 5; $g++): ?>
                                     <?php $gVal = "Grade {$g}"; ?>
                                     <option value="<?= $gVal ?>" <?= Helper::old('current_class') === $gVal ? 'selected' : '' ?>>Class <?= $g ?> (Group A)</option>
                                 <?php endfor; ?>
                             </optgroup>
-                            <optgroup label="Group B – Classes 7 to 12">
-                                <?php for ($g = 7; $g <= 12; $g++): ?>
+                            <optgroup label="Group B – Classes 6 to 12">
+                                <?php for ($g = 6; $g <= 12; $g++): ?>
                                     <?php $gVal = "Grade {$g}"; ?>
                                     <option value="<?= $gVal ?>" <?= Helper::old('current_class') === $gVal ? 'selected' : '' ?>>Class <?= $g ?> (Group B)</option>
                                 <?php endfor; ?>
                             </optgroup>
-                            <optgroup label="Group C – Teachers">
+                            <optgroup label="Group C – 12th Pass (Civil Services, Teachers, College Students, etc.)">
+                                <option value="Group C - Civil Services" <?= Helper::old('current_class') === 'Group C - Civil Services' ? 'selected' : '' ?>>Civil Services Aspirant (Group C)</option>
                                 <option value="Group C - Teacher" <?= Helper::old('current_class') === 'Group C - Teacher' ? 'selected' : '' ?>>Teacher (Group C)</option>
+                                <option value="Group C - College Student" <?= Helper::old('current_class') === 'Group C - College Student' ? 'selected' : '' ?>>College Student (Group C)</option>
+                                <option value="Group C - 12th Pass / Other" <?= Helper::old('current_class') === 'Group C - 12th Pass / Other' ? 'selected' : '' ?>>12th Pass / Other (Group C)</option>
                             </optgroup>
                             <optgroup label="Other">
                                 <option value="Kindergarten" <?= Helper::old('current_class') === 'Kindergarten' ? 'selected' : '' ?>>Kindergarten / Pre-K</option>

@@ -597,9 +597,9 @@ window.addEventListener('click', function(e) {
                     <label class="label">Competition Group</label>
                     <select id="cfClassLevel" class="form-control">
                         <option value="Universal">Universal (All Groups)</option>
-                        <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
-                        <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
-                        <option value="Group C (Teachers)">Group C – Teachers</option>
+                        <option value="Group A (Classes 1-5)">Group A – Classes 1 to 5</option>
+                        <option value="Group B (Classes 6-12)">Group B – Classes 6 to 12</option>
+                        <option value="Group C (12th Pass: Civil Services, Teachers, College Students, etc.)">Group C – 12th Pass (Civil Services, Teachers, College Students, etc.)</option>
                     </select>
                 </div>
                 <div>

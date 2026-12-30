@@ -171,9 +171,9 @@ require \App\Helper::view('layouts/header.php');
                 <h1>Compete, Climb the Leaderboard &amp; Win Prizes</h1>
                 <p class="qw-hero-sub">Join live timed quiz championships, pick your preferred 6 AM – 11 PM slot, and earn Top-3 podium certificates.</p>
                 <div class="qw-hero-pills">
-                    <span class="qw-hero-pill">🎒 Group A: Classes 1–6</span>
-                    <span class="qw-hero-pill">🎓 Group B: Classes 7–12</span>
-                    <span class="qw-hero-pill">👩‍🏫 Group C: Teachers</span>
+                    <span class="qw-hero-pill">🎒 Group A: Classes 1–5</span>
+                    <span class="qw-hero-pill">🎓 Group B: Classes 6–12</span>
+                    <span class="qw-hero-pill">👩‍🏫 Group C: 12th Pass (Civil Services, Teachers, College Students, etc.)</span>
                     <span class="qw-hero-pill">🕒 6 AM – 11 PM Batches</span>
                     <span class="qw-hero-pill">🏅 Instant Certificates</span>
                 </div>

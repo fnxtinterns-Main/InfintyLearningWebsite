@@ -432,9 +432,9 @@ html[data-theme="light"] .kicker,
                     <?php if ($isQuizWiz): ?>
                         <select name="class_level" id="modalClassLevel" class="form-control" style="width:100%;">
                             <option value="Universal">Universal (All Groups)</option>
-                            <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
-                            <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
-                            <option value="Group C (Teachers)">Group C – Teachers</option>
+                            <option value="Group A (Classes 1-5)">Group A – Classes 1 to 5</option>
+                            <option value="Group B (Classes 6-12)">Group B – Classes 6 to 12</option>
+                            <option value="Group C (12th Pass: Civil Services, Teachers, College Students, etc.)">Group C – 12th Pass (Civil Services, Teachers, College Students, etc.)</option>
                         </select>
                     <?php else: ?>
                         <input type="text" name="class_level" id="modalClassLevel" class="form-control" placeholder="e.g. Class X, Grade 8" style="width:100%;">
@@ -705,9 +705,9 @@ html[data-theme="light"] .kicker,
                         <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Competition Group *</label>
                         <select id="qwClassLevel" class="form-control" required style="width:100%;">
                             <option value="Universal" selected>🌐 Universal (All Groups)</option>
-                            <option value="Group A (Classes 1-6)">Group A – Classes 1 to 6</option>
-                            <option value="Group B (Classes 7-12)">Group B – Classes 7 to 12</option>
-                            <option value="Group C (Teachers)">Group C – Teachers</option>
+                            <option value="Group A (Classes 1-5)">Group A – Classes 1 to 5</option>
+                            <option value="Group B (Classes 6-12)">Group B – Classes 6 to 12</option>
+                            <option value="Group C (12th Pass: Civil Services, Teachers, College Students, etc.)">Group C – 12th Pass (Civil Services, Teachers, College Students, etc.)</option>
                         </select>
                     </div>
                 <?php else: ?>
@@ -726,7 +726,7 @@ html[data-theme="light"] .kicker,
                         <label class="form-label" style="font-weight:700; font-size:13px; display:block; margin-bottom:4px; color:var(--il-text);">Target Class / Group *</label>
                         <select id="qwClassLevel" class="form-control" required style="width:100%;">
                             <?php 
-                            $classes = ['Universal', 'Group A (Classes 1-6)', 'Group B (Classes 7-12)', 'Group C (Teachers)', 'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
+                            $classes = ['Universal', 'Group A (Classes 1-5)', 'Group B (Classes 6-12)', 'Group C (12th Pass: Civil Services, Teachers, College Students, etc.)', 'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X', 'Class XI', 'Class XII', 'General Knowledge'];
                             foreach ($classes as $c): ?>
                                 <option value="<?= $c ?>" <?= $c === 'Universal' ? 'selected' : '' ?>><?= $c ?></option>
                             <?php endforeach; ?>
