@@ -117,6 +117,9 @@ $routes = [
     '/quizwiz/daily-quiz' => '/views/quizwiz/daily_quiz.php',
     '/quizwiz/puzzles'    => '/views/quizwiz/puzzles.php',
     '/natt-report'        => '/views/quizwiz/natt_report.php',
+    '/written-comm'       => '/views/quizwiz/written_comm_exam.php',
+    '/written-comm/report'=> '/views/quizwiz/written_comm_report.php',
+    '/written-comm/review'=> '/views/quizwiz/written_comm_review.php',
     '/counseling'         => '/views/counseling/landing.php',
     '/counseling/apply'   => '/views/counseling/apply.php',
 
@@ -298,9 +301,12 @@ if ($host === 'quizwiz.infintylearning.net') {
         '/courses'     => '/views/quizwiz/store.php',
         '/store'       => '/views/quizwiz/store.php',
         '/daily-quiz'  => '/views/quizwiz/daily_quiz.php',
-        '/puzzles'     => '/views/quizwiz/puzzles.php',
-        '/natt-report' => '/views/quizwiz/natt_report.php',
-        '/upload-quiz' => '/views/quizwiz/course_quiz_upload.php',
+        '/puzzles'             => '/views/quizwiz/puzzles.php',
+        '/natt-report'         => '/views/quizwiz/natt_report.php',
+        '/written-comm'        => '/views/quizwiz/written_comm_exam.php',
+        '/written-comm/report' => '/views/quizwiz/written_comm_report.php',
+        '/written-comm/review' => '/views/quizwiz/written_comm_review.php',
+        '/upload-quiz'         => '/views/quizwiz/course_quiz_upload.php',
     ]);
 } elseif ($host === 'futurenxt.infintylearning.net') {
     $routes = array_merge($routes, [

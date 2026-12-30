@@ -253,6 +253,48 @@ require \App\Helper::view('layouts/header.php');
             <a href="/natt-report" class="btn btn-primary btn-sm">📊 Open NATT Report →</a>
         </div>
 
+        <!-- WRITTEN COMMUNICATION ASSESSMENT (INDEPENDENT) -->
+        <?php $latestWc = \App\WrittenCommunication::getLatestForStudent($db, $studentId); ?>
+        <div class="card" style="padding:18px 20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:4px solid #4F46E5;">
+            <div>
+                <div style="font-size:11px; font-weight:800; color:#4F46E5; text-transform:uppercase;">✍️ Written Communication Assessment (Group C · Independent)</div>
+                <?php if ($latestWc): ?>
+                    <?php
+                    $wcStatus = (string)($latestWc['status'] ?? '');
+                    $wcScoreLabel = $wcStatus === 'evaluated'
+                        ? (string)$latestWc['total_score'] . ' / 100 (' . (string)$latestWc['overall_percentage'] . '%)'
+                        : ($wcStatus === 'pending_review' ? 'Pending Teacher Review (Obj: ' . (string)$latestWc['objective_score'] . ')' : 'In Progress');
+                    ?>
+                    <h3 style="margin:4px 0 2px; font-size:16px;"><?= Helper::e($wcScoreLabel) ?><?php if ($wcStatus === 'evaluated' && !empty($latestWc['performance_band'])): ?> · <?= Helper::e((string)$latestWc['performance_band']) ?><?php endif; ?></h3>
+                    <p class="muted" style="margin:0; font-size:13px;">6-section evaluation (100 marks · 90 mins): Vocabulary, Grammar, Comprehension, Written Expression, Practical &amp; Critical Expression.</p>
+                <?php else: ?>
+                    <h3 style="margin:4px 0 2px; font-size:16px;">Evaluate Your Written Communication Skills</h3>
+                    <p class="muted" style="margin:0; font-size:13px;">6-section assessment (100 marks · 90 mins) covering objective &amp; descriptive writing with rubric feedback.</p>
+                <?php endif; ?>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/written-comm" class="btn btn-primary btn-sm" style="background:#4F46E5; border-color:#4F46E5;">✍️ Take Assessment</a>
+                <a href="/written-comm/report" class="btn btn-outline btn-sm">📄 View Report</a>
+            </div>
+        </div>
+
+        <!-- COMBINED STUDENT DEVELOPMENT OVERVIEW (SEPARATE SCORES) -->
+        <div class="card" style="padding:18px 20px; margin-bottom:24px;">
+            <div style="font-size:11px; font-weight:800; color:var(--text-muted,#64748b); text-transform:uppercase; margin-bottom:10px;">🧭 Combined Student Development Overview (Separate Assessments)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px;">
+                <div style="padding:12px 14px; border:1px solid var(--border-color,#e2e8f0); border-radius:10px;">
+                    <div style="font-size:12px; font-weight:700; color:#EA580C;">A. NATT Diagnostic Assessment</div>
+                    <div style="font-size:18px; font-weight:800; margin:4px 0;"><?= $latestNatt ? Helper::e((string)$latestNatt['overall_percentage']) . '%' : 'Not Attempted' ?></div>
+                    <div class="muted" style="font-size:12px;">5 Aptitude Skills · Max 500 Marks<?= $latestNatt ? ' (' . Helper::e((string)$latestNatt['total_obtained']) . '/500)' : '' ?></div>
+                </div>
+                <div style="padding:12px 14px; border:1px solid var(--border-color,#e2e8f0); border-radius:10px;">
+                    <div style="font-size:12px; font-weight:700; color:#4F46E5;">B. Written Communication Assessment</div>
+                    <div style="font-size:18px; font-weight:800; margin:4px 0;"><?= ($latestWc && ($latestWc['status'] ?? '') === 'evaluated') ? Helper::e((string)$latestWc['overall_percentage']) . '%' : ($latestWc ? Helper::e(ucfirst(str_replace('_', ' ', (string)$latestWc['status']))) : 'Not Attempted') ?></div>
+                    <div class="muted" style="font-size:12px;">6 Writing Sections · Max 100 Marks<?= ($latestWc && ($latestWc['status'] ?? '') === 'evaluated') ? ' (' . Helper::e((string)$latestWc['total_score']) . '/100)' : '' ?></div>
+                </div>
+            </div>
+        </div>
+
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->
         <h2 style="font-size:1.2rem; margin:0 0 12px;">⭐ Featured Courses</h2>
         <?php if (empty($featuredCourses)): ?>

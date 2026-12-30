@@ -282,5 +282,36 @@ it('Validates NATT band boundaries, Rajni Jaiswal fixture, and strict score vali
     }
 });
 
+it('Written Communication Assessment config, rubric, descriptive eval & NATT isolation', function () {
+    $cfg = \App\WrittenCommunication::getDefaultConfig();
+    assert(count($cfg['sections']) === 6, 'Must have exactly 6 sections');
+    $totalMarks = array_sum(array_column($cfg['sections'], 'max_marks'));
+    $totalMins  = array_sum(array_column($cfg['sections'], 'time_minutes'));
+    assert($totalMarks === 100, 'Total marks must equal 100');
+    assert($totalMins === 90, 'Total duration must equal 90 minutes');
+
+    $rubric = \App\WrittenCommunication::getRubric();
+    $weightSum = array_sum(array_column($rubric, 'weight'));
+    assert(abs($weightSum - 1.0) < 0.0001, 'Rubric weights must sum to 1.00');
+
+    foreach ([0 => 'Below Average', 49 => 'Below Average', 50 => 'Moderate', 65 => 'Moderate', 66 => 'High', 85 => 'High', 86 => 'Very High', 100 => 'Very High'] as $pct => $exp) {
+        $band = \App\WrittenCommunication::classifyScore($pct);
+        assert($band['band'] === $exp, "WC score {$pct}% expected {$exp}");
+    }
+
+    $emptyEval = \App\WrittenCommunication::evaluateDescriptiveResponse('Write a formal email requesting a transcript.', '', 10.0);
+    assert((float)$emptyEval['suggested_marks'] === 0.0, 'Empty descriptive response must suggest 0 marks');
+
+    $goodText = "Dear Sir,\n\nI am writing to formally request an official transcript for my academic records. Firstly, I completed all required coursework in May 2026. Therefore, I kindly request your office to process this document at the earliest convenience.\n\nThank you for your time and assistance.\nSincerely,\nStudent";
+    $goodEval = \App\WrittenCommunication::evaluateDescriptiveResponse('Write a formal email requesting an official transcript.', $goodText, 10.0);
+    assert((float)$goodEval['suggested_marks'] > 0 && (float)$goodEval['suggested_marks'] <= 10.0, 'Valid response must score within bounds');
+    assert(isset($goodEval['criteria']['clarity_of_expression'], $goodEval['criteria']['grammar_accuracy'], $goodEval['criteria']['vocabulary'], $goodEval['criteria']['organization_structure'], $goodEval['criteria']['relevance_completeness']), 'All 5 rubric criteria must be returned');
+
+    // NATT isolation check
+    $nattSkills = \App\NattDiagnostic::getConfig()['skills'];
+    assert(count($nattSkills) === 5, 'NATT must still have exactly 5 skills');
+    assert(!str_contains(json_encode($nattSkills), 'Communication'), 'NATT must never include Communication');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
