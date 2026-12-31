@@ -14,6 +14,10 @@ final class Razorpay
         if (self::$bootstrapped) return;
         try {
             $db = Database::connect();
+            if (Database::guardNoDdlInTransaction($db, 'payment_transactions', 'Razorpay::ensureTable()')) {
+                self::$bootstrapped = true;
+                return;
+            }
             $db->exec("
                 CREATE TABLE IF NOT EXISTS `payment_transactions` (
                   `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,

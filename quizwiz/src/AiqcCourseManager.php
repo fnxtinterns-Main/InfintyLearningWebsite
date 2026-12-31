@@ -13,12 +13,17 @@ use PDO;
 final class AiqcCourseManager
 {
     public const PARENT_SLUG = 'all-india-quiz-championship-2027';
+    public const PROMO_CACHE_KEY = 'aiqc_promo_status_v1';
 
     private static bool $schemaReady = false;
 
     public static function ensureSchema(PDO $db): void
     {
         if (self::$schemaReady) {
+            return;
+        }
+        if (Database::guardNoDdlInTransaction($db, 'course_purchases', 'AiqcCourseManager::ensureSchema()')) {
+            self::$schemaReady = true;
             return;
         }
         $sqlPath = dirname(__DIR__, 2) . '/shared/database/migrations/20261231_aiqc_courses_purchases_receipts.sql';
@@ -646,6 +651,7 @@ final class AiqcCourseManager
                ->execute([$purchaseId, $adminId, $prev, "{$newStatus}/{$enrStatus}", $reason]);
 
             $db->commit();
+            self::invalidatePromoCache();
             $r = $db->prepare("SELECT * FROM course_purchases WHERE id = ?");
             $r->execute([$purchaseId]);
             return $r->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -806,17 +812,31 @@ final class AiqcCourseManager
         ];
     }
 
-    public static function getPromoStatus(PDO $db): array
+    public static function invalidatePromoCache(): void
     {
+        if (class_exists('\\App\\Cache')) {
+            \App\Cache::forget(self::PROMO_CACHE_KEY);
+        }
+    }
+
+    public static function getPromoStatus(PDO $db, bool $bypassCache = false): array
+    {
+        if (!$bypassCache && class_exists('\\App\\Cache')) {
+            $cached = \App\Cache::get(self::PROMO_CACHE_KEY);
+            if (is_array($cached) && isset($cached['promo_limit'], $cached['active_tier'])) {
+                return $cached;
+            }
+        }
+
         $cfg = self::getPricingConfig($db, false);
         try {
-            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= NOW()");
+            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP");
         } catch (\Throwable $e) {
         }
 
         $consumedIntro = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
         $consumedRegular = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'regular_1200'")->fetchColumn();
-        $activeReserved = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'reserved' AND tier = 'intro_500' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+        $activeReserved = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'reserved' AND tier = 'intro_500' AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)")->fetchColumn();
 
         $limit = max(0, (int)$cfg['promo_limit']);
         $enabled = !empty($cfg['promo_enabled']);
@@ -832,7 +852,7 @@ final class AiqcCourseManager
         $monthlyBasePaise = (int)$cfg['monthly_base_paise'];
         $monthlyTaxPaise = (int)intdiv($monthlyBasePaise * $gstBps + 5000, 10000);
 
-        return [
+        $status = [
             'config' => $cfg,
             'promo_enabled' => $enabled,
             'promo_limit' => $limit,
@@ -852,6 +872,10 @@ final class AiqcCourseManager
             'monthly_final_paise' => $monthlyBasePaise + $monthlyTaxPaise,
             'gst_bps' => $gstBps,
         ];
+        if (class_exists('\\App\\Cache')) {
+            \App\Cache::set(self::PROMO_CACHE_KEY, $status, 30);
+        }
+        return $status;
     }
 
     public static function updatePricingConfig(PDO $db, int $adminId, array $input, string $reason = ''): array
@@ -926,6 +950,7 @@ final class AiqcCourseManager
             if ($ownTx) {
                 $db->commit();
             }
+            self::invalidatePromoCache();
             self::ensureHierarchy($db);
             return $new;
         } catch (\Throwable $e) {
@@ -1037,6 +1062,7 @@ final class AiqcCourseManager
             if ($ownTx) {
                 $db->commit();
             }
+            self::invalidatePromoCache();
             $quote = self::quoteCourseCheckout($db, $studentUserId, $courseId);
             $quote['allocation_id'] = $allocId;
             $quote['promo_tier'] = $tier;
@@ -1071,6 +1097,7 @@ final class AiqcCourseManager
             return;
         }
         $db->prepare("UPDATE aiqc_promo_allocations SET status = 'released' WHERE id = ? AND status = 'reserved'")->execute([$allocationId]);
+        self::invalidatePromoCache();
     }
 
     public static function consumePromoSlot(PDO $db, int $studentUserId, string $orderId, int $purchaseId): array
@@ -1109,6 +1136,7 @@ final class AiqcCourseManager
             $regInr = number_format(((int)$cfg['annual_regular_base_paise']) / 100, 2, '.', '');
             $db->prepare("UPDATE aiverse_courses SET fee = ? WHERE course_kind = 'aiqc_annual'")->execute([$regInr]);
         }
+        self::invalidatePromoCache();
 
         return ['tier' => $tier, 'slot_number' => $slotNumber];
     }

@@ -132,4 +132,33 @@ final class Database
             }
         }
     }
+
+    /**
+     * Prevent implicit-commit DDL inside an active transaction.
+     * Returns true when inside a transaction and the table already exists (caller should skip DDL),
+     * false when not in a transaction, and throws if the required table is missing mid-transaction.
+     */
+    public static function guardNoDdlInTransaction(PDO $db, string $tableName, string $caller): bool
+    {
+        if (!$db->inTransaction()) {
+            return false;
+        }
+        $exists = false;
+        try {
+            $driver = strtolower((string)$db->getAttribute(PDO::ATTR_DRIVER_NAME));
+            if ($driver === 'sqlite') {
+                $st = $db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1");
+                $st->execute([$tableName]);
+                $exists = (bool)$st->fetchColumn();
+            } else {
+                $exists = (bool)$db->query("SHOW TABLES LIKE " . $db->quote($tableName))->fetchColumn();
+            }
+        } catch (Throwable $e) {
+            $exists = false;
+        }
+        if ($exists) {
+            return true;
+        }
+        throw new \RuntimeException("{$caller} must be called before starting a transaction (missing '{$tableName}').");
+    }
 }

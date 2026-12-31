@@ -202,7 +202,10 @@ final class Aiverse
     {
         if (self::$bootstrapped) return;
         $db = Database::connect();
-        if ($db->inTransaction()) return;
+        if (Database::guardNoDdlInTransaction($db, 'aiverse_courses', 'Aiverse::ensureSchema()')) {
+            self::$bootstrapped = true;
+            return;
+        }
 
         // 1. Table for AI Courses
         $db->exec("

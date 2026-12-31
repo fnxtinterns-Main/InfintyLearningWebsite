@@ -689,5 +689,53 @@ it('P0/P2 remediation: AIQC refund schema safety, RateLimiter fail-closed, and P
     }
 });
 
+it('P4/P5 remediation: DDL transaction guard and AIQC promo cache invalidation', function () {
+    $pdo = new \PDO('sqlite::memory:');
+    $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+    assert(\App\Database::guardNoDdlInTransaction($pdo, 'sample_tbl', 'Test::ensure') === false, 'Outside transaction must return false');
+
+    $pdo->beginTransaction();
+    $threw = false;
+    try {
+        \App\Database::guardNoDdlInTransaction($pdo, 'sample_tbl', 'Test::ensure');
+    } catch (\RuntimeException $e) {
+        $threw = true;
+    }
+    assert($threw === true && $pdo->inTransaction() === true, 'Missing table inside transaction must throw without committing');
+    $pdo->rollBack();
+
+    $pdo->exec('CREATE TABLE sample_tbl (id INTEGER PRIMARY KEY)');
+    $pdo->beginTransaction();
+    assert(\App\Database::guardNoDdlInTransaction($pdo, 'sample_tbl', 'Test::ensure') === true && $pdo->inTransaction() === true, 'Existing table inside transaction must return true and keep tx open');
+    $pdo->rollBack();
+
+    // Promo cache & invalidation test
+    $pdo->exec("CREATE TABLE aiqc_pricing_config (config_key TEXT PRIMARY KEY, promo_limit INTEGER NOT NULL, promo_enabled INTEGER NOT NULL, monthly_base_paise INTEGER DEFAULT 10000, annual_original_paise INTEGER DEFAULT 200000, annual_intro_discount_paise INTEGER DEFAULT 150000, annual_intro_base_paise INTEGER DEFAULT 50000, annual_regular_discount_paise INTEGER DEFAULT 80000, annual_regular_base_paise INTEGER DEFAULT 120000, gst_bps INTEGER DEFAULT 1800)");
+    $pdo->exec("INSERT INTO aiqc_pricing_config (config_key, promo_limit, promo_enabled) VALUES ('AIQC_2027', 1000, 1)");
+    $pdo->exec("CREATE TABLE aiqc_promo_allocations (id INTEGER PRIMARY KEY AUTOINCREMENT, slot_number INTEGER NULL UNIQUE, student_user_id INTEGER NOT NULL, order_id TEXT NOT NULL UNIQUE, purchase_id INTEGER NULL, tier TEXT NOT NULL DEFAULT 'intro_500', status TEXT NOT NULL DEFAULT 'reserved', expires_at TEXT NULL)");
+
+    $rpSchema = new \ReflectionProperty(\App\AiqcCourseManager::class, 'schemaReady');
+    $rpSchema->setAccessible(true);
+    $origSchema = $rpSchema->getValue();
+    try {
+        $rpSchema->setValue(null, true);
+        \App\AiqcCourseManager::invalidatePromoCache();
+        $st1 = \App\AiqcCourseManager::getPromoStatus($pdo);
+        assert((int)$st1['slots_remaining'] === 1000, 'Initial slots_remaining must be 1000');
+
+        // Insert directly into DB; cached read stays 1000 until invalidated
+        $pdo->exec("INSERT INTO aiqc_promo_allocations (slot_number, student_user_id, order_id, purchase_id, tier, status) VALUES (1, 10, 'ord_cache_1', 10, 'intro_500', 'consumed')");
+        $stCached = \App\AiqcCourseManager::getPromoStatus($pdo);
+        assert((int)$stCached['slots_remaining'] === 1000, 'Cached promo status must be served before invalidation');
+
+        \App\AiqcCourseManager::invalidatePromoCache();
+        $stFresh = \App\AiqcCourseManager::getPromoStatus($pdo);
+        assert((int)$stFresh['slots_remaining'] === 999 && (int)$stFresh['consumed_intro_count'] === 1, 'After invalidation, fresh DB count (999) must be returned');
+        \App\AiqcCourseManager::invalidatePromoCache();
+    } finally {
+        $rpSchema->setValue(null, $origSchema);
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
