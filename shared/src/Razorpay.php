@@ -352,6 +352,7 @@ final class Razorpay
             $txNotes = !empty($tx['notes']) ? (json_decode((string)$tx['notes'], true) ?: []) : [];
             $bundleId = !empty($txNotes['bundle_id']) ? (int)$txNotes['bundle_id'] : (int)($meta['bundle_id'] ?? 0);
             $chapterId = !empty($txNotes['chapter_id']) ? (int)$txNotes['chapter_id'] : (int)($meta['chapter_id'] ?? 0);
+            $centralPurchaseId = 0;
             if ($chapterId > 0 && $userId > 0) {
                 try {
                     if (class_exists('\\App\\Aiverse')) {
@@ -371,9 +372,22 @@ final class Razorpay
                         : (!empty($txNotes['batch_slot']) ? (string)$txNotes['batch_slot'] : null);
                     \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, $chosenSlot, true);
                 }
+                if (class_exists('\\App\\AiqcCourseManager')) {
+                    $cpRow = \App\AiqcCourseManager::recordWebsitePurchase($db, $userId, $courseId, $orderId, $paymentId, $amount, ['receipt_number' => $receiptNo]);
+                    $centralPurchaseId = (int)($cpRow['id'] ?? 0);
+                }
             }
 
             $db->commit();
+
+            if ($centralPurchaseId > 0 && class_exists('\\App\\PurchaseReceipt')) {
+                try {
+                    \App\PurchaseReceipt::generatePdf($db, $centralPurchaseId);
+                    \App\PurchaseReceipt::sendEmailReceipt($db, $centralPurchaseId);
+                } catch (\Throwable $e) {
+                    error_log('Razorpay central receipt error: ' . $e->getMessage());
+                }
+            }
 
             return [
                 'success'        => true,

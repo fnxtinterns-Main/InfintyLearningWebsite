@@ -8,7 +8,7 @@ final class Mailer
     /**
      * Send a transactional email via SMTP.
      */
-    public static function send(string $to, string $subject, string $htmlBody, string $toName = '', ?array $smtpOverride = null): bool
+    public static function send(string $to, string $subject, string $htmlBody, string $toName = '', ?array $smtpOverride = null, array $attachments = []): bool
     {
         $config = require BASE_PATH . '/config/config.php';
         $smtp   = !empty($smtpOverride) ? $smtpOverride : $config['smtp'];
@@ -28,7 +28,7 @@ final class Mailer
 
         // Use PHPMailer
         if (class_exists('\\PHPMailer\\PHPMailer\\PHPMailer')) {
-            return self::sendWithPHPMailer($to, $toName, $subject, $htmlBody, $smtp);
+            return self::sendWithPHPMailer($to, $toName, $subject, $htmlBody, $smtp, $attachments);
         }
 
         // Fallback: native mail()
@@ -98,7 +98,7 @@ final class Mailer
     // INTERNAL
     // =========================================================
 
-    private static function sendWithPHPMailer(string $to, string $toName, string $subject, string $htmlBody, array $smtp): bool
+    private static function sendWithPHPMailer(string $to, string $toName, string $subject, string $htmlBody, array $smtp, array $attachments = []): bool
     {
         try {
             $config = require BASE_PATH . '/config/config.php';
@@ -159,6 +159,14 @@ final class Mailer
 
             // 5. Clean, authentic plain-text body (without raw CSS dump)
             $mail->AltBody = self::htmlToPlainText($fullHtml);
+
+            foreach ($attachments as $att) {
+                $path = is_array($att) ? (string)($att['path'] ?? '') : (string)$att;
+                $name = is_array($att) ? (string)($att['name'] ?? basename($path)) : basename($path);
+                if ($path !== '' && is_file($path)) {
+                    $mail->addAttachment($path, $name);
+                }
+            }
 
             return $mail->send();
         } catch (\Throwable $e) {

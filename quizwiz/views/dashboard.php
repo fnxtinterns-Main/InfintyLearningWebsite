@@ -321,10 +321,69 @@ require \App\Helper::view('layouts/header.php');
                 </p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/all-india-quiz-championship-2027" class="btn btn-sm btn-outline">🏆 AIQC 2027 Program</a>
                 <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;">🏆 <?= $aiqcVer ? 'Verification Status' : 'Verify AIQC Purchase' ?></a>
                 <a href="/daily-quiz?mode=daily" class="btn btn-outline btn-sm">⚡ Daily Quiz</a>
                 <a href="/daily-quiz?mode=weekly" class="btn btn-outline btn-sm">📅 Weekly Quiz</a>
             </div>
+        </div>
+
+        <!-- AIQC 2027 COURSE HIERARCHY & CENTRALIZED PURCHASE HISTORY -->
+        <?php $aiqcOverview = \App\AiqcCourseManager::getStudentAiqcOverview($db, $studentId); ?>
+        <div class="card" style="padding:18px 20px; margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div>
+                    <div style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">📚 AIQC 2027 Course Hierarchy &amp; Purchases</div>
+                    <h3 style="margin:2px 0 0; font-size:16px;"><?= Helper::e((string)$aiqcOverview['parent']['title']) ?></h3>
+                </div>
+                <a href="/all-india-quiz-championship-2027" class="btn btn-sm btn-outline">View All 12 Challengers →</a>
+            </div>
+
+            <?php if ($aiqcOverview['has_annual']): ?>
+                <div style="padding:10px 12px; background:#ECFDF5; color:#065F46; border-radius:8px; font-size:13px; margin-bottom:12px;">
+                    <strong>✓ Annual AIQC 2027 Package Active:</strong> All 12 Monthly Challenger courses (Jan–Dec 2027) are unlocked.
+                </div>
+            <?php elseif ($aiqcOverview['owned_monthly_id']): ?>
+                <div style="padding:10px 12px; background:#EFF6FF; color:#1E40AF; border-radius:8px; font-size:13px; margin-bottom:12px;">
+                    You own 1 Monthly Challenger course. Remaining individual monthly Challengers are locked; you may upgrade to the <a href="/all-india-quiz-championship-2027" style="font-weight:700; text-decoration:underline;">Annual AIQC 2027 Package</a>.
+                </div>
+            <?php endif; ?>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:14px;">
+                <?php foreach ($aiqcOverview['children'] as $ch):
+                    $cid = (int)$ch['id'];
+                    $inc = $aiqcOverview['has_annual'] || in_array($cid, $aiqcOverview['enrolled_ids'], true);
+                ?>
+                    <div style="padding:8px 10px; border:1px solid var(--il-border,#E5E7EB); border-radius:8px; font-size:12px;">
+                        <div style="font-weight:700;"><?= Helper::e((string)$ch['title']) ?></div>
+                        <div style="color:<?= $inc ? '#059669' : '#6B7280' ?>; font-weight:600;"><?= $inc ? ($aiqcOverview['has_annual'] ? '✓ Included (Annual)' : '✓ Active') : 'Locked' ?></div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <?php if (!empty($aiqcOverview['purchases'])): ?>
+                <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Your Purchase History &amp; Receipts</div>
+                <div style="overflow-x:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                        <thead><tr style="text-align:left; border-bottom:1px solid var(--il-border,#E5E7EB);"><th style="padding:6px;">Course</th><th style="padding:6px;">Source / Ref</th><th style="padding:6px;">Amount</th><th style="padding:6px;">Status</th><th style="padding:6px;">Receipt</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($aiqcOverview['purchases'] as $pr): ?>
+                                <tr style="border-bottom:1px solid var(--il-border,#E5E7EB);">
+                                    <td style="padding:6px;"><?= Helper::e((string)$pr['course_name']) ?></td>
+                                    <td style="padding:6px;"><?= Helper::e(ucfirst((string)$pr['payment_source'])) ?> · <code><?= Helper::e((string)$pr['external_order_id']) ?></code></td>
+                                    <td style="padding:6px;">₹<?= number_format((float)$pr['final_amount'], 2) ?></td>
+                                    <td style="padding:6px;"><?= Helper::e((string)$pr['payment_status']) ?> / <?= Helper::e((string)$pr['enrollment_status']) ?></td>
+                                    <td style="padding:6px;">
+                                        <?php if ($pr['payment_status'] === 'paid'): ?>
+                                            <a href="/purchase-receipt?id=<?= (int)$pr['id'] ?>" target="_blank" rel="noopener">📄 <?= Helper::e((string)($pr['receipt_number'] ?: 'Download PDF')) ?></a>
+                                        <?php else: ?>—<?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
 
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->

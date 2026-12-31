@@ -120,8 +120,10 @@ $routes = [
     '/written-communication'        => '/views/quizwiz/written_comm_exam.php',
     '/written-communication/report' => '/views/quizwiz/written_comm_report.php',
     '/written-communication/review' => '/views/quizwiz/written_comm_review.php',
+    '/all-india-quiz-championship-2027'                 => '/views/quizwiz/aiqc_program.php',
     '/all-india-quiz-championship-2027/verify-purchase' => '/views/quizwiz/aiqc_verify.php',
     '/all-india-quiz-championship-2027/document'        => '/views/quizwiz/aiqc_document.php',
+    '/purchase-receipt'                                 => '/views/quizwiz/purchase_receipt.php',
     '/counseling'         => '/views/counseling/landing.php',
     '/counseling/apply'   => '/views/counseling/apply.php',
 
@@ -275,6 +277,7 @@ $routes = [
     '/admin/certificates'           => '/views/admin/certificates.php',
     '/admin/aiqc-verification'      => '/views/quizwiz/admin_aiqc_verification.php',
     '/admin/weekly-quizzes'         => '/views/quizwiz/admin_weekly_quizzes.php',
+    '/admin/course-purchases'       => '/views/quizwiz/admin_course_purchases.php',
     '/admin/questions'              => '/views/teacher/question_bank.php',
     '/school/questions'             => '/views/teacher/question_bank.php',
     '/school/assessments'           => '/views/teacher/assessments.php',
@@ -310,10 +313,13 @@ if ($host === 'quizwiz.infintylearning.net') {
         '/written-communication'        => '/views/quizwiz/written_comm_exam.php',
         '/written-communication/report' => '/views/quizwiz/written_comm_report.php',
         '/written-communication/review' => '/views/quizwiz/written_comm_review.php',
+        '/all-india-quiz-championship-2027'                 => '/views/quizwiz/aiqc_program.php',
         '/all-india-quiz-championship-2027/verify-purchase' => '/views/quizwiz/aiqc_verify.php',
         '/all-india-quiz-championship-2027/document'        => '/views/quizwiz/aiqc_document.php',
+        '/purchase-receipt'                                 => '/views/quizwiz/purchase_receipt.php',
         '/admin/aiqc-verification'                          => '/views/quizwiz/admin_aiqc_verification.php',
         '/admin/weekly-quizzes'                             => '/views/quizwiz/admin_weekly_quizzes.php',
+        '/admin/course-purchases'                           => '/views/quizwiz/admin_course_purchases.php',
         '/upload-quiz'         => '/views/quizwiz/course_quiz_upload.php',
     ]);
 } elseif ($host === 'futurenxt.infintylearning.net') {

@@ -374,5 +374,15 @@ it('QuizRotation course expiry logic, cryptoShuffle randomness, and server-side 
     assert($wkAdmin !== false && str_contains($wkAdmin, "Auth::requireRole('admin')") && str_contains($wkAdmin, 'Session::verifyCsrf'), 'admin_weekly_quizzes.php requires admin role and CSRF');
 });
 
+it('AIQC 2027 course hierarchy, centralized purchase security, and PDF receipt guards', function () {
+    $rcptView  = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/purchase_receipt.php');
+    $admPurch  = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/admin_course_purchases.php');
+    $rzpOrder  = file_get_contents(dirname(__DIR__, 2) . '/shared/views/payment/razorpay_create_order.php');
+    assert($rcptView !== false && str_contains($rcptView, 'Storage::resolvePrivate') && str_contains($rcptView, '$isOwner') && str_contains($rcptView, '$isAdmin'), 'purchase_receipt.php must enforce owner/admin IDOR check');
+    assert($admPurch !== false && str_contains($admPurch, "Auth::requireRole('admin')") && str_contains($admPurch, 'Session::verifyCsrf'), 'admin_course_purchases.php requires admin role and CSRF');
+    assert($rzpOrder !== false && str_contains($rzpOrder, 'checkPurchaseEligibility'), 'razorpay_create_order.php must enforce server-side AIQC purchase eligibility');
+    assert(class_exists('\\App\\AiqcCourseManager') && class_exists('\\App\\PurchaseReceipt'), 'AiqcCourseManager and PurchaseReceipt must autoload');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

@@ -87,6 +87,14 @@ if ($feeId > 0) {
         echo json_encode(['success' => false, 'error' => 'This course is currently deactivated and cannot be purchased.']);
         exit;
     }
+    if (class_exists('\\App\\AiqcCourseManager')) {
+        $elig = \App\AiqcCourseManager::checkPurchaseEligibility($db, $userId, $courseId);
+        if (empty($elig['allowed'])) {
+            http_response_code(409);
+            echo json_encode(['success' => false, 'error' => (string)($elig['reason'] ?? 'Not eligible to purchase this course.')]);
+            exit;
+        }
+    }
 
     $chosenSlot = trim((string)($data['batch_slot'] ?? ''));
     if ($chosenSlot !== '') {
