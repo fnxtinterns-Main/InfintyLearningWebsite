@@ -29,9 +29,15 @@ if (!Session::verifyCsrf($_POST['csrf'] ?? null)) {
 }
 
 $courseId = !empty($_POST['course_id']) ? (int)$_POST['course_id'] : null;
+$isAiqcCourse = false;
+$existing = null;
 if ($courseId) {
     $existing = Aiverse::getCourse($courseId);
-    if (!$existing || (!Auth::isSuperAdmin() && (int)($existing['school_id'] ?? 0) !== $schoolId)) {
+    $isAiqcCourse = $existing && in_array((string)($existing['course_kind'] ?? 'regular'), ['aiqc_annual', 'aiqc_monthly'], true);
+    $allowedOwner = Auth::isSuperAdmin()
+        || (int)($existing['school_id'] ?? 0) === $schoolId
+        || ($isQuizWiz && $isAiqcCourse && Auth::hasRole('admin'));
+    if (!$existing || !$allowedOwner) {
         Session::flash('error', 'Course not found or access denied.');
         Helper::redirect('/school/courses');
     }
@@ -45,7 +51,11 @@ if ($courseId) {
     }
 }
 $data = $_POST;
-$data['school_id'] = ($isQuizWiz || $isMathAI) ? $schoolId : null;
+$data['school_id'] = $isAiqcCourse ? null : (($isQuizWiz || $isMathAI) ? $schoolId : null);
+if ($isAiqcCourse && $existing) {
+    $data['fee'] = $existing['fee'];
+    $data['apply_gst'] = $existing['apply_gst'];
+}
 
 if (!empty($_FILES['thumbnail']['tmp_name'])) {
     try {

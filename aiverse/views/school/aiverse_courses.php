@@ -22,9 +22,34 @@ $isMathAI = School::isMathAI($schoolId);
 $allCourses = Aiverse::getCourses('all', ($isQuizWiz || $isMathAI) ? $schoolId : 0);
 $chaptersByCourse = [];
 $schoolAssessments = [];
+$aiqcParent = null;
+$aiqcChildren = [];
+$aiqcCourses = [];
+$aiqcPromo = null;
+$aiqcPurchaseStats = [];
 try {
     $cDb = Database::connect();
-    foreach ($allCourses as $ac) {
+    if ($isQuizWiz || !$isMathAI) {
+        $aiqcHier = \App\AiqcCourseManager::ensureHierarchy($cDb);
+        $aiqcParent = $aiqcHier['parent'] ?? null;
+        $aiqcChildren = $aiqcHier['children'] ?? [];
+        if ($aiqcParent) {
+            $aiqcCourses = array_merge([$aiqcParent], $aiqcChildren);
+        }
+        $aiqcPromo = \App\AiqcCourseManager::getPromoStatus($cDb);
+        $psRows = $cDb->query("
+            SELECT course_id,
+                   COUNT(*) AS total_cnt,
+                   SUM(verification_status IN ('verified','auto_verified') AND payment_status = 'paid') AS verified_cnt,
+                   SUM(verification_status = 'pending_verification') AS pending_cnt
+            FROM course_purchases
+            GROUP BY course_id
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($psRows as $psr) {
+            $aiqcPurchaseStats[(int)$psr['course_id']] = $psr;
+        }
+    }
+    foreach (array_merge($allCourses, $aiqcCourses) as $ac) {
         $chaptersByCourse[(int)$ac['id']] = Aiverse::getCourseChapters((int)$ac['id']);
     }
     $aStmt = $cDb->prepare("SELECT id, title FROM academic_assessments WHERE school_id = ? AND status = 'published' ORDER BY id DESC LIMIT 100");
@@ -56,7 +81,7 @@ foreach ($allEnrollments as $en) {
     ];
 }
 
-foreach ($allCourses as $c) {
+foreach (array_merge($allCourses, $aiqcCourses) as $c) {
     $cid = (int)$c['id'];
     $enrollCounts[$cid] = count($scholarsByCourse[$cid] ?? []);
 }
@@ -99,6 +124,110 @@ require \App\Helper::view('layouts/header.php');
             <div class="alert alert-danger" style="margin-bottom:20px; font-weight:600; font-size:14px; border-radius:10px;">
                 <?= Helper::e($msg) ?>
             </div>
+        <?php endif; ?>
+
+        <?php if (!empty($aiqcCourses)): ?>
+        <!-- ALL INDIA QUIZ CHAMPIONSHIP 2027 (13 COURSES: 1 ANNUAL PARENT + 12 MONTHLY CHALLENGERS) -->
+        <div id="aiqc-courses-admin" class="card" style="border:1.5px solid #D97706; border-radius:1rem; overflow:hidden; padding:0; margin-bottom:1.75rem;">
+            <div style="padding:1rem 1.25rem; border-bottom:1px solid var(--il-border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:linear-gradient(90deg, rgba(254,243,199,0.45) 0%, transparent 100%);">
+                <div>
+                    <div style="font-size:11px; font-weight:800; color:#B45309; text-transform:uppercase; letter-spacing:0.06em;">🏆 Championship Hierarchy (1 Annual Parent + 12 Monthly Challengers)</div>
+                    <h3 style="margin:2px 0 0; font-size:1.15rem;">ALL INDIA QUIZ CHAMPIONSHIP 2027</h3>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge badge-warning"><?= count($aiqcCourses) ?> AIQC Courses</span>
+                    <?php if ($aiqcPromo): ?>
+                        <span class="badge badge-info">Intro Slots: <?= (int)$aiqcPromo['consumed_intro_count'] ?> / <?= (int)$aiqcPromo['promo_limit'] ?></span>
+                    <?php endif; ?>
+                    <a href="/admin/course-purchases#course-banners" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:4px 10px; font-weight:700;">🖼️ Manage Banners</a>
+                    <a href="/admin/course-purchases" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:4px 10px; font-weight:700;">💳 Purchases &amp; Pricing</a>
+                </div>
+            </div>
+
+            <div style="overflow-x:auto; width:100%; -webkit-overflow-scrolling:touch;">
+                <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8125rem; margin:0;">
+                    <thead>
+                        <tr style="background:var(--surface-0); border-bottom:1px solid var(--il-border); text-align:left; font-size:0.6875rem; text-transform:uppercase; color:var(--il-muted);">
+                            <th style="padding:12px 14px;">Course &amp; Banner</th>
+                            <th style="padding:12px 14px;">Type</th>
+                            <th style="padding:12px 14px;">Price &amp; GST</th>
+                            <th style="padding:12px 14px;">Active Dates</th>
+                            <th style="padding:12px 14px;">Enrolled</th>
+                            <th style="padding:12px 14px;">Purchases</th>
+                            <th style="padding:12px 14px;">Status</th>
+                            <th style="padding:12px 14px; text-align:right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($aiqcCourses as $ac):
+                            $acid = (int)$ac['id'];
+                            $isParent = (($ac['course_kind'] ?? '') === 'aiqc_annual');
+                            $acFee = (float)($ac['fee'] ?? 0);
+                            $acTotal = Aiverse::effectiveFee($ac);
+                            $acEnrolled = (int)($enrollCounts[$acid] ?? 0);
+                            $pStat = $aiqcPurchaseStats[$acid] ?? ['total_cnt' => 0, 'verified_cnt' => 0, 'pending_cnt' => 0];
+                            $acStatus = (string)($ac['status'] ?? 'published');
+                            $acBadge = $acStatus === 'published' ? 'success' : ($acStatus === 'archived' ? 'danger' : 'warning');
+                            $acLabel = $acStatus === 'published' ? 'ACTIVE' : ($acStatus === 'archived' ? 'DEACTIVATED' : 'DRAFT');
+                        ?>
+                        <tr style="border-bottom:1px solid var(--il-border);<?= $isParent ? ' background:rgba(254,243,199,0.22); border-left:4px solid #D97706;' : '' ?>">
+                            <td style="padding:12px 14px;">
+                                <div style="display:flex; align-items:center; gap:10px; min-width:210px;">
+                                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($acid)) ?>" alt="<?= Helper::e((string)$ac['title']) ?>" loading="lazy" style="width:68px; height:38px; object-fit:cover; border-radius:6px; flex-shrink:0; background:#0f172a; border:1px solid var(--il-border);">
+                                    <div>
+                                        <div style="font-weight:800; color:var(--il-text);"><?= Helper::e((string)$ac['title']) ?></div>
+                                        <div class="muted" style="font-size:11px;"><?= Helper::e(mb_strimwidth((string)($ac['tagline'] ?: $ac['overview'] ?? ''), 0, 72, '...')) ?></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap;">
+                                <?php if ($isParent): ?>
+                                    <span class="badge badge-warning" style="font-size:10px;">PARENT · ANNUAL PACKAGE</span>
+                                <?php else: ?>
+                                    <span class="badge badge-info" style="font-size:10px;">MONTH <?= (int)$ac['aiqc_month_number'] ?> OF 12</span>
+                                <?php endif; ?>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap;">
+                                <strong>₹<?= number_format($acTotal, 2) ?></strong>
+                                <div class="muted" style="font-size:10.5px;">₹<?= number_format($acFee, 0) ?> + 18% GST</div>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap; font-size:12px;">
+                                <?= Helper::e((string)($ac['active_from'] ?: '—')) ?> → <?= Helper::e((string)($ac['active_until'] ?: '—')) ?>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap;">
+                                <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px;" onclick="viewScholars(<?= $acid ?>, '<?= Helper::e(addslashes((string)$ac['title'])) ?>')">
+                                    <?= $acEnrolled ?> Enrolled
+                                </button>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap; font-size:11.5px;">
+                                <a href="/admin/course-purchases?course_id=<?= $acid ?>" style="text-decoration:underline; font-weight:700;">
+                                    <?= (int)$pStat['verified_cnt'] ?> verified · <?= (int)$pStat['pending_cnt'] ?> pending
+                                </a>
+                            </td>
+                            <td style="padding:12px 14px; white-space:nowrap;">
+                                <span class="badge badge-<?= $acBadge ?>" style="text-transform:uppercase; font-size:10px;"><?= $acLabel ?></span>
+                            </td>
+                            <td style="padding:12px 14px; text-align:right; white-space:nowrap;">
+                                <div style="display:flex; justify-content:flex-end; gap:6px; align-items:center;">
+                                    <a href="/admin/course-purchases#course-banners" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;">🖼️ Banner</a>
+                                    <button type="button" class="btn btn-xs btn-outline-primary" style="font-size:11px; padding:3px 8px; font-weight:700;" onclick="openCourseFolderModal(<?= $acid ?>, '<?= Helper::e(addslashes((string)$ac['title'])) ?>')">📂 Quizzes</button>
+                                    <button type="button" class="btn btn-xs btn-secondary" style="font-size:11px; padding:3px 8px;" onclick="openCourseModal(<?= htmlspecialchars(json_encode($ac), ENT_QUOTES, 'UTF-8') ?>)">✏️ Edit</button>
+                                    <form method="POST" action="/school/courses/save" style="display:inline; margin:0;">
+                                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                                        <input type="hidden" name="course_id" value="<?= $acid ?>">
+                                        <input type="hidden" name="action" value="toggle_status">
+                                        <button type="submit" class="btn btn-xs btn-outline-secondary" style="font-size:11px; padding:3px 8px;">
+                                            <?= $acStatus === 'published' ? '⏸️ Deactivate' : '▶️ Activate' ?>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
         <?php endif; ?>
 
         <!-- COURSES LIST TABLE -->
