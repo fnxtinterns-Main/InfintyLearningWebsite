@@ -369,7 +369,7 @@ if (is_file($workerLog)) {
     $cronStatus = $ageSec <= 300 ? "ACTIVE (worker {$ageSec}s ago)" : "STALE ({$ageSec}s ago — CHECK REQUIRED)";
 }
 
-// 6. Commit & Workflow Details
+// 6. Commit & Workflow Details (.git -> .release-info -> env; never fabricate a stale SHA)
 $git = static function (string $fmt) use ($rootDir): string {
     if (!function_exists('exec') || !is_dir($rootDir . '/.git')) {
         return '';
@@ -379,13 +379,26 @@ $git = static function (string $fmt) use ($rootDir): string {
     @exec('git -C ' . escapeshellarg($rootDir) . ' ' . $fmt . ' 2>/dev/null', $out, $code);
     return $code === 0 && isset($out[0]) ? trim((string)$out[0]) : '';
 };
-$fullSha    = (string)(getenv('GITHUB_SHA') ?: $git('rev-parse HEAD'));
-$shortSha   = $fullSha !== '' ? substr($fullSha, 0, 7) : (string)Env::get('APP_COMMIT_SHA', '1e36b8e');
-$branch     = (string)(getenv('GITHUB_REF_NAME') ?: ($git('rev-parse --abbrev-ref HEAD') ?: 'main'));
-$author     = (string)(getenv('GITHUB_ACTOR') ?: ($git('log -1 --format=%an') ?: 'Aviraj'));
+
+$releaseInfo = [];
+$releaseFile = $rootDir . '/.release-info';
+if (is_file($releaseFile) && is_readable($releaseFile)) {
+    $rawRel = trim((string)@file_get_contents($releaseFile));
+    if ($rawRel !== '') {
+        $decoded = json_decode($rawRel, true);
+        if (is_array($decoded)) {
+            $releaseInfo = $decoded;
+        }
+    }
+}
+
+$fullSha    = (string)(getenv('GITHUB_SHA') ?: ($git('rev-parse HEAD') ?: ($releaseInfo['full_sha'] ?? Env::get('APP_COMMIT_SHA', ''))));
+$shortSha   = $fullSha !== '' ? substr($fullSha, 0, 7) : 'UNKNOWN';
+$branch     = (string)(getenv('GITHUB_REF_NAME') ?: ($git('rev-parse --abbrev-ref HEAD') ?: ($releaseInfo['branch'] ?? 'main')));
+$author     = (string)(getenv('GITHUB_ACTOR') ?: ($git('log -1 --format=%an') ?: ($releaseInfo['author'] ?? 'Aviraj')));
 $triggered  = (string)(getenv('GITHUB_ACTOR') ?: 'EC2 Cron (' . get_current_user() . ')');
-$commitMsg  = (string)($git('log -1 --format=%s') ?: 'Scheduled daily health check');
-$commitTime = (string)($git('log -1 --format=%cI') ?: gmdate('c'));
+$commitMsg  = (string)($git('log -1 --format=%s') ?: ($releaseInfo['commit_message'] ?? 'Scheduled daily health check'));
+$commitTime = (string)($git('log -1 --format=%cI') ?: ($releaseInfo['deployed_at'] ?? gmdate('c')));
 $wfName     = getenv('GITHUB_WORKFLOW') ?: 'Infinity Learning Daily Health Cron';
 $runNumber  = getenv('GITHUB_RUN_NUMBER') ? '#' . getenv('GITHUB_RUN_NUMBER') : 'Cron';
 $runUrl     = (getenv('GITHUB_REPOSITORY') && getenv('GITHUB_RUN_ID'))
