@@ -274,6 +274,7 @@ $routes = [
     '/admin/lessons/new'            => '/views/admin/lesson_form.php',
     '/admin/certificates'           => '/views/admin/certificates.php',
     '/admin/aiqc-verification'      => '/views/quizwiz/admin_aiqc_verification.php',
+    '/admin/weekly-quizzes'         => '/views/quizwiz/admin_weekly_quizzes.php',
     '/admin/questions'              => '/views/teacher/question_bank.php',
     '/school/questions'             => '/views/teacher/question_bank.php',
     '/school/assessments'           => '/views/teacher/assessments.php',
@@ -312,6 +313,7 @@ if ($host === 'quizwiz.infintylearning.net') {
         '/all-india-quiz-championship-2027/verify-purchase' => '/views/quizwiz/aiqc_verify.php',
         '/all-india-quiz-championship-2027/document'        => '/views/quizwiz/aiqc_document.php',
         '/admin/aiqc-verification'                          => '/views/quizwiz/admin_aiqc_verification.php',
+        '/admin/weekly-quizzes'                             => '/views/quizwiz/admin_weekly_quizzes.php',
         '/upload-quiz'         => '/views/quizwiz/course_quiz_upload.php',
     ]);
 } elseif ($host === 'futurenxt.infintylearning.net') {

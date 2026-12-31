@@ -351,5 +351,28 @@ it('AIQC 2027 verification scoring, status guards, CSRF, and IDOR controls', fun
     assert($adminView !== false && str_contains($adminView, "Auth::requireRole('admin')") && str_contains($adminView, 'confirm_verified'), 'Admin view requires admin role and explicit verification confirmation');
 });
 
+it('QuizRotation course expiry logic, cryptoShuffle randomness, and server-side grading guards', function () {
+    assert(\App\QuizRotation::DAILY_QUESTION_COUNT === 10, 'Daily quiz must require 10 questions');
+    assert(\App\QuizRotation::isCourseActive(['status' => 'published', 'active_until' => null], '2026-12-31') === true, 'Published course without expiry is active');
+    assert(\App\QuizRotation::isCourseActive(['status' => 'published', 'active_until' => '2026-12-31'], '2026-12-31') === true, 'Published course expiring today is still active');
+    assert(\App\QuizRotation::isCourseActive(['status' => 'published', 'active_until' => '2026-12-30'], '2026-12-31') === false, 'Published course past active_until is expired');
+    assert(\App\QuizRotation::isCourseActive(['status' => 'archived', 'active_until' => '2027-12-31'], '2026-12-31') === false, 'Archived course is not active');
+
+    // Statistical randomness check: shuffling 1..15 over 30 runs must produce distinct permutations
+    $base = range(1, 15);
+    $firstElements = [];
+    for ($i = 0; $i < 30; $i++) {
+        $sh = \App\QuizRotation::cryptoShuffle($base);
+        assert(count($sh) === 15 && count(array_unique($sh)) === 15, 'Shuffle must preserve all 15 unique elements');
+        $firstElements[] = $sh[0];
+    }
+    assert(count(array_unique($firstElements)) >= 4, 'cryptoShuffle must produce varied first elements across 30 runs');
+
+    $dqView = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/daily_quiz.php');
+    $wkAdmin = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/admin_weekly_quizzes.php');
+    assert($dqView !== false && str_contains($dqView, 'QuizRotation::drawDailyQuiz') && !str_contains($dqView, 'correct_answer'), 'daily_quiz.php must not expose correct_answer to client');
+    assert($wkAdmin !== false && str_contains($wkAdmin, "Auth::requireRole('admin')") && str_contains($wkAdmin, 'Session::verifyCsrf'), 'admin_weekly_quizzes.php requires admin role and CSRF');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

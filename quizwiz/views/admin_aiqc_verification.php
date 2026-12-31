@@ -54,7 +54,10 @@ require Helper::view('layouts/header.php');
             <h1 style="margin:4px 0 0; font-size:1.5rem;">AIQC 2027 Manual Purchase Verification</h1>
             <p class="muted" style="margin:4px 0 0; font-size:0.9rem;">Independently verify AIQC purchase records before approving official 2027 championship eligibility.</p>
         </div>
-        <a href="/admin" class="btn btn-sm btn-ghost">← Admin Dashboard</a>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="/admin" class="btn btn-sm btn-ghost">← Admin Dashboard</a>
+            <a href="/admin/weekly-quizzes" class="btn btn-sm btn-outline">📋 Weekly Quizzes &amp; Pool</a>
+        </div>
     </div>
 
     <?php if ($flashOk): ?><div class="card" style="padding:12px 16px; margin-bottom:14px; background:#ECFDF5; color:#065F46;"><?= Helper::e($flashOk) ?></div><?php endif; ?>

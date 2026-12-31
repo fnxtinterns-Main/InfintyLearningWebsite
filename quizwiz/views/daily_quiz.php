@@ -3,6 +3,7 @@ use App\AiqcVerification;
 use App\Auth;
 use App\Database;
 use App\Helper;
+use App\QuizRotation;
 use App\School;
 use App\Session;
 
@@ -16,10 +17,12 @@ if (!School::isQuizWiz($schoolId) && !Auth::isSuperAdmin()) {
 }
 
 $db = Database::connect();
+QuizRotation::ensureTables($db);
 $quizMode = (($_GET['mode'] ?? $_POST['mode'] ?? 'daily') === 'weekly') ? 'weekly' : 'daily';
 $periodKey = $quizMode === 'weekly' ? date('o-\WW') : date('Y-m-d');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'record_attempt') {
+// Server-side grading endpoint (never trusts client question IDs or correctness)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'submit_quiz') {
     header('Content-Type: application/json; charset=utf-8');
     $raw = file_get_contents('php://input');
     $json = $raw ? json_decode($raw, true) : null;
@@ -29,18 +32,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['action'] ?? '') === 'record
         echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
         exit;
     }
-    $m = (($json['mode'] ?? 'daily') === 'weekly') ? 'weekly' : 'daily';
-    $pk = $m === 'weekly' ? date('o-\WW') : date('Y-m-d');
-    $res = AiqcVerification::recordChampionshipAttempt(
-        $db,
-        $userId,
-        $m,
-        $pk,
-        max(0, (int)($json['correct'] ?? 0)),
-        max(0, (int)($json['wrong'] ?? 0)),
-        max(0, (int)($json['unanswered'] ?? 0))
-    );
-    echo json_encode(['success' => true] + $res);
+    try {
+        $m = (($json['mode'] ?? 'daily') === 'weekly') ? 'weekly' : 'daily';
+        $pk = $m === 'weekly' ? date('o-\WW') : date('Y-m-d');
+        $quizId = (int)($json['quiz_id'] ?? 0);
+        $answers = is_array($json['answers'] ?? null) ? $json['answers'] : [];
+
+        if ($m === 'weekly') {
+            $res = QuizRotation::gradeWeeklyQuiz($db, $userId, $quizId, $pk, $answers);
+        } else {
+            $res = QuizRotation::gradeDailyQuiz($db, $userId, $quizId, $pk, $answers);
+        }
+        echo json_encode(['success' => true] + $res);
+    } catch (\Throwable $e) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    }
     exit;
 }
 
@@ -48,39 +55,47 @@ $aiqcSummary = AiqcVerification::getStudentChampionshipSummary($db, $userId);
 $aiqcLeaderboard = AiqcVerification::getOfficialLeaderboard($db, 20);
 $scoringCfg = AiqcVerification::getScoringConfig();
 
-$questions = [];
-try {
-    $limit = $quizMode === 'weekly' ? 10 : 5;
-    $st = $db->prepare("
-        SELECT q.id, q.question_text, q.options_json, q.correct_answer, q.explanation
-        FROM question_bank q
-        LEFT JOIN schools s ON s.id = q.school_id
-        WHERE q.question_type = 'mcq'
-          AND (q.school_id IS NULL OR UPPER(s.name) LIKE '%QUIZWIZ%' OR UPPER(s.code) = 'QUIZWIZ')
-        ORDER BY q.id DESC
-        LIMIT ?
-    ");
-    $st->bindValue(1, $limit, PDO::PARAM_INT);
-    $st->execute();
-    foreach ($st->fetchAll() as $row) {
-        $opts = json_decode((string)$row['options_json'], true) ?: [];
-        if (count($opts) >= 2) {
-            $questions[] = [
-                'q' => $row['question_text'],
-                'options' => $opts,
-                'answer' => $row['correct_answer'],
-                'explanation' => $row['explanation'] ?? ''
+$quizId = 0;
+$quizTitle = $quizMode === 'weekly' ? 'Weekly Championship Quiz' : "Today's Daily Quiz (10 Questions)";
+$quizSubtitle = '';
+$clientQuestions = [];
+$unavailableMsg = null;
+
+if ($quizMode === 'weekly') {
+    $wk = QuizRotation::getPublishedWeeklyQuiz($db, $periodKey);
+    if (!$wk) {
+        $unavailableMsg = "No official Weekly Quiz has been published for week {$periodKey} yet. Please check back later or play today's Daily Quiz.";
+    } else {
+        $quizId = (int)$wk['id'];
+        $quizTitle = (string)$wk['title'];
+        $quizSubtitle = (string)($wk['description'] ?: "Official Competition Week {$periodKey}");
+        foreach ($wk['questions'] as $q) {
+            $clientQuestions[] = [
+                'id'         => (int)$q['id'],
+                'q'          => (string)$q['question_text'],
+                'options'    => $q['options'],
+                'difficulty' => (string)$q['difficulty'],
             ];
         }
     }
-} catch (\Throwable $e) {}
-
-if (empty($questions)) {
-    $questions = [
-        ['q' => 'Which gas do green plants absorb from the air during photosynthesis?', 'options' => ['Oxygen', 'Carbon Dioxide', 'Nitrogen', 'Hydrogen'], 'answer' => 'Carbon Dioxide', 'explanation' => 'Plants absorb CO2 through stomata to synthesize glucose.'],
-        ['q' => 'Which is the nearest star to planet Earth?', 'options' => ['Proxima Centauri', 'The Sun', 'Alpha Centauri A', 'Sirius'], 'answer' => 'The Sun', 'explanation' => 'The Sun is our closest star at ~150 million km.'],
-        ['q' => 'Which country has the only non-rectangular national flag?', 'options' => ['Nepal', 'Bhutan', 'India', 'Japan'], 'answer' => 'Nepal', 'explanation' => 'Nepal uses two stacked triangles.'],
-    ];
+} else {
+    $draw = QuizRotation::drawDailyQuiz($db, $userId, $periodKey);
+    if (empty($draw['sufficient'])) {
+        $avail = (int)($draw['available_count'] ?? 0);
+        $req   = (int)($draw['required_count'] ?? 10);
+        $unavailableMsg = "Today's {$req}-question Daily Quiz is temporarily unavailable because only {$avail} eligible non-course questions are currently published. An administrator has been notified via system logs.";
+    } else {
+        $quizId = (int)$draw['daily_quiz_id'];
+        $quizSubtitle = "Rotation Cycle #" . (int)$draw['cycle_number'] . " · 10 Unique Questions";
+        foreach ($draw['questions'] as $q) {
+            $clientQuestions[] = [
+                'id'         => (int)$q['id'],
+                'q'          => (string)$q['question_text'],
+                'options'    => $q['options'],
+                'difficulty' => (string)$q['difficulty'],
+            ];
+        }
+    }
 }
 
 $pageTitle = ($quizMode === 'weekly' ? "Weekly Championship Quiz" : "Today's Daily Quiz") . " — QuizWiz";
@@ -89,14 +104,15 @@ require \App\Helper::view('layouts/header.php');
 <section style="background:linear-gradient(135deg,#1E1B4B 0%,#312E81 100%); color:#fff; padding:40px 0; text-align:center;">
     <div class="container-narrow">
         <span class="badge" style="background:#FF7A18; color:#fff; font-weight:700; margin-bottom:10px;"><?= $quizMode === 'weekly' ? 'WEEKLY CHAMPIONSHIP CHALLENGE' : 'FRESH DAILY CHALLENGE ACTIVE' ?></span>
-        <h1 style="margin:0; font-size:32px; color:#fff;"><?= $quizMode === 'weekly' ? 'Weekly QuizWiz Challenge' : "Today's Daily Quiz" ?></h1>
+        <h1 style="margin:0; font-size:30px; color:#fff;"><?= Helper::e($quizTitle) ?></h1>
+        <?php if ($quizSubtitle !== ''): ?><p style="margin:6px 0 0; color:#E0E7FF; font-size:13px;"><?= Helper::e($quizSubtitle) ?></p><?php endif; ?>
         <p style="margin:8px 0 0; color:#C7D2FE;">Scoring: +<?= (int)$scoringCfg['correct_points'] ?> correct, <?= (int)$scoringCfg['wrong_points'] ?> incorrect, 0 unanswered (min 0).
             <?= $aiqcSummary['eligible']
                 ? '🏆 Official AIQC 2027 Eligibility Active!'
                 : 'Free Practice Mode (<a href="/all-india-quiz-championship-2027/verify-purchase" style="color:#FDE68A; text-decoration:underline;">Verify AIQC 2027 purchase</a> for official points).' ?>
         </p>
         <div style="margin-top:12px; display:flex; gap:8px; justify-content:center;">
-            <a href="/daily-quiz?mode=daily" class="btn btn-sm <?= $quizMode === 'daily' ? 'btn-primary' : 'btn-outline' ?>" style="<?= $quizMode !== 'daily' ? 'color:#fff;border-color:rgba(255,255,255,0.4);' : '' ?>">Daily Quiz</a>
+            <a href="/daily-quiz?mode=daily" class="btn btn-sm <?= $quizMode === 'daily' ? 'btn-primary' : 'btn-outline' ?>" style="<?= $quizMode !== 'daily' ? 'color:#fff;border-color:rgba(255,255,255,0.4);' : '' ?>">Daily Quiz (10 Q)</a>
             <a href="/daily-quiz?mode=weekly" class="btn btn-sm <?= $quizMode === 'weekly' ? 'btn-primary' : 'btn-outline' ?>" style="<?= $quizMode !== 'weekly' ? 'color:#fff;border-color:rgba(255,255,255,0.4);' : '' ?>">Weekly Quiz</a>
         </div>
     </div>
@@ -104,29 +120,36 @@ require \App\Helper::view('layouts/header.php');
 
 <section class="section-sm">
     <div class="container-narrow">
-        <div id="quizBox" class="card" style="padding:26px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <span id="dqProgress" class="badge badge-primary">Question 1 of <?= count($questions) ?></span>
-                <span id="dqTimer" class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">⏱ 45s</span>
-                <span id="dqScore" class="badge badge-success">Score: 0</span>
+        <?php if ($unavailableMsg !== null): ?>
+            <div class="card" style="padding:28px; text-align:center; border-left:4px solid #F59E0B;">
+                <h2 style="margin:0 0 8px; font-size:20px;">Quiz Currently Unavailable</h2>
+                <p class="muted" style="margin:0 0 18px;"><?= Helper::e($unavailableMsg) ?></p>
+                <a href="/dashboard" class="btn btn-primary btn-sm">← Back to Dashboard</a>
             </div>
-            <h2 id="dqQuestion" style="margin:0 0 18px; font-size:20px;"></h2>
-            <div id="dqOptions" style="display:grid; gap:10px;"></div>
-            <div id="dqFeedback" style="margin-top:14px; display:none;"></div>
-            <div style="margin-top:18px; text-align:right;">
-                <button id="dqNextBtn" class="btn btn-primary" style="display:none;" onclick="nextDq()">Next Question →</button>
+        <?php else: ?>
+            <div id="quizBox" class="card" style="padding:26px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
+                    <span id="dqProgress" class="badge badge-primary">Question 1 of <?= count($clientQuestions) ?></span>
+                    <span id="dqTimer" class="badge" style="background:#FEF3C7; color:#92400E; font-weight:700;">⏱ 45s</span>
+                </div>
+                <h2 id="dqQuestion" style="margin:0 0 18px; font-size:20px;"></h2>
+                <div id="dqOptions" style="display:grid; gap:10px;"></div>
+                <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:center;">
+                    <button id="dqSkipBtn" type="button" class="btn btn-sm btn-ghost" onclick="skipDq()">Skip Question</button>
+                    <button id="dqNextBtn" type="button" class="btn btn-primary" style="display:none;" onclick="nextDq()">Next Question →</button>
+                </div>
             </div>
-        </div>
 
-        <div id="dqResult" class="card" style="padding:36px; text-align:center; display:none;">
-            <h2 style="margin:0 0 10px;">🎉 <?= $quizMode === 'weekly' ? 'Weekly' : 'Daily' ?> Sprint Complete!</h2>
-            <p id="dqFinalText" style="font-size:18px; margin:0 0 10px;"></p>
-            <p id="dqOfficialNote" style="font-size:14px; margin:0 0 20px; font-weight:600;"></p>
-            <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-                <button class="btn btn-primary" onclick="location.reload()">Play Again (Practice)</button>
-                <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-outline-primary">AIQC 2027 Status →</a>
+            <div id="dqResult" class="card" style="padding:36px; text-align:center; display:none;">
+                <h2 style="margin:0 0 10px;">🎉 <?= $quizMode === 'weekly' ? 'Weekly' : 'Daily' ?> Sprint Complete!</h2>
+                <p id="dqFinalText" style="font-size:18px; margin:0 0 10px;"></p>
+                <p id="dqOfficialNote" style="font-size:14px; margin:0 0 20px; font-weight:600;"></p>
+                <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                    <button class="btn btn-primary" onclick="location.reload()">Play Again (Practice)</button>
+                    <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-outline-primary">AIQC 2027 Status →</a>
+                </div>
             </div>
-        </div>
+        <?php endif; ?>
 
         <!-- Official AIQC 2027 Championship Leaderboard (Approved Participants Only) -->
         <div class="card" style="padding:22px; margin-top:22px;">
@@ -157,21 +180,24 @@ require \App\Helper::view('layouts/header.php');
     </div>
 </section>
 
+<?php if ($unavailableMsg === null): ?>
 <script>
-const dqData = <?= json_encode($questions) ?>;
+const dqData = <?= json_encode($clientQuestions) ?>;
 const dqMode = <?= json_encode($quizMode) ?>;
+const dqQuizId = <?= (int)$quizId ?>;
 const dqCsrf = <?= json_encode(Session::csrfToken()) ?>;
-let dqIdx = 0, dqScore = 0, dqCorrect = 0, dqWrong = 0, dqUnans = 0, dqSec = 45, dqTimerId = null, dqAnswered = false;
+let dqIdx = 0, dqSec = 45, dqTimerId = null, dqLocked = false;
+const dqAnswers = {};
 
 function renderDq() {
-    dqAnswered = false;
+    dqLocked = false;
     dqSec = 45;
     const item = dqData[dqIdx];
     document.getElementById('dqProgress').textContent = `Question ${dqIdx + 1} of ${dqData.length}`;
     document.getElementById('dqTimer').textContent = `⏱ ${dqSec}s`;
     document.getElementById('dqQuestion').textContent = item.q;
-    document.getElementById('dqFeedback').style.display = 'none';
     document.getElementById('dqNextBtn').style.display = 'none';
+    document.getElementById('dqSkipBtn').style.display = 'inline-block';
 
     const optsEl = document.getElementById('dqOptions');
     optsEl.innerHTML = '';
@@ -190,53 +216,36 @@ function renderDq() {
         document.getElementById('dqTimer').textContent = `⏱ ${Math.max(0, dqSec)}s`;
         if (dqSec <= 0) {
             clearInterval(dqTimerId);
-            if (!dqAnswered) {
-                pickDq('', null);
-                setTimeout(nextDq, 1200);
-            }
+            skipDq();
         }
     }, 1000);
 }
 
 function pickDq(choice, btn) {
-    if (dqAnswered) return;
-    dqAnswered = true;
+    if (dqLocked) return;
+    dqLocked = true;
     clearInterval(dqTimerId);
     const item = dqData[dqIdx];
-    const isUnans = !choice || String(choice).trim() === '';
-    const ok = Boolean(!isUnans && String(choice).trim().toLowerCase() === String(item.answer || '').trim().toLowerCase());
-    if (isUnans) { dqUnans++; }
-    else if (ok) { dqCorrect++; dqScore += 4; }
-    else { dqWrong++; dqScore = Math.max(0, dqScore - 1); }
-    document.getElementById('dqScore').textContent = `Points: ${dqScore}`;
-
-    // Highlight selected & correct option buttons directly
-    const allBtns = Array.from(document.querySelectorAll('#dqOptions button'));
-    allBtns.forEach(b => {
-        b.disabled = true;
-        const optText = b.textContent.replace(/^[A-Z]\.\s*/, '').trim().toLowerCase();
-        if (optText === String(item.answer || '').trim().toLowerCase()) {
-            b.style.background = '#DCFCE7';
-            b.style.borderColor = '#16A34A';
-            b.style.color = '#166534';
-            b.style.fontWeight = '700';
-        }
-    });
-    if (btn && !ok) {
-        btn.style.background = '#FEE2E2';
-        btn.style.borderColor = '#DC2626';
-        btn.style.color = '#991B1B';
+    dqAnswers[item.id] = choice;
+    Array.from(document.querySelectorAll('#dqOptions button')).forEach(b => { b.disabled = true; });
+    if (btn) {
+        btn.style.background = '#EEF2FF';
+        btn.style.borderColor = '#4F46E5';
+        btn.style.fontWeight = '700';
     }
-
-    const fb = document.getElementById('dqFeedback');
-    fb.style.cssText = ok
-        ? 'margin-top:14px; padding:12px 16px; border-radius:10px; background:#DCFCE7; border:1px solid #86EFAC; color:#166534; display:block;'
-        : 'margin-top:14px; padding:12px 16px; border-radius:10px; background:#FEE2E2; border:1px solid #FCA5A5; color:#991B1B; display:block;';
-    fb.innerHTML = (ok ? '✅ Correct! ' : `❌ Correct answer: <strong>${item.answer}</strong>. `) + (item.explanation || '');
-
+    document.getElementById('dqSkipBtn').style.display = 'none';
     const nextBtn = document.getElementById('dqNextBtn');
     nextBtn.style.display = 'inline-block';
-    nextBtn.textContent = (dqIdx < dqData.length - 1) ? 'Next Question →' : 'See Result →';
+    nextBtn.textContent = (dqIdx < dqData.length - 1) ? 'Next Question →' : 'Submit & Grade →';
+}
+
+function skipDq() {
+    if (dqLocked) return;
+    dqLocked = true;
+    clearInterval(dqTimerId);
+    const item = dqData[dqIdx];
+    dqAnswers[item.id] = '';
+    nextDq();
 }
 
 function nextDq() {
@@ -246,24 +255,32 @@ function nextDq() {
     } else {
         document.getElementById('quizBox').style.display = 'none';
         document.getElementById('dqResult').style.display = 'block';
-        document.getElementById('dqFinalText').textContent = `Points: ${dqScore} (${dqCorrect} correct, ${dqWrong} wrong, ${dqUnans} unanswered).`;
-        fetch('/quizwiz/daily-quiz?action=record_attempt', {
+        document.getElementById('dqFinalText').textContent = 'Grading on server...';
+        fetch('/quizwiz/daily-quiz?action=submit_quiz', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ csrf: dqCsrf, mode: dqMode, correct: dqCorrect, wrong: dqWrong, unanswered: dqUnans })
+            body: JSON.stringify({ csrf: dqCsrf, mode: dqMode, quiz_id: dqQuizId, answers: dqAnswers })
         })
         .then(r => r.json())
         .then(d => {
+            if (!d || !d.success) {
+                document.getElementById('dqFinalText').textContent = (d && d.error) ? d.error : 'Unable to grade quiz.';
+                return;
+            }
+            document.getElementById('dqFinalText').textContent = `Score: ${d.practice_points} pts (${d.correct} correct, ${d.wrong} wrong, ${d.unanswered} unanswered · ${d.accuracy_pct}% accuracy).`;
             const el = document.getElementById('dqOfficialNote');
-            if (el && d && d.message) {
+            if (el && d.message) {
                 el.textContent = d.message;
                 el.style.color = d.official_recorded ? '#059669' : '#92400E';
             }
         })
-        .catch(() => {});
+        .catch(() => {
+            document.getElementById('dqFinalText').textContent = 'Network error submitting quiz.';
+        });
     }
 }
 
 renderDq();
 </script>
+<?php endif; ?>
 <?php require \App\Helper::view('layouts/footer.php'); ?>
