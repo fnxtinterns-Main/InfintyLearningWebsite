@@ -94,9 +94,9 @@ require Helper::view('layouts/header.php');
 
     <?php if ($previewQuiz): ?>
         <div class="card" style="padding:20px; margin-bottom:20px; border-left:4px solid #4F46E5;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h2 style="margin:0; font-size:1.1rem;">Preview: <?= Helper::e((string)$previewQuiz['title']) ?> (<?= Helper::e((string)$previewQuiz['week_key']) ?>)</h2>
-                <a href="/admin/weekly-quizzes?edit=<?= (int)$previewQuiz['id'] ?>" class="btn btn-sm btn-ghost">Close Preview</a>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <h2 style="margin:0; font-size:1.1rem; min-width:0; flex:1 1 200px;">Preview: <?= Helper::e((string)$previewQuiz['title']) ?> (<?= Helper::e((string)$previewQuiz['week_key']) ?>)</h2>
+                <a href="/admin/weekly-quizzes?edit=<?= (int)$previewQuiz['id'] ?>" class="btn btn-sm btn-ghost" style="white-space:nowrap; flex-shrink:0;">Close Preview</a>
             </div>
             <p class="muted" style="font-size:13px;"><?= count($previewQuiz['questions']) ?> / <?= (int)$previewQuiz['required_question_count'] ?> questions · Status: <?= Helper::e(strtoupper((string)$previewQuiz['status'])) ?></p>
             <ol style="font-size:13px; padding-left:20px;">
