@@ -47,11 +47,11 @@ final class RateLimiter
         $file = sys_get_temp_dir() . '/il_rl_' . hash('sha256', $action . '|' . $identifier) . '.json';
         $fp = @fopen($file, 'c+');
         if (!$fp) {
-            return true;
+            return false;
         }
         try {
             if (!@flock($fp, LOCK_EX)) {
-                return true;
+                return false;
             }
             $raw = stream_get_contents($fp);
             $data = $raw ? (json_decode($raw, true) ?: []) : [];

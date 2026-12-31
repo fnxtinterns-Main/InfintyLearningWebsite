@@ -615,5 +615,79 @@ it('FeeManagement::ensureTable bootstraps before payment transaction and never r
     }
 });
 
+it('P0/P2 remediation: AIQC refund schema safety, RateLimiter fail-closed, and PHP 8.5 deprecation guards', function () {
+    $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
+    assert($mgrSrc !== false && !str_contains($mgrSrc, 'released_at = NOW()') && !str_contains($mgrSrc, 'SET consumed_intro_count'), 'refundOrCancelPurchase must not reference non-existent released_at or consumed_intro_count columns');
+
+    $rlSrc = file_get_contents(dirname(__DIR__) . '/src/RateLimiter.php');
+    assert($rlSrc !== false && !str_contains($rlSrc, "if (!\$fp) {\n            return true;") && !str_contains($rlSrc, "if (!@flock(\$fp, LOCK_EX)) {\n                return true;"), 'RateLimiter::hitFileFallback must fail closed on fopen/flock failure');
+
+    foreach ([
+        '/src/Mailer.php',
+        '/src/Razorpay.php',
+        '/src/Uploader.php',
+    ] as $rel) {
+        $src = file_get_contents(dirname(__DIR__) . $rel);
+        assert($src !== false && !preg_match('/(?<!PHP_VERSION_ID < 80000\)\s)(curl_close|imagedestroy)\(/', $src), "{$rel} must guard curl_close/imagedestroy for PHP 8+");
+    }
+    foreach (['/infinity/src/DoubtFeed.php', '/infinity/src/MathAI.php'] as $rel) {
+        $src = file_get_contents(dirname(__DIR__, 2) . $rel);
+        assert($src !== false && !preg_match('/(?<!PHP_VERSION_ID < 80000\)\s)curl_close\(/', $src), "{$rel} must guard curl_close for PHP 8+");
+    }
+
+    // Verify daily_report.php already guards curl_close() for PHP 8+
+    $drSrc = file_get_contents(dirname(__DIR__) . '/cron/daily_report.php');
+    assert($drSrc !== false && substr_count($drSrc, 'PHP_VERSION_ID < 80000') >= 2, 'daily_report.php must guard both curl_close() calls');
+
+    // SQLite regression test for AIQC promo slot refund + reuse without uk_apa_slot collision
+    $pdo = new \PDO('sqlite::memory:');
+    $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+    $pdo->exec("CREATE TABLE aiqc_pricing_config (config_key TEXT PRIMARY KEY, promo_limit INTEGER NOT NULL, promo_enabled INTEGER NOT NULL, monthly_base_paise INTEGER DEFAULT 10000, annual_original_paise INTEGER DEFAULT 200000, annual_intro_discount_paise INTEGER DEFAULT 150000, annual_intro_base_paise INTEGER DEFAULT 50000, annual_regular_discount_paise INTEGER DEFAULT 80000, annual_regular_base_paise INTEGER DEFAULT 120000, gst_bps INTEGER DEFAULT 1800)");
+    $pdo->exec("INSERT INTO aiqc_pricing_config (config_key, promo_limit, promo_enabled) VALUES ('AIQC_2027', 2, 1)");
+    $pdo->exec("CREATE TABLE aiqc_promo_allocations (id INTEGER PRIMARY KEY AUTOINCREMENT, slot_number INTEGER NULL UNIQUE, student_user_id INTEGER NOT NULL, order_id TEXT NOT NULL UNIQUE, purchase_id INTEGER NULL, tier TEXT NOT NULL DEFAULT 'intro_500', status TEXT NOT NULL DEFAULT 'reserved', expires_at TEXT NULL)");
+
+    $rpSchema = new \ReflectionProperty(\App\AiqcCourseManager::class, 'schemaReady');
+    $rpSchema->setAccessible(true);
+    $origSchema = $rpSchema->getValue();
+    try {
+        $rpSchema->setValue(null, true);
+        // Simulate consumePromoSlot without FOR UPDATE (SQLite doesn't support FOR UPDATE)
+        $consume = static function (PDO $db, int $uid, string $ord, int $pid): array {
+            $cfg = $db->query("SELECT * FROM aiqc_pricing_config WHERE config_key = 'AIQC_2027'")->fetch(PDO::FETCH_ASSOC);
+            $consumed = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
+            $tier = 'regular_1200';
+            $slot = null;
+            if (!empty($cfg['promo_enabled']) && $consumed < (int)$cfg['promo_limit']) {
+                $tier = 'intro_500';
+                $slot = ((int)$db->query("SELECT COALESCE(MAX(slot_number), 0) FROM aiqc_promo_allocations WHERE tier = 'intro_500'")->fetchColumn()) + 1;
+            }
+            $db->prepare("INSERT INTO aiqc_promo_allocations (slot_number, student_user_id, order_id, purchase_id, tier, status) VALUES (?, ?, ?, ?, ?, 'consumed')")
+               ->execute([$slot, $uid, $ord, $pid, $tier]);
+            return ['tier' => $tier, 'slot_number' => $slot];
+        };
+
+        $s1 = $consume($pdo, 101, 'ord_1', 1);
+        $s2 = $consume($pdo, 102, 'ord_2', 2);
+        assert($s1['slot_number'] === 1 && $s2['slot_number'] === 2, 'Buyers 1 and 2 must consume slots 1 and 2');
+
+        // Refund Buyer 1 (sets status = released, slot_number = NULL)
+        $pdo->prepare("UPDATE aiqc_promo_allocations SET status = 'released', slot_number = NULL WHERE purchase_id = ? AND status = 'consumed'")->execute([1]);
+        assert(str_contains($mgrSrc, "SET status = 'released', slot_number = NULL"), 'refundOrCancelPurchase must clear slot_number on release');
+        assert(str_contains($mgrSrc, 'COALESCE(MAX(slot_number), 0)'), 'consumePromoSlot must use MAX(slot_number) + 1');
+
+        // Buyer 3 must succeed without UNIQUE(slot_number) collision and get intro_500 at slot 3
+        $s3 = $consume($pdo, 103, 'ord_3', 3);
+        assert($s3['tier'] === 'intro_500' && $s3['slot_number'] === 3, 'Buyer 3 must reuse freed capacity at slot 3 without collision');
+
+        // Buyer 4 exceeds promo_limit=2 -> must get regular_1200 (slot_number = NULL) while Buyer 2 remains intact
+        $s4 = $consume($pdo, 104, 'ord_4', 4);
+        assert($s4['tier'] === 'regular_1200' && $s4['slot_number'] === null, 'Buyer 4 must fall back to regular_1200');
+        $b2 = $pdo->query("SELECT status, slot_number FROM aiqc_promo_allocations WHERE purchase_id = 2")->fetch(PDO::FETCH_ASSOC);
+        assert($b2['status'] === 'consumed' && (int)$b2['slot_number'] === 2, 'Buyer 2 must remain consumed at slot 2');
+    } finally {
+        $rpSchema->setValue(null, $origSchema);
+    }
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

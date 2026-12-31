@@ -227,7 +227,7 @@ final class Uploader
                 imagealphablending($resized, false);
                 imagesavealpha($resized, true);
                 imagecopyresampled($resized, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
-                imagedestroy($src);
+                if (PHP_VERSION_ID < 80000) imagedestroy($src);
                 $src = $resized;
             } else {
                 imagealphablending($src, false);
@@ -235,7 +235,7 @@ final class Uploader
             }
 
             $saved = @imagewebp($src, $targetPath, $quality);
-            imagedestroy($src);
+            if (PHP_VERSION_ID < 80000) imagedestroy($src);
             return (bool)$saved;
         } catch (\Throwable $e) {
             error_log('WebP compression failed: ' . $e->getMessage());

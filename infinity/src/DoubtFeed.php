@@ -403,7 +403,7 @@ Write in a friendly, pedagogical tone suitable for school students. Use clean pa
                 ]);
                 $response = curl_exec($ch);
                 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
+                if (PHP_VERSION_ID < 80000) curl_close($ch);
 
                 if ($httpCode === 200 && $response) {
                     $respData = json_decode($response, true);

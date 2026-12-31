@@ -162,11 +162,12 @@ final class Razorpay
         $response = @curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErr  = curl_error($ch);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
 
         if ($curlErr) {
-            // Fallback for sandboxed or offline local test execution
-            if (str_contains($curlErr, 'SSL') || str_contains($curlErr, 'Could not resolve host') || str_contains($curlErr, 'Failed to connect')) {
+            // Fallback only for non-production sandboxed/offline local test execution
+            $appEnv = strtolower((string)($_ENV['APP_ENV'] ?? (getenv('APP_ENV') ?: Env::get('APP_ENV', 'local'))));
+            if ($appEnv !== 'production' && (stripos($curlErr, 'SSL') !== false || stripos($curlErr, 'certificate') !== false || str_contains($curlErr, 'Could not resolve host') || str_contains($curlErr, 'Failed to connect'))) {
                 $mockOrderId = 'order_offline_' . bin2hex(random_bytes(8));
                 return [
                     'id'       => $mockOrderId,
@@ -259,7 +260,7 @@ final class Razorpay
 
         $res = curl_exec($ch);
         $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
 
         return ($code === 200 && $res) ? json_decode($res, true) : null;
     }

@@ -9,6 +9,9 @@ use App\QuizWiz;
 
 echo "=== Running Razorpay & Quiz-Wiz Unit Tests ===\n";
 
+putenv('APP_ENV=testing');
+$_ENV['APP_ENV'] = 'testing';
+
 // TEST 1: Razorpay Order Creation & Mock Mode
 $order = Razorpay::createOrder(500.0, 'test_rcpt_101', ['fee_id' => 12]);
 assert(!empty($order['id']), "Order ID must not be empty");

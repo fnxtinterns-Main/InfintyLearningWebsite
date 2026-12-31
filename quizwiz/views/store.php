@@ -297,7 +297,7 @@ require \App\Helper::view('layouts/header.php');
             $monthlyTaxInr   = $aiqcPromo['monthly_tax_paise'] / 100;
             $monthlyFinalInr = $aiqcPromo['monthly_final_paise'] / 100;
             $parentId = (int)$aiqcParent['id'];
-            $parentBannerUrl = \App\AiqcCourseManager::getCourseBannerUrl($parentId) . '&v=' . md5((string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? 'def'));
+            $parentBannerUrl = \App\AiqcCourseManager::getCourseBannerUrl($parentId, (string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? ''));
             $aiqcCatalogPayload = [
                 'parent' => [
                     'id' => $parentId,
@@ -328,7 +328,7 @@ require \App\Helper::view('layouts/header.php');
                     'overview' => (string)($chItem['overview'] ?? ''),
                     'active_from' => (string)$chItem['active_from'],
                     'active_until' => (string)$chItem['active_until'],
-                    'banner' => \App\AiqcCourseManager::getCourseBannerUrl($chId) . '&v=' . md5((string)($chItem['banner_storage_path'] ?? $chItem['thumbnail_url'] ?? 'def')),
+                    'banner' => \App\AiqcCourseManager::getCourseBannerUrl($chId, (string)($chItem['banner_storage_path'] ?? $chItem['thumbnail_url'] ?? '')),
                     'price_base' => $monthlyBaseInr,
                     'price_tax' => $monthlyTaxInr,
                     'price_final' => $monthlyFinalInr,

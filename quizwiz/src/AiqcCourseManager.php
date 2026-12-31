@@ -634,19 +634,11 @@ final class AiqcCourseManager
                 // Release consumed intro_500 promo slot on full refund/cancellation
                 if (($p['promo_tier'] ?? '') === 'intro_500') {
                     self::getPricingConfig($db, true);
-                    $allocUp = $db->prepare("
+                    $db->prepare("
                         UPDATE aiqc_promo_allocations
-                        SET status = 'released', released_at = NOW()
+                        SET status = 'released', slot_number = NULL
                         WHERE purchase_id = ? AND status = 'consumed'
-                    ");
-                    $allocUp->execute([$purchaseId]);
-                    if ($allocUp->rowCount() > 0) {
-                        $db->prepare("
-                            UPDATE aiqc_pricing_config
-                            SET consumed_intro_count = GREATEST(0, CAST(consumed_intro_count AS SIGNED) - 1)
-                            WHERE config_key = 'AIQC_2027'
-                        ")->execute();
-                    }
+                    ")->execute([$purchaseId]);
                 }
             }
 
@@ -1101,7 +1093,8 @@ final class AiqcCourseManager
 
         if ($enabled && $consumed < $limit && (!$alloc || $alloc['tier'] === 'intro_500')) {
             $tier = 'intro_500';
-            $slotNumber = $consumed + 1;
+            $maxSlot = (int)$db->query("SELECT COALESCE(MAX(slot_number), 0) FROM aiqc_promo_allocations WHERE tier = 'intro_500'")->fetchColumn();
+            $slotNumber = $maxSlot + 1;
         }
 
         if ($alloc) {
@@ -1220,8 +1213,12 @@ final class AiqcCourseManager
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public static function getCourseBannerUrl(int $courseId): string
+    public static function getCourseBannerUrl(int $courseId, ?string $versionKey = null): string
     {
-        return '/course-banner?course_id=' . $courseId;
+        $url = '/course-banner?course_id=' . $courseId;
+        if ($versionKey !== null) {
+            $url .= '&v=' . md5($versionKey !== '' ? $versionKey : 'def');
+        }
+        return $url;
     }
 }
