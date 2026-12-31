@@ -123,7 +123,7 @@ final class AiqcCourseManager
                 self::PARENT_SLUG,
                 'Complete 1-Year Annual Championship Package (All 12 Monthly Challengers)',
                 $annualBaseInr,
-                'Includes all 12 Monthly Challenger courses (January–December 2027), official AIQC 2027 championship eligibility, daily & weekly quizzes, and national leaderboard rankings.',
+                'Includes all 12 Monthly Challenger courses (January–December 2027), official AIQC 2027 championship eligibility, daily & weekly quizzes, cumulative year-long points toward exciting prizes, and national leaderboard rankings.',
             ]);
             $pStmt->execute([self::PARENT_SLUG]);
             $parent = $pStmt->fetch(PDO::FETCH_ASSOC);

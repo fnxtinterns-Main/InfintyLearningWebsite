@@ -173,6 +173,81 @@ require \App\Helper::view('layouts/header.php');
     border-color: #6B4D3B;
 }
 :root[data-theme="dark"] .qw-hero-sec:hover { background: #5C4333; color: #FBF3EA; }
+
+/* Interactive AIQC 2027 & Monthly Challenger Styles */
+.aiqc-interactive-card {
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    border: 1px solid var(--il-border, rgba(148,163,184,0.28));
+}
+.aiqc-interactive-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(217,119,6,0.16);
+    border-color: #D97706;
+}
+.aiqc-tab-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.aiqc-tab-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    border: 1px solid rgba(217,119,6,0.35);
+    background: rgba(255,255,255,0.65);
+    color: #92400E;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.aiqc-tab-btn.active, .aiqc-tab-btn:hover {
+    background: #D97706;
+    color: #fff;
+    border-color: #D97706;
+}
+.aiqc-tab-panel { display: none; }
+.aiqc-tab-panel.active { display: block; }
+.aiqc-filter-pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid var(--il-border, #CBD5E1);
+    background: transparent;
+    color: var(--il-text, #334155);
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.aiqc-filter-pill.active, .aiqc-filter-pill:hover {
+    background: #D97706;
+    color: #fff;
+    border-color: #D97706;
+}
+.aiqc-bundle-callout {
+    background: linear-gradient(135deg, rgba(254,243,199,0.55), rgba(255,237,213,0.55));
+    border: 1px solid rgba(217,119,6,0.4);
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    line-height: 1.55;
+}
+:root[data-theme="dark"] .aiqc-tab-btn {
+    background: rgba(43,30,22,0.8);
+    color: #FCD34D;
+    border-color: rgba(251,191,36,0.3);
+}
+:root[data-theme="dark"] .aiqc-tab-btn.active,
+:root[data-theme="dark"] .aiqc-tab-btn:hover {
+    background: #D97706;
+    color: #fff;
+}
+:root[data-theme="dark"] .aiqc-bundle-callout {
+    background: rgba(120,53,15,0.28);
+    border-color: rgba(251,191,36,0.35);
+}
 </style>
 <section class="qw-hero">
     <div class="container">
@@ -221,16 +296,57 @@ require \App\Helper::view('layouts/header.php');
             $monthlyBaseInr  = $aiqcPromo['monthly_base_paise'] / 100;
             $monthlyTaxInr   = $aiqcPromo['monthly_tax_paise'] / 100;
             $monthlyFinalInr = $aiqcPromo['monthly_final_paise'] / 100;
-            $parentId = (int)$aiqcParent['id'];
+            $parentBannerUrl = \App\AiqcCourseManager::getCourseBannerUrl($parentId) . '&v=' . md5((string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? 'def'));
+            $aiqcCatalogPayload = [
+                'parent' => [
+                    'id' => $parentId,
+                    'title' => (string)$aiqcParent['title'],
+                    'tagline' => (string)($aiqcParent['tagline'] ?? ''),
+                    'overview' => (string)($aiqcParent['overview'] ?? ''),
+                    'active_from' => (string)$aiqcParent['active_from'],
+                    'active_until' => (string)$aiqcParent['active_until'],
+                    'banner' => $parentBannerUrl,
+                    'price_base' => $annualBaseInr,
+                    'price_tax' => $annualTaxInr,
+                    'price_final' => $annualFinalInr,
+                    'orig_price' => $annualOrigInr,
+                    'owned' => $hasAnnual,
+                    'is_logged_in' => (bool)$user,
+                ],
+                'children' => [],
+            ];
+            foreach ($aiqcChildren as $chItem) {
+                $chId = (int)$chItem['id'];
+                $chOwned = $hasAnnual || ($ownedMonthlyId === $chId) || in_array($chId, $enrolledIds, true);
+                $chBlocked = !$hasAnnual && $ownedMonthlyId !== null && $ownedMonthlyId !== $chId;
+                $aiqcCatalogPayload['children'][$chId] = [
+                    'id' => $chId,
+                    'month_number' => (int)$chItem['aiqc_month_number'],
+                    'title' => (string)$chItem['title'],
+                    'tagline' => (string)($chItem['tagline'] ?? ''),
+                    'overview' => (string)($chItem['overview'] ?? ''),
+                    'active_from' => (string)$chItem['active_from'],
+                    'active_until' => (string)$chItem['active_until'],
+                    'banner' => \App\AiqcCourseManager::getCourseBannerUrl($chId) . '&v=' . md5((string)($chItem['banner_storage_path'] ?? $chItem['thumbnail_url'] ?? 'def')),
+                    'price_base' => $monthlyBaseInr,
+                    'price_tax' => $monthlyTaxInr,
+                    'price_final' => $monthlyFinalInr,
+                    'owned' => $chOwned,
+                    'included_by_annual' => $hasAnnual,
+                    'blocked' => $chBlocked,
+                    'is_logged_in' => (bool)$user,
+                ];
+            }
         ?>
         <div id="aiqc-2027" class="card" style="padding:clamp(16px,3vw,26px); margin-bottom:28px; border:1.5px solid #D97706; border-radius:18px; background:linear-gradient(180deg, rgba(254,243,199,0.28) 0%, transparent 100%);">
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:22px; align-items:center; margin-bottom:22px;">
-                <div>
-                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($parentId)) ?>&amp;v=<?= md5((string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$aiqcParent['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; display:block; border:1px solid rgba(217,119,6,0.35); background:#0f172a;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:22px; align-items:center; margin-bottom:18px;">
+                <div onclick="openAiqcDetailModal('parent', <?= $parentId ?>)" style="position:relative; cursor:pointer;" title="Click for full AIQC 2027 championship details">
+                    <img src="<?= Helper::e($parentBannerUrl) ?>" alt="<?= Helper::e((string)$aiqcParent['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; display:block; border:1px solid rgba(217,119,6,0.35); background:#0f172a;">
+                    <span style="position:absolute; right:10px; bottom:10px; background:rgba(15,23,42,0.78); color:#fff; font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:999px;">ℹ️ Click for Full Details</span>
                 </div>
                 <div>
                     <div style="font-size:11px; font-weight:800; letter-spacing:0.08em; color:#B45309; text-transform:uppercase; margin-bottom:4px;">FutureNxt · QuizWiz Official National Championship</div>
-                    <h2 style="margin:0 0 8px; font-size:clamp(1.35rem,2.6vw,1.85rem); font-weight:900;"><?= Helper::e((string)$aiqcParent['title']) ?></h2>
+                    <h2 onclick="openAiqcDetailModal('parent', <?= $parentId ?>)" style="margin:0 0 8px; font-size:clamp(1.35rem,2.6vw,1.85rem); font-weight:900; cursor:pointer;"><?= Helper::e((string)$aiqcParent['title']) ?></h2>
                     <p class="muted" style="margin:0 0 12px; font-size:13.5px; line-height:1.55;"><?= Helper::e((string)($aiqcParent['overview'] ?? '')) ?></p>
                     <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; font-size:12px;">
                         <span class="badge badge-info">Eligibility: Everyone</span>
@@ -240,20 +356,54 @@ require \App\Helper::view('layouts/header.php');
                         <span class="badge badge-success">Tie-breaker: Accuracy</span>
                         <span class="badge badge-primary">Schedule: <?= Helper::e((string)$aiqcParent['active_from']) ?> to <?= Helper::e((string)$aiqcParent['active_until']) ?></span>
                     </div>
-                    <p class="muted" style="margin:0 0 12px; font-size:12.5px;">
-                        Participate by purchasing either the <strong>Annual AIQC 2027 Package</strong> (unlocks all 12 Monthly Challengers) or <strong>one individual Monthly Challenger</strong>.
-                    </p>
                     <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="openAiqcDetailModal('parent', <?= $parentId ?>)" style="background:#D97706; border-color:#D97706; font-weight:700;">ℹ️ Full Championship Details</button>
                         <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-sm btn-outline" style="white-space:normal; height:auto; line-height:1.35; text-align:center; max-width:100%;">Purchased on QUIZWIZ Application? Verify Here →</a>
                     </div>
                 </div>
             </div>
 
+            <!-- Interactive Information Tabs inside AIQC 2027 (All Info Beforehand) -->
+            <div class="aiqc-tab-bar" role="tablist" aria-label="AIQC 2027 Information">
+                <button type="button" class="aiqc-tab-btn active" onclick="switchAiqcTab('bundle', this)">🏆 Why Buy the Full Bundle &amp; Prizes</button>
+                <button type="button" class="aiqc-tab-btn" onclick="switchAiqcTab('rules', this)">📋 Rules, Scoring &amp; Time Slots</button>
+                <button type="button" class="aiqc-tab-btn" onclick="switchAiqcTab('compare', this)">⚖️ Annual Bundle vs Single Month</button>
+            </div>
+
+            <div id="aiqc-tab-bundle" class="aiqc-tab-panel active aiqc-bundle-callout">
+                <div style="font-weight:800; color:#B45309; margin-bottom:4px;">🎯 Why Buy the Whole Annual AIQC 2027 Bundle?</div>
+                <p style="margin:0 0 6px;">
+                    <strong>Accumulate Every Point Across All 12 Months (Jan–Dec 2027) &amp; Win Exciting Prizes!</strong>
+                    Your final National Championship ranking and eligibility for <strong>grand prizes</strong> depend on your <strong>cumulative points</strong> earned across all 12 Monthly Challengers, Daily Quizzes, and Weekly Quizzes throughout 2027.
+                </p>
+                <p style="margin:0;">
+                    Buying a single Monthly Challenger only lets you earn points for that <strong>one month</strong> (and individual monthly purchases are limited to 1 month per student). Unlocking the <strong>Annual AIQC 2027 Package</strong> automatically gives you access to <strong>all 12 Monthly Challengers</strong>—so you never miss a quiz, maximize your year-long point total, and compete for top prizes!
+                </p>
+            </div>
+
+            <div id="aiqc-tab-rules" class="aiqc-tab-panel aiqc-bundle-callout">
+                <div style="font-weight:800; color:#B45309; margin-bottom:6px;">📋 Championship Format, Scoring &amp; Schedule</div>
+                <ul style="margin:0; padding-left:18px; display:grid; gap:4px;">
+                    <li><strong>12 Monthly Challengers:</strong> One dedicated challenge every month from January 2027 to December 2027, all housed inside AIQC 2027.</li>
+                    <li><strong>Daily &amp; Weekly Quizzes:</strong> Attempt 1 Daily Quiz every day and 1 Weekly Quiz every week to steadily build your championship score.</li>
+                    <li><strong>Scoring &amp; Tie-Breaker:</strong> Negative marking applies on wrong answers; ties on the leaderboard are resolved by highest accuracy.</li>
+                    <li><strong>Eligibility:</strong> Open to everyone across Group A (Classes 1–5), Group B (Classes 6–12), and Group C (12th Pass / College / Civil Services / Teachers).</li>
+                </ul>
+            </div>
+
+            <div id="aiqc-tab-compare" class="aiqc-tab-panel aiqc-bundle-callout">
+                <div style="font-weight:800; color:#B45309; margin-bottom:6px;">⚖️ Annual Bundle vs Single Monthly Challenger</div>
+                <ul style="margin:0; padding-left:18px; display:grid; gap:4px;">
+                    <li><strong>Annual AIQC 2027 Package (₹<?= number_format($annualFinalInr, 2) ?>):</strong> Unlocks all <strong>12 Monthly Challengers (Jan–Dec)</strong>, full year-long point accumulation, and maximum chance to win exciting Grand Prizes (First 1,000 buyers pay ₹500 + 18% GST instead of ₹1,200 + GST).</li>
+                    <li><strong>Single Monthly Challenger (₹<?= number_format($monthlyFinalInr, 2) ?>):</strong> Grants access to <strong>1 chosen month only</strong> (limit 1 individual monthly purchase per student). You can upgrade to the Annual Package anytime to unlock the remaining months and keep accumulating points.</li>
+                </ul>
+            </div>
+
             <!-- Annual Package Highlight Card -->
-            <div class="card" style="padding:18px; margin-bottom:20px; border-left:4px solid #D97706; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; min-width:0;">
+            <div class="card aiqc-interactive-card" onclick="if(!event.target.closest('button,a')) openAiqcDetailModal('parent', <?= $parentId ?>)" style="padding:18px; margin-bottom:20px; border-left:4px solid #D97706; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; min-width:0;">
                 <div style="flex:1 1 260px; min-width:0; max-width:100%;">
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
-                        <span style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">Complete 1-Year Annual Package (All 12 Monthly Challengers)</span>
+                        <span style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">Complete 1-Year Annual Bundle (All 12 Monthly Challengers · Jan–Dec)</span>
                         <?php if ($aiqcPromo['is_intro_active']): ?>
                             <span class="badge badge-success" style="font-size:11px; white-space:normal; height:auto; line-height:1.3;">First 1,000 Eligible Buyers · <?= number_format((int)$aiqcPromo['slots_remaining']) ?> of <?= number_format((int)$aiqcPromo['promo_limit']) ?> slots remaining</span>
                         <?php else: ?>
@@ -267,9 +417,10 @@ require \App\Helper::view('layouts/header.php');
                         <span class="muted" style="font-weight:500;">(Save ₹<?= number_format($annualDiscInr, 0) ?>) + ₹<?= number_format($annualTaxInr, 2) ?> (18% GST) =</span>
                         ₹<?= number_format($annualFinalInr, 2) ?>
                     </div>
-                    <div class="muted" style="font-size:12px; margin-top:4px;">First 1,000 buyers: ₹500 + 18% GST (₹590) · After 1,000: ₹1,200 + 18% GST (₹1,416)</div>
+                    <div class="muted" style="font-size:12px; margin-top:4px;">Unlock all 12 months to accumulate full-year points &amp; win exciting prizes · First 1,000 buyers: ₹500 + 18% GST (₹590) · After 1,000: ₹1,200 + 18% GST (₹1,416)</div>
                 </div>
-                <div style="flex-shrink:0; max-width:100%;">
+                <div style="flex-shrink:0; max-width:100%; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <button type="button" class="btn btn-sm btn-outline" onclick="openAiqcDetailModal('parent', <?= $parentId ?>)">ℹ️ Details</button>
                     <?php if ($hasAnnual): ?>
                         <a href="/dashboard" class="btn btn-primary" style="background:#059669; border-color:#059669; white-space:normal; height:auto; line-height:1.35;">✓ Annual Package Active · Continue →</a>
                     <?php elseif ($user): ?>
@@ -282,26 +433,41 @@ require \App\Helper::view('layouts/header.php');
                 </div>
             </div>
 
-            <!-- 12 Monthly Challenger Courses Grid -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                <h3 style="margin:0; font-size:1.05rem;">12 Monthly Challenger Courses (2027)</h3>
-                <span class="muted" style="font-size:12.5px;">₹<?= number_format($monthlyBaseInr, 0) ?> + ₹<?= number_format($monthlyTaxInr, 2) ?> (18% GST) = <strong>₹<?= number_format($monthlyFinalInr, 2) ?></strong> each (limit 1 individual monthly purchase)</span>
+            <!-- 12 Monthly Challenger Courses Inside AIQC 2027 (Interactive Grid) -->
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div>
+                    <h3 style="margin:0; font-size:1.05rem;">12 Monthly Challenger Courses Inside AIQC 2027 (Jan–Dec)</h3>
+                    <span class="muted" style="font-size:12px;">Click any month below to preview full details, schedule, and points before enrolling · ₹<?= number_format($monthlyBaseInr, 0) ?> + 18% GST = <strong>₹<?= number_format($monthlyFinalInr, 2) ?></strong> each</span>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="aiqc-filter-pill active" onclick="filterAiqcMonths('all', this)">All 12</button>
+                    <button type="button" class="aiqc-filter-pill" onclick="filterAiqcMonths('q1', this)">Q1 (Jan–Mar)</button>
+                    <button type="button" class="aiqc-filter-pill" onclick="filterAiqcMonths('q2', this)">Q2 (Apr–Jun)</button>
+                    <button type="button" class="aiqc-filter-pill" onclick="filterAiqcMonths('q3', this)">Q3 (Jul–Sep)</button>
+                    <button type="button" class="aiqc-filter-pill" onclick="filterAiqcMonths('q4', this)">Q4 (Oct–Dec)</button>
+                </div>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap:16px;">
+            <div id="aiqcMonthlyGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap:16px;">
                 <?php foreach ($aiqcChildren as $ch):
                     $mcid = (int)$ch['id'];
+                    $mNum = (int)$ch['aiqc_month_number'];
+                    $mQuarter = 'q' . (int)ceil($mNum / 3);
                     $mOwned = $hasAnnual || ($ownedMonthlyId === $mcid) || in_array($mcid, $enrolledIds, true);
                     $mBlocked = !$hasAnnual && $ownedMonthlyId !== null && $ownedMonthlyId !== $mcid;
                 ?>
-                    <div class="card course-card" data-title="<?= Helper::e(strtolower((string)$ch['title'])) ?>" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border-radius:14px;">
+                    <div class="card course-card aiqc-interactive-card aiqc-month-card" data-quarter="<?= $mQuarter ?>" data-title="<?= Helper::e(strtolower((string)$ch['title'])) ?>" onclick="if(!event.target.closest('button,a')) openAiqcDetailModal('child', <?= $mcid ?>)" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border-radius:14px;">
                         <div>
-                            <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($mcid)) ?>&amp;v=<?= md5((string)($ch['banner_storage_path'] ?? $ch['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" loading="lazy" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; margin-bottom:10px; display:block; background:#0f172a;">
-                            <div style="font-size:11px; font-weight:800; color:#D97706;">MONTH <?= (int)$ch['aiqc_month_number'] ?> OF 12</div>
+                            <div style="position:relative; margin-bottom:10px;">
+                                <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($mcid)) ?>&amp;v=<?= md5((string)($ch['banner_storage_path'] ?? $ch['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" loading="lazy" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; display:block; background:#0f172a;">
+                                <span style="position:absolute; right:6px; bottom:6px; background:rgba(15,23,42,0.78); color:#fff; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px;">ℹ️ View Info</span>
+                            </div>
+                            <div style="font-size:11px; font-weight:800; color:#D97706;">MONTH <?= $mNum ?> OF 12</div>
                             <h4 style="margin:4px 0; font-size:15px;"><?= Helper::e((string)$ch['title']) ?></h4>
                             <p class="muted" style="font-size:12px; margin:0 0 6px;"><?= Helper::e((string)$ch['active_from']) ?> to <?= Helper::e((string)$ch['active_until']) ?></p>
                             <div style="font-size:13px; font-weight:800;">₹<?= number_format($monthlyBaseInr, 0) ?> + 18% GST = ₹<?= number_format($monthlyFinalInr, 2) ?></div>
                         </div>
-                        <div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <button type="button" class="btn btn-xs btn-outline-secondary" style="width:100%; font-size:11.5px;" onclick="openAiqcDetailModal('child', <?= $mcid ?>)">ℹ️ View Details &amp; Rules</button>
                             <?php if ($mOwned): ?>
                                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                                     <span class="badge badge-success">✓ <?= $hasAnnual ? 'Included (Annual)' : 'Enrolled' ?></span>
@@ -470,6 +636,42 @@ require \App\Helper::view('layouts/header.php');
     </div>
 </div>
 
+<div id="qwAiqcDetailModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.84); z-index:99999; align-items:center; justify-content:center; padding:18px;">
+    <div style="background:#fff; color:#0F172A; border-radius:16px; max-width:640px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,0.45); z-index:100000;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid #E2E8F0; position:sticky; top:0; background:#fff; z-index:2;">
+            <div>
+                <div id="qwAiqcModalKicker" style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase; letter-spacing:0.06em;"></div>
+                <h3 id="qwAiqcModalTitle" style="margin:2px 0 0; font-size:17px; font-weight:800;"></h3>
+            </div>
+            <button type="button" class="btn btn-xs btn-outline-secondary" onclick="document.getElementById('qwAiqcDetailModal').style.display='none'">✕ Close</button>
+        </div>
+        <div style="padding:18px;">
+            <img id="qwAiqcModalBanner" src="" alt="" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin-bottom:14px; display:block; background:#0f172a;">
+            <div id="qwAiqcModalBadges" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;"></div>
+            <p id="qwAiqcModalOverview" style="font-size:13.5px; line-height:1.55; color:#334155; margin:0 0 14px;"></p>
+            <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:12.5px; line-height:1.55; color:#78350F;">
+                <div style="font-weight:800; margin-bottom:4px;">🏆 Points &amp; Bundle Advantage</div>
+                <div id="qwAiqcModalBundleNote"></div>
+            </div>
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:12.5px; color:#334155;">
+                <div style="font-weight:800; margin-bottom:6px; color:#0F172A;">📋 Included Format &amp; Rules</div>
+                <ul style="margin:0; padding-left:18px; display:grid; gap:3px;">
+                    <li><strong>Daily Quiz:</strong> 1 per day · <strong>Weekly Quiz:</strong> 1 per week</li>
+                    <li><strong>Negative Marking:</strong> Yes · <strong>Tie-Breaker:</strong> Accuracy</li>
+                    <li><strong>Eligibility:</strong> Everyone (Groups A, B &amp; C)</li>
+                </ul>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-top:1px solid #E2E8F0; padding-top:14px;">
+                <div>
+                    <div id="qwAiqcModalPrice" style="font-size:18px; font-weight:800; color:#0F172A;"></div>
+                    <div id="qwAiqcModalPriceSub" style="font-size:11.5px; color:#64748B;"></div>
+                </div>
+                <div id="qwAiqcModalActions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div id="qwPosterModal" onclick="if(event.target===this)this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.88); z-index:99999; align-items:center; justify-content:center; padding:20px;">
     <div style="position:relative; max-width:760px; width:100%; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.45); z-index:100000;">
         <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid #E2E8F0; background:#fff;">
@@ -484,6 +686,106 @@ require \App\Helper::view('layouts/header.php');
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+const QW_AIQC_CATALOG = <?= json_encode($aiqcCatalogPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+
+function switchAiqcTab(tabKey, btn) {
+    document.querySelectorAll('#aiqc-2027 .aiqc-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#aiqc-2027 .aiqc-tab-panel').forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const panel = document.getElementById('aiqc-tab-' + tabKey);
+    if (panel) panel.classList.add('active');
+}
+
+function filterAiqcMonths(quarter, btn) {
+    document.querySelectorAll('#aiqc-2027 .aiqc-filter-pill').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('#aiqcMonthlyGrid .aiqc-month-card').forEach(card => {
+        card.style.display = (quarter === 'all' || card.dataset.quarter === quarter) ? 'flex' : 'none';
+    });
+}
+
+function openAiqcDetailModal(kind, id) {
+    const item = kind === 'parent' ? QW_AIQC_CATALOG.parent : (QW_AIQC_CATALOG.children || {})[id];
+    if (!item) return;
+    const modal = document.getElementById('qwAiqcDetailModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+
+    document.getElementById('qwAiqcModalKicker').textContent = kind === 'parent'
+        ? 'Complete 1-Year Annual Package (Jan–Dec 2027)'
+        : 'AIQC 2027 · Month ' + item.month_number + ' of 12';
+    document.getElementById('qwAiqcModalTitle').textContent = item.title;
+    document.getElementById('qwAiqcModalBanner').src = item.banner;
+    document.getElementById('qwAiqcModalOverview').textContent = item.overview || item.tagline || '';
+
+    const badgesEl = document.getElementById('qwAiqcModalBadges');
+    badgesEl.innerHTML = '';
+    const badges = [
+        { text: '📅 ' + item.active_from + ' to ' + item.active_until, cls: 'badge-primary' },
+        { text: kind === 'parent' ? '12 Months Included' : '1 Month Access', cls: 'badge-info' },
+        { text: 'Negative Marking: Yes', cls: 'badge-warning' },
+        { text: 'Tie-breaker: Accuracy', cls: 'badge-success' }
+    ];
+    badges.forEach(b => {
+        const span = document.createElement('span');
+        span.className = 'badge ' + b.cls;
+        span.textContent = b.text;
+        badgesEl.appendChild(span);
+    });
+
+    const bundleNoteEl = document.getElementById('qwAiqcModalBundleNote');
+    if (kind === 'parent') {
+        bundleNoteEl.textContent = 'Includes all 12 Monthly Challengers (January–December 2027). Play every month to accumulate maximum points across the entire year, climb the National Leaderboard, and win exciting Grand Prizes!';
+    } else {
+        bundleNoteEl.textContent = 'Points earned in ' + item.title + ' count toward the AIQC 2027 leaderboard. Note: Individual monthly purchases are limited to 1 month. To accumulate points across all 12 months (Jan–Dec) and compete for exciting Grand Prizes, choose the Annual AIQC 2027 Bundle!';
+    }
+
+    document.getElementById('qwAiqcModalPrice').textContent = '₹' + Number(item.price_final).toFixed(2);
+    document.getElementById('qwAiqcModalPriceSub').textContent = '₹' + Number(item.price_base).toFixed(0) + ' + ₹' + Number(item.price_tax).toFixed(2) + ' (18% GST)';
+
+    const actionsEl = document.getElementById('qwAiqcModalActions');
+    actionsEl.innerHTML = '';
+    if (item.owned) {
+        const a = document.createElement('a');
+        a.href = '/dashboard';
+        a.className = 'btn btn-sm btn-primary';
+        a.style.background = '#059669';
+        a.style.borderColor = '#059669';
+        a.textContent = item.included_by_annual ? '✓ Included in Annual · Continue →' : '✓ Enrolled · Continue →';
+        actionsEl.appendChild(a);
+    } else if (kind === 'child' && item.blocked) {
+        const upgradeBtn = document.createElement('button');
+        upgradeBtn.type = 'button';
+        upgradeBtn.className = 'btn btn-sm qw-hero-cta';
+        upgradeBtn.textContent = 'Upgrade to Annual Bundle (₹' + Number(QW_AIQC_CATALOG.parent.price_final).toFixed(2) + ')';
+        upgradeBtn.onclick = function () {
+            modal.style.display = 'none';
+            buyCourse(QW_AIQC_CATALOG.parent.id, upgradeBtn);
+        };
+        actionsEl.appendChild(upgradeBtn);
+    } else if (item.is_logged_in) {
+        const buyBtn = document.createElement('button');
+        buyBtn.type = 'button';
+        buyBtn.className = 'btn btn-sm qw-hero-cta';
+        buyBtn.textContent = kind === 'parent'
+            ? 'Buy Annual Package (₹' + Number(item.price_final).toFixed(2) + ')'
+            : 'Buy This Month (₹' + Number(item.price_final).toFixed(2) + ')';
+        buyBtn.onclick = function () {
+            buyCourse(item.id, buyBtn);
+        };
+        actionsEl.appendChild(buyBtn);
+    } else {
+        const loginA = document.createElement('a');
+        loginA.href = kind === 'parent' ? '/register' : '/login';
+        loginA.className = 'btn btn-sm qw-hero-cta';
+        loginA.textContent = kind === 'parent'
+            ? 'Register & Enroll (₹' + Number(item.price_final).toFixed(2) + ')'
+            : 'Log in to Buy (₹' + Number(item.price_final).toFixed(2) + ')';
+        actionsEl.appendChild(loginA);
+    }
+
+    modal.style.display = 'flex';
+}
+
 function openPosterModal(src, title) {
     const modal = document.getElementById('qwPosterModal');
     if (modal.parentElement !== document.body) document.body.appendChild(modal);
