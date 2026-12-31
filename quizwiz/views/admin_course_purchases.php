@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($op === 'add_classplus') {
                 $verifyNow = !empty($_POST['verify_immediately']);
                 $created = AiqcCourseManager::recordClassplusPurchase($db, $adminId, $_POST, $_FILES['evidence_file'] ?? null, $verifyNow);
-                Session::flash('success', "Classplus purchase #{$created['id']} ({$created['external_order_id']}) recorded" . ($verifyNow ? ' and verified.' : ' (pending verification).'));
+                Session::flash('success', "QUIZWIZ Application purchase #{$created['id']} ({$created['external_order_id']}) recorded" . ($verifyNow ? ' and verified.' : ' (pending verification).'));
                 Helper::redirect('/admin/course-purchases');
             } elseif ($op === 'verify_classplus') {
                 $pid = (int)($_POST['purchase_id'] ?? 0);
@@ -36,10 +36,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 AiqcCourseManager::verifyClassplusPurchase($db, $pid, $adminId, $dec, $rsn);
                 Session::flash('success', "Purchase #{$pid} updated ({$dec}).");
                 Helper::redirect('/admin/course-purchases?view=' . $pid);
-            } elseif ($op === 'resend_receipt') {
+            } elseif ($op === 'resend_receipt' || $op === 'resend_student_receipt') {
                 $pid = (int)($_POST['purchase_id'] ?? 0);
-                $ok = PurchaseReceipt::sendEmailReceipt($db, $pid, true);
-                Session::flash($ok ? 'success' : 'error', $ok ? "Receipt email resent for purchase #{$pid}." : "Email send failed for purchase #{$pid}.");
+                $ok = PurchaseReceipt::sendEmailReceipt($db, $pid, true, [], false);
+                Session::flash($ok ? 'success' : 'error', $ok ? "Student receipt email resent for purchase #{$pid}." : "Student email send failed for purchase #{$pid}.");
+                Helper::redirect('/admin/course-purchases?view=' . $pid);
+            } elseif ($op === 'resend_admin_copy') {
+                $pid = (int)($_POST['purchase_id'] ?? 0);
+                $ok = PurchaseReceipt::sendAdminReceiptCopy($db, $pid, true);
+                Session::flash($ok ? 'success' : 'error', $ok ? "Admin/accounts receipt copy sent for purchase #{$pid}." : "Admin receipt copy failed or skipped for purchase #{$pid}.");
                 Helper::redirect('/admin/course-purchases?view=' . $pid);
             } elseif ($op === 'refund_cancel') {
                 $pid = (int)($_POST['purchase_id'] ?? 0);
@@ -117,14 +122,14 @@ if ($viewId > 0) {
     }
 }
 
-$pageTitle = 'Admin Course Purchases & Classplus — Infinity Learning';
+$pageTitle = 'Admin Course Purchases & QUIZWIZ Application — Infinity Learning';
 require Helper::view('layouts/header.php');
 ?>
 <div style="max-width:1240px; margin:0 auto; padding:24px 16px 48px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
             <div style="font-size:11px; font-weight:800; color:#4F46E5; text-transform:uppercase;">💳 Centralized Purchase &amp; Enrollment Ledger</div>
-            <h1 style="margin:4px 0 0; font-size:1.5rem;">Course Purchases (Website &amp; Classplus)</h1>
+            <h1 style="margin:4px 0 0; font-size:1.5rem;">Course Purchases (Website &amp; QUIZWIZ Application)</h1>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <a href="/admin" class="btn btn-sm btn-ghost">← Admin Dashboard</a>
@@ -139,10 +144,10 @@ require Helper::view('layouts/header.php');
     <!-- Filters -->
     <form method="get" action="/admin/course-purchases" class="card" style="padding:14px; margin-bottom:18px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <input type="text" name="q" value="<?= Helper::e($filters['q']) ?>" placeholder="Search student, email, order ID, receipt..." class="form-control" style="flex:1; min-width:190px;">
-        <select name="source" class="form-control" style="max-width:140px;">
+        <select name="source" class="form-control" style="max-width:180px;">
             <option value="">All Sources</option>
-            <option value="website" <?= $filters['source'] === 'website' ? 'selected' : '' ?>>Website</option>
-            <option value="classplus" <?= $filters['source'] === 'classplus' ? 'selected' : '' ?>>Classplus</option>
+            <option value="website" <?= $filters['source'] === 'website' ? 'selected' : '' ?>>Infinity Learning Website</option>
+            <option value="classplus" <?= $filters['source'] === 'classplus' ? 'selected' : '' ?>>QUIZWIZ Application</option>
         </select>
         <select name="payment_status" class="form-control" style="max-width:160px;">
             <option value="">All Pay Status</option>
@@ -170,9 +175,9 @@ require Helper::view('layouts/header.php');
                         <tr style="border-bottom:1px solid var(--il-border,#E5E7EB);">
                             <td style="padding:6px;"><strong><?= Helper::e((string)$p['student_name']) ?></strong><br><span class="muted"><?= Helper::e((string)$p['student_email']) ?></span></td>
                             <td style="padding:6px;"><?= Helper::e((string)$p['course_name']) ?></td>
-                            <td style="padding:6px;"><strong><?= Helper::e(strtoupper((string)$p['payment_source'])) ?></strong><br><code><?= Helper::e((string)$p['external_order_id']) ?></code></td>
+                            <td style="padding:6px;"><strong><?= Helper::e($p['payment_source'] === 'classplus' ? 'QUIZWIZ APPLICATION' : 'WEBSITE') ?></strong><br><code><?= Helper::e((string)$p['external_order_id']) ?></code></td>
                             <td style="padding:6px;">₹<?= number_format((float)$p['final_amount'], 2) ?></td>
-                            <td style="padding:6px;"><?= Helper::e($p['payment_status'] . ' / ' . $p['verification_status']) ?><br><span class="muted">Email: <?= Helper::e((string)$p['email_status']) ?></span></td>
+                            <td style="padding:6px;"><?= Helper::e($p['payment_status'] . ' / ' . $p['verification_status']) ?><br><span class="muted">Student: <?= Helper::e((string)$p['email_status']) ?> · Admin: <?= Helper::e((string)($p['admin_email_status'] ?? 'pending')) ?></span></td>
                             <td style="padding:6px;"><a href="/admin/course-purchases?view=<?= (int)$p['id'] ?>" class="btn btn-sm btn-ghost">Manage</a></td>
                         </tr>
                     <?php endforeach; ?>
@@ -180,32 +185,40 @@ require Helper::view('layouts/header.php');
             </table>
         </div>
 
-        <!-- Right Panel: Detail or Add Classplus Purchase -->
+        <!-- Right Panel: Detail or Add QUIZWIZ Application Purchase -->
         <div class="card" style="padding:18px; min-width:0;">
             <?php if ($viewRow): ?>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                    <h2 style="margin:0; font-size:1.05rem;">Purchase #<?= (int)$viewRow['id'] ?> (<?= Helper::e(strtoupper((string)$viewRow['payment_source'])) ?>)</h2>
-                    <a href="/admin/course-purchases" class="btn btn-sm btn-ghost">+ Record Classplus</a>
+                    <h2 style="margin:0; font-size:1.05rem;">Purchase #<?= (int)$viewRow['id'] ?> (<?= Helper::e($viewRow['payment_source'] === 'classplus' ? 'QUIZWIZ APPLICATION' : 'WEBSITE') ?>)</h2>
+                    <a href="/admin/course-purchases" class="btn btn-sm btn-ghost">+ Record QUIZWIZ App</a>
                 </div>
                 <div style="font-size:13px; margin-bottom:12px; padding:10px; background:var(--surface-2,#F9FAFB); border-radius:8px;">
                     <div><strong>Student:</strong> <?= Helper::e((string)$viewRow['student_name']) ?> (<?= Helper::e((string)$viewRow['student_email']) ?>)</div>
                     <div><strong>Course:</strong> <?= Helper::e((string)$viewRow['course_name']) ?> (<?= Helper::e((string)$viewRow['purchase_type']) ?>)</div>
                     <div><strong>Order Ref:</strong> <code><?= Helper::e((string)$viewRow['external_order_id']) ?></code> · <strong>Receipt:</strong> <?= Helper::e((string)($viewRow['receipt_number'] ?: 'Pending')) ?></div>
                     <div><strong>Status:</strong> <?= Helper::e("{$viewRow['payment_status']} / {$viewRow['verification_status']} / {$viewRow['enrollment_status']}") ?></div>
+                    <div><strong>Student Email:</strong> <?= Helper::e((string)$viewRow['email_status']) ?><?= !empty($viewRow['email_sent_at']) ? ' (' . Helper::e((string)$viewRow['email_sent_at']) . ')' : '' ?><?= !empty($viewRow['email_last_error']) ? ' — ' . Helper::e((string)$viewRow['email_last_error']) : '' ?></div>
+                    <div><strong>Admin Copy Email:</strong> <?= Helper::e((string)($viewRow['admin_email_status'] ?? 'pending')) ?><?= !empty($viewRow['admin_email_sent_at']) ? ' (' . Helper::e((string)$viewRow['admin_email_sent_at']) . ')' : '' ?><?= !empty($viewRow['admin_email_last_error']) ? ' — ' . Helper::e((string)$viewRow['admin_email_last_error']) : '' ?></div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                     <?php if (!empty($viewRow['receipt_pdf_path'])): ?>
                         <a href="/purchase-receipt?id=<?= (int)$viewRow['id'] ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline">📄 View PDF Receipt</a>
                     <?php endif; ?>
                     <?php if (!empty($viewRow['evidence_path'])): ?>
-                        <a href="/purchase-receipt?id=<?= (int)$viewRow['id'] ?>&type=evidence" target="_blank" rel="noopener" class="btn btn-sm btn-outline">🧾 Classplus Evidence</a>
+                        <a href="/purchase-receipt?id=<?= (int)$viewRow['id'] ?>&type=evidence" target="_blank" rel="noopener" class="btn btn-sm btn-outline">🧾 QUIZWIZ App Evidence</a>
                     <?php endif; ?>
                     <?php if ($viewRow['payment_status'] === 'paid'): ?>
                         <form method="post" action="/admin/course-purchases?view=<?= (int)$viewRow['id'] ?>" style="display:inline;">
                             <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
-                            <input type="hidden" name="action" value="resend_receipt">
+                            <input type="hidden" name="action" value="resend_student_receipt">
                             <input type="hidden" name="purchase_id" value="<?= (int)$viewRow['id'] ?>">
-                            <button type="submit" class="btn btn-sm btn-outline">✉ Resend Receipt Email</button>
+                            <button type="submit" class="btn btn-sm btn-outline">✉ Resend Student Receipt</button>
+                        </form>
+                        <form method="post" action="/admin/course-purchases?view=<?= (int)$viewRow['id'] ?>" style="display:inline;">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                            <input type="hidden" name="action" value="resend_admin_copy">
+                            <input type="hidden" name="purchase_id" value="<?= (int)$viewRow['id'] ?>">
+                            <button type="submit" class="btn btn-sm btn-outline">✉ Resend Admin Copy</button>
                         </form>
                     <?php endif; ?>
                 </div>
@@ -243,7 +256,7 @@ require Helper::view('layouts/header.php');
                     <?php endforeach; ?>
                 </ul>
             <?php else: ?>
-                <h2 style="margin:0 0 12px; font-size:1.05rem;">Record Classplus Purchase (Manual)</h2>
+                <h2 style="margin:0 0 12px; font-size:1.05rem;">Record QUIZWIZ Application Purchase (Manual)</h2>
                 <form method="post" action="/admin/course-purchases" enctype="multipart/form-data" style="display:grid; gap:10px;">
                     <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
                     <input type="hidden" name="action" value="add_classplus">
@@ -265,7 +278,7 @@ require Helper::view('layouts/header.php');
                         </select>
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                        <div><label style="font-size:12px; font-weight:700;">Classplus Order / Txn ID *</label><input type="text" name="external_order_id" required class="form-control" placeholder="e.g. PAY_UIXU0..."></div>
+                        <div><label style="font-size:12px; font-weight:700;">QUIZWIZ Application Order / Txn ID *</label><input type="text" name="external_order_id" required class="form-control" placeholder="e.g. PAY_UIXU0..."></div>
                         <div><label style="font-size:12px; font-weight:700;">Invoice / Gateway Ref</label><input type="text" name="gateway_reference" class="form-control" placeholder="e.g. SGDCMC-ST-..."></div>
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
@@ -278,9 +291,9 @@ require Helper::view('layouts/header.php');
                         <div><label style="font-size:12px; font-weight:700;">Handling GST (₹)</label><input type="number" step="0.01" name="handling_tax" class="form-control" value="2.09"></div>
                         <div><label style="font-size:12px; font-weight:700;">Final Paid (₹) *</label><input type="number" step="0.01" name="final_amount" required class="form-control" value="513.72"></div>
                     </div>
-                    <div><label style="font-size:12px; font-weight:700;">Attach Classplus Receipt (JPG/PNG/PDF)</label><input type="file" name="evidence_file" accept=".jpg,.jpeg,.png,.pdf" class="form-control"></div>
+                    <div><label style="font-size:12px; font-weight:700;">Attach QUIZWIZ Application Receipt (JPG/PNG/PDF)</label><input type="file" name="evidence_file" accept=".jpg,.jpeg,.png,.pdf" class="form-control"></div>
                     <label style="display:flex; gap:8px; align-items:center; font-size:12px;"><input type="checkbox" name="verify_immediately" value="1"> Verify immediately &amp; email PDF receipt</label>
-                    <button type="submit" class="btn btn-primary btn-sm">Save Classplus Purchase</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save QUIZWIZ Application Purchase</button>
                 </form>
             <?php endif; ?>
         </div>
@@ -312,6 +325,18 @@ require Helper::view('layouts/header.php');
             <div><label style="font-size:12px; font-weight:700;">Regular Discount (₹)</label><input type="number" step="0.01" name="annual_regular_discount_inr" class="form-control" value="<?= number_format((int)$promo['config']['annual_regular_discount_paise'] / 100, 2, '.', '') ?>" required></div>
             <div><label style="font-size:12px; font-weight:700;">Promo Slot Limit</label><input type="number" name="promo_limit" class="form-control" value="<?= (int)$promo['promo_limit'] ?>" required></div>
             <div><label style="font-size:12px; font-weight:700;">GST (%)</label><input type="number" step="0.01" name="gst_percent" class="form-control" value="<?= number_format($promo['gst_bps'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Accounts Copy Email</label><input type="email" name="accounts_email" class="form-control" value="<?= Helper::e((string)($promo['config']['accounts_email'] ?? '')) ?>" placeholder="accounts@example.com"></div>
+            <div><label style="font-size:12px; font-weight:700;">Seller Legal Name</label><input type="text" name="seller_legal_name" class="form-control" value="<?= Helper::e((string)($promo['config']['seller_legal_name'] ?? '')) ?>" placeholder="Optional statutory name"></div>
+            <div><label style="font-size:12px; font-weight:700;">Seller GSTIN</label><input type="text" name="seller_gstin" class="form-control" value="<?= Helper::e((string)($promo['config']['seller_gstin'] ?? '')) ?>" placeholder="Optional 15-char GSTIN"></div>
+            <div>
+                <label style="font-size:12px; font-weight:700;">GST Supply Mode</label>
+                <?php $tsm = (string)($promo['config']['tax_supply_mode'] ?? 'unconfigured'); ?>
+                <select name="tax_supply_mode" class="form-control">
+                    <option value="unconfigured" <?= $tsm === 'unconfigured' ? 'selected' : '' ?>>Unconfigured (Payment Receipt Only)</option>
+                    <option value="intra_state_cgst_sgst" <?= $tsm === 'intra_state_cgst_sgst' ? 'selected' : '' ?>>Intra-State (CGST + SGST)</option>
+                    <option value="inter_state_igst" <?= $tsm === 'inter_state_igst' ? 'selected' : '' ?>>Inter-State (IGST)</option>
+                </select>
+            </div>
             <div><label style="font-size:12px; font-weight:700;">Reason / Note</label><input type="text" name="reason" class="form-control" placeholder="e.g. Official 2027 launch pricing"></div>
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="display:flex; gap:6px; align-items:center; font-size:12px; font-weight:700;"><input type="checkbox" name="promo_enabled" value="1" <?= $promo['promo_enabled'] ? 'checked' : '' ?>> Promo Enabled</label>

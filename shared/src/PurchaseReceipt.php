@@ -61,8 +61,17 @@ final class PurchaseReceipt
         $pdf->Ln(10);
 
         $sourceLabel = $p['payment_source'] === 'classplus'
-            ? 'Classplus Mobile Application (Collected by Classplus)'
+            ? 'QUIZWIZ Application (Verified External Payment)'
             : 'Infinity Learning Website (Razorpay)';
+
+        $taxCfg = [];
+        try {
+            $taxCfg = $db->query("SELECT seller_legal_name, seller_gstin, seller_state_code, tax_supply_mode FROM aiqc_pricing_config WHERE config_key = 'AIQC_2027' LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable $e) {}
+        $sellerName = trim((string)($taxCfg['seller_legal_name'] ?? ''));
+        $sellerGstin = trim((string)($taxCfg['seller_gstin'] ?? ''));
+        $taxSupplyMode = (string)($taxCfg['tax_supply_mode'] ?? 'unconfigured');
+        $hasStatutoryTaxConfig = ($p['payment_source'] !== 'classplus') && $sellerName !== '' && $sellerGstin !== '' && $taxSupplyMode !== 'unconfigured';
 
         $rows = [
             ['Receipt Number', $receiptNo],
@@ -77,6 +86,9 @@ final class PurchaseReceipt
             ['Payment Status', strtoupper((string)$p['payment_status'])],
             ['Verification Status', ucwords(str_replace('_', ' ', (string)$p['verification_status']))],
         ];
+        if ($hasStatutoryTaxConfig) {
+            $rows[] = ['Seller / GSTIN', $sellerName . ' (GSTIN: ' . $sellerGstin . (!empty($taxCfg['seller_state_code']) ? ', State: ' . $taxCfg['seller_state_code'] : '') . ')'];
+        }
         if (!empty($p['promo_tier'])) {
             $tierLabel = $p['promo_tier'] === 'intro_500'
                 ? 'First 1,000 Introductory Offer' . (!empty($p['promo_slot_number']) ? ' (Buyer #' . (int)$p['promo_slot_number'] . ' of 1,000)' : '')
@@ -111,11 +123,11 @@ final class PurchaseReceipt
                 $pdf->Cell(52, 7, '- ' . $cur . ' ' . number_format((float)$p['discount'], 2), 0, 1, 'R');
             }
             $pdf->SetFont('Arial', 'B', 10);
-            $pdf->Cell(130, 7, 'Discounted Base Price', 0, 0, 'L');
+            $pdf->Cell(130, 7, 'Discounted Taxable Value', 0, 0, 'L');
             $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['amount'], 2), 0, 1, 'R');
         } else {
             $pdf->SetFont('Arial', 'B', 10);
-            $pdf->Cell(130, 7, 'Amount Before Discount', 0, 0, 'L');
+            $pdf->Cell(130, 7, $p['payment_source'] === 'classplus' ? 'Amount Before Discount' : 'Taxable Value', 0, 0, 'L');
             $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['amount'], 2), 0, 1, 'R');
 
             if ((float)$p['discount'] > 0) {
@@ -125,12 +137,32 @@ final class PurchaseReceipt
             }
         }
         if ((float)$p['tax_amount'] > 0) {
-            $gstLabel = !empty($p['gst_rate']) && $p['payment_source'] !== 'classplus'
-                ? 'GST (' . rtrim(rtrim(number_format((float)$p['gst_rate'], 2), '0'), '.') . '%)'
+            $rateNum = !empty($p['gst_rate']) ? (float)$p['gst_rate'] : 18.0;
+            $rateStr = rtrim(rtrim(number_format($rateNum, 2), '0'), '.');
+            $gstLabel = $p['payment_source'] !== 'classplus'
+                ? 'GST (' . $rateStr . '%)'
                 : 'Tax / GST';
             $pdf->SetFont('Arial', '', 10);
             $pdf->Cell(130, 7, $gstLabel, 0, 0, 'L');
             $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['tax_amount'], 2), 0, 1, 'R');
+
+            if ($hasStatutoryTaxConfig) {
+                $taxPaise = (int)round((float)$p['tax_amount'] * 100);
+                if ($taxSupplyMode === 'intra_state_cgst_sgst') {
+                    $cgstPaise = intdiv($taxPaise, 2);
+                    $sgstPaise = $taxPaise - $cgstPaise;
+                    $halfStr = rtrim(rtrim(number_format($rateNum / 2, 2), '0'), '.');
+                    $pdf->SetFont('Arial', '', 9);
+                    $pdf->Cell(130, 6, '  CGST (' . $halfStr . '%)', 0, 0, 'L');
+                    $pdf->Cell(52, 6, $cur . ' ' . number_format($cgstPaise / 100, 2), 0, 1, 'R');
+                    $pdf->Cell(130, 6, '  SGST (' . $halfStr . '%)', 0, 0, 'L');
+                    $pdf->Cell(52, 6, $cur . ' ' . number_format($sgstPaise / 100, 2), 0, 1, 'R');
+                } elseif ($taxSupplyMode === 'inter_state_igst') {
+                    $pdf->SetFont('Arial', '', 9);
+                    $pdf->Cell(130, 6, '  IGST (' . $rateStr . '%)', 0, 0, 'L');
+                    $pdf->Cell(52, 6, $cur . ' ' . number_format($taxPaise / 100, 2), 0, 1, 'R');
+                }
+            }
         }
         $taxDetails = !empty($p['tax_details_json']) ? (json_decode((string)$p['tax_details_json'], true) ?: []) : [];
         if (!empty($taxDetails['handling_fee']) && (float)$taxDetails['handling_fee'] > 0) {
@@ -164,7 +196,11 @@ final class PurchaseReceipt
         if ($p['payment_source'] === 'classplus') {
             $pdf->Ln(5);
             $pdf->SetFont('Arial', 'I', 9);
-            $pdf->MultiCell(182, 5, 'Note: Original payment was collected by Classplus under reference ' . $p['external_order_id'] . ' and verified in Infinity Learning records.');
+            $pdf->MultiCell(182, 5, 'Note: Original payment was collected via QUIZWIZ Application under reference ' . $p['external_order_id'] . ' and verified in Infinity Learning records.');
+        } elseif (!$hasStatutoryTaxConfig) {
+            $pdf->Ln(5);
+            $pdf->SetFont('Arial', 'I', 8.5);
+            $pdf->MultiCell(182, 5, 'Note: Payment receipt only (not a statutory GST tax invoice; seller GSTIN / place-of-supply details pending admin verification).');
         }
 
         $pdf->Ln(6);
@@ -188,16 +224,13 @@ final class PurchaseReceipt
     /**
      * Send purchase receipt email with PDF attached (idempotent unless $forceResend = true).
      */
-    public static function sendEmailReceipt(PDO $db, int $purchaseId, bool $forceResend = false, array $includedCourses = []): bool
+    public static function sendEmailReceipt(PDO $db, int $purchaseId, bool $forceResend = false, array $includedCourses = [], bool $sendAdminCopy = true): bool
     {
         $stmt = $db->prepare("SELECT * FROM course_purchases WHERE id = ? LIMIT 1");
         $stmt->execute([$purchaseId]);
         $p = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$p) {
             return false;
-        }
-        if (!$forceResend && ($p['email_status'] ?? '') === 'sent') {
-            return true;
         }
         if (!in_array($p['payment_status'], ['paid'], true) || !in_array($p['verification_status'], ['auto_verified', 'verified'], true)) {
             return false;
@@ -209,37 +242,115 @@ final class PurchaseReceipt
         }
         $fullPdf = $relPath !== '' ? Storage::resolvePrivate($relPath) : null;
 
-        $toEmail = trim((string)$p['student_email']);
-        if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
-            $db->prepare("UPDATE course_purchases SET email_status = 'failed', email_attempts = email_attempts + 1, email_last_error = 'Invalid student email' WHERE id = ?")
+        $studentSent = ($p['email_status'] ?? '') === 'sent';
+        if ($forceResend || !$studentSent) {
+            $toEmail = trim((string)$p['student_email']);
+            if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+                $db->prepare("UPDATE course_purchases SET email_status = 'failed', email_attempts = email_attempts + 1, email_last_error = 'Invalid student email' WHERE id = ?")
+                   ->execute([$purchaseId]);
+                $studentSent = false;
+            } else {
+                $sourceDesc = $p['payment_source'] === 'classplus'
+                    ? 'QUIZWIZ Application (Verified Reference: ' . htmlspecialchars((string)$p['external_order_id'], ENT_QUOTES, 'UTF-8') . ')'
+                    : 'Infinity Learning Website (Order: ' . htmlspecialchars((string)$p['external_order_id'], ENT_QUOTES, 'UTF-8') . ')';
+
+                $subject = 'Purchase Receipt ' . ($p['receipt_number'] ?: '') . ' — ' . $p['course_name'];
+                $html = '<p>Dear ' . htmlspecialchars((string)$p['student_name'], ENT_QUOTES, 'UTF-8') . ',</p>'
+                      . '<p>Thank you for your verified purchase on <strong>Infinity Learning / QuizWiz</strong>.</p>'
+                      . '<ul>'
+                      . '<li><strong>Receipt Number:</strong> ' . htmlspecialchars((string)$p['receipt_number'], ENT_QUOTES, 'UTF-8') . '</li>'
+                      . '<li><strong>Course / Package:</strong> ' . htmlspecialchars((string)$p['course_name'], ENT_QUOTES, 'UTF-8') . '</li>'
+                      . '<li><strong>Payment Source:</strong> ' . $sourceDesc . '</li>'
+                      . '<li><strong>Amount Paid:</strong> ' . htmlspecialchars((string)$p['currency'], ENT_QUOTES, 'UTF-8') . ' ' . number_format((float)$p['final_amount'], 2) . '</li>'
+                      . '<li><strong>Status:</strong> ' . htmlspecialchars(strtoupper((string)$p['payment_status']), ENT_QUOTES, 'UTF-8') . '</li>'
+                      . '</ul>'
+                      . '<p>Your PDF receipt is attached and is also available anytime in your <a href="https://quizwiz.infintylearning.net/dashboard">Student Dashboard</a>.</p>';
+
+                $attachments = $fullPdf ? [['path' => $fullPdf, 'name' => basename($fullPdf)]] : [];
+                $studentSent = Mailer::send($toEmail, $subject, $html, (string)$p['student_name'], null, $attachments);
+
+                if ($studentSent) {
+                    $db->prepare("UPDATE course_purchases SET email_status = 'sent', email_sent_at = NOW(), email_attempts = email_attempts + 1, email_last_error = NULL WHERE id = ?")
+                       ->execute([$purchaseId]);
+                } else {
+                    $db->prepare("UPDATE course_purchases SET email_status = 'failed', email_attempts = email_attempts + 1, email_last_error = 'SMTP send failed or disabled' WHERE id = ?")
+                       ->execute([$purchaseId]);
+                }
+            }
+        }
+
+        if ($sendAdminCopy) {
+            try {
+                self::sendAdminReceiptCopy($db, $purchaseId, false, $includedCourses);
+            } catch (\Throwable $e) {
+                error_log('PurchaseReceipt admin copy error: ' . $e->getMessage());
+            }
+        }
+
+        return $studentSent;
+    }
+
+    /**
+     * Send an accounts/admin copy of a verified purchase receipt (idempotent unless $forceResend = true).
+     */
+    public static function sendAdminReceiptCopy(PDO $db, int $purchaseId, bool $forceResend = false, array $includedCourses = []): bool
+    {
+        $stmt = $db->prepare("SELECT * FROM course_purchases WHERE id = ? LIMIT 1");
+        $stmt->execute([$purchaseId]);
+        $p = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$p) {
+            return false;
+        }
+        if (!$forceResend && ($p['admin_email_status'] ?? '') === 'sent') {
+            return true;
+        }
+        if (!in_array($p['payment_status'], ['paid'], true) || !in_array($p['verification_status'], ['auto_verified', 'verified'], true)) {
+            return false;
+        }
+
+        $accountsEmail = '';
+        try {
+            $accountsEmail = trim((string)($db->query("SELECT accounts_email FROM aiqc_pricing_config WHERE config_key = 'AIQC_2027' LIMIT 1")->fetchColumn() ?: ''));
+        } catch (\Throwable $e) {}
+
+        if ($accountsEmail === '') {
+            $db->prepare("UPDATE course_purchases SET admin_email_status = 'skipped', admin_email_last_error = 'Accounts email not configured' WHERE id = ?")
+               ->execute([$purchaseId]);
+            return false;
+        }
+        if (!filter_var($accountsEmail, FILTER_VALIDATE_EMAIL)) {
+            $db->prepare("UPDATE course_purchases SET admin_email_status = 'failed', admin_email_attempts = admin_email_attempts + 1, admin_email_last_error = 'Invalid accounts email configuration' WHERE id = ?")
                ->execute([$purchaseId]);
             return false;
         }
 
-        $sourceDesc = $p['payment_source'] === 'classplus'
-            ? 'Classplus App (Verified Reference: ' . htmlspecialchars((string)$p['external_order_id'], ENT_QUOTES, 'UTF-8') . ')'
-            : 'Infinity Learning Website (Order: ' . htmlspecialchars((string)$p['external_order_id'], ENT_QUOTES, 'UTF-8') . ')';
+        $relPath = (string)($p['receipt_pdf_path'] ?? '');
+        if ($relPath === '' || !Storage::resolvePrivate($relPath)) {
+            $relPath = (string)(self::generatePdf($db, $purchaseId, $includedCourses) ?? '');
+        }
+        $fullPdf = $relPath !== '' ? Storage::resolvePrivate($relPath) : null;
 
-        $subject = 'Purchase Receipt ' . ($p['receipt_number'] ?: '') . ' — ' . $p['course_name'];
-        $html = '<p>Dear ' . htmlspecialchars((string)$p['student_name'], ENT_QUOTES, 'UTF-8') . ',</p>'
-              . '<p>Thank you for your verified purchase on <strong>Infinity Learning / QuizWiz</strong>.</p>'
+        $sourceLabel = $p['payment_source'] === 'classplus' ? 'QUIZWIZ Application' : 'Infinity Learning Website';
+        $subject = '[Accounts Copy] Receipt ' . ($p['receipt_number'] ?: ('#' . $purchaseId)) . ' — ' . $p['course_name'];
+        $html = '<p><strong>Accounts / Admin Receipt Copy</strong></p>'
               . '<ul>'
               . '<li><strong>Receipt Number:</strong> ' . htmlspecialchars((string)$p['receipt_number'], ENT_QUOTES, 'UTF-8') . '</li>'
+              . '<li><strong>Student:</strong> ' . htmlspecialchars((string)$p['student_name'], ENT_QUOTES, 'UTF-8') . ' (' . htmlspecialchars((string)$p['student_email'], ENT_QUOTES, 'UTF-8') . ')</li>'
               . '<li><strong>Course / Package:</strong> ' . htmlspecialchars((string)$p['course_name'], ENT_QUOTES, 'UTF-8') . '</li>'
-              . '<li><strong>Payment Source:</strong> ' . $sourceDesc . '</li>'
-              . '<li><strong>Amount Paid:</strong> ' . htmlspecialchars((string)$p['currency'], ENT_QUOTES, 'UTF-8') . ' ' . number_format((float)$p['final_amount'], 2) . '</li>'
-              . '<li><strong>Status:</strong> ' . htmlspecialchars(strtoupper((string)$p['payment_status']), ENT_QUOTES, 'UTF-8') . '</li>'
-              . '</ul>'
-              . '<p>Your PDF receipt is attached and is also available anytime in your <a href="https://quizwiz.infintylearning.net/dashboard">Student Dashboard</a>.</p>';
+              . '<li><strong>Purchase Source:</strong> ' . $sourceLabel . '</li>'
+              . '<li><strong>Order / Reference ID:</strong> ' . htmlspecialchars((string)$p['external_order_id'], ENT_QUOTES, 'UTF-8') . '</li>'
+              . '<li><strong>Total Paid:</strong> ' . htmlspecialchars((string)$p['currency'], ENT_QUOTES, 'UTF-8') . ' ' . number_format((float)$p['final_amount'], 2) . '</li>'
+              . '<li><strong>Verified At:</strong> ' . htmlspecialchars((string)($p['verified_at'] ?: $p['purchased_at']), ENT_QUOTES, 'UTF-8') . '</li>'
+              . '</ul>';
 
         $attachments = $fullPdf ? [['path' => $fullPdf, 'name' => basename($fullPdf)]] : [];
-        $sent = Mailer::send($toEmail, $subject, $html, (string)$p['student_name'], null, $attachments);
+        $sent = Mailer::send($accountsEmail, $subject, $html, 'Infinity Learning Accounts', null, $attachments);
 
         if ($sent) {
-            $db->prepare("UPDATE course_purchases SET email_status = 'sent', email_sent_at = NOW(), email_attempts = email_attempts + 1, email_last_error = NULL WHERE id = ?")
+            $db->prepare("UPDATE course_purchases SET admin_email_status = 'sent', admin_email_sent_at = NOW(), admin_email_attempts = admin_email_attempts + 1, admin_email_last_error = NULL WHERE id = ?")
                ->execute([$purchaseId]);
         } else {
-            $db->prepare("UPDATE course_purchases SET email_status = 'failed', email_attempts = email_attempts + 1, email_last_error = 'SMTP send failed or disabled' WHERE id = ?")
+            $db->prepare("UPDATE course_purchases SET admin_email_status = 'failed', admin_email_attempts = admin_email_attempts + 1, admin_email_last_error = 'SMTP send failed or disabled' WHERE id = ?")
                ->execute([$purchaseId]);
         }
         return $sent;

@@ -56,10 +56,14 @@ final class AiqcCourseManager
             }
         }
         $cpCols = [
-            'original_price'    => "ALTER TABLE course_purchases ADD COLUMN original_price DECIMAL(10,2) NULL AFTER purchased_at",
-            'gst_rate'          => "ALTER TABLE course_purchases ADD COLUMN gst_rate DECIMAL(5,2) NOT NULL DEFAULT 18.00 AFTER discount",
-            'promo_tier'        => "ALTER TABLE course_purchases ADD COLUMN promo_tier VARCHAR(32) NULL AFTER receipt_status",
-            'promo_slot_number' => "ALTER TABLE course_purchases ADD COLUMN promo_slot_number INT UNSIGNED NULL AFTER promo_tier",
+            'original_price'         => "ALTER TABLE course_purchases ADD COLUMN original_price DECIMAL(10,2) NULL AFTER purchased_at",
+            'gst_rate'               => "ALTER TABLE course_purchases ADD COLUMN gst_rate DECIMAL(5,2) NOT NULL DEFAULT 18.00 AFTER discount",
+            'promo_tier'             => "ALTER TABLE course_purchases ADD COLUMN promo_tier VARCHAR(32) NULL AFTER receipt_status",
+            'promo_slot_number'      => "ALTER TABLE course_purchases ADD COLUMN promo_slot_number INT UNSIGNED NULL AFTER promo_tier",
+            'admin_email_status'     => "ALTER TABLE course_purchases ADD COLUMN admin_email_status ENUM('pending','sent','failed','skipped') NOT NULL DEFAULT 'pending' AFTER email_last_error",
+            'admin_email_sent_at'    => "ALTER TABLE course_purchases ADD COLUMN admin_email_sent_at DATETIME NULL AFTER admin_email_status",
+            'admin_email_attempts'   => "ALTER TABLE course_purchases ADD COLUMN admin_email_attempts INT UNSIGNED NOT NULL DEFAULT 0 AFTER admin_email_sent_at",
+            'admin_email_last_error' => "ALTER TABLE course_purchases ADD COLUMN admin_email_last_error VARCHAR(255) NULL AFTER admin_email_attempts",
         ];
         foreach ($cpCols as $col => $ddl) {
             try {
@@ -68,6 +72,22 @@ final class AiqcCourseManager
                 }
             } catch (\Throwable $e) {
                 error_log("AiqcCourseManager ensureSchema cp.{$col}: " . $e->getMessage());
+            }
+        }
+        $apcCols = [
+            'accounts_email'    => "ALTER TABLE aiqc_pricing_config ADD COLUMN accounts_email VARCHAR(190) NULL AFTER gst_bps",
+            'seller_legal_name' => "ALTER TABLE aiqc_pricing_config ADD COLUMN seller_legal_name VARCHAR(190) NULL AFTER accounts_email",
+            'seller_gstin'      => "ALTER TABLE aiqc_pricing_config ADD COLUMN seller_gstin VARCHAR(20) NULL AFTER seller_legal_name",
+            'seller_state_code' => "ALTER TABLE aiqc_pricing_config ADD COLUMN seller_state_code VARCHAR(10) NULL AFTER seller_gstin",
+            'tax_supply_mode'   => "ALTER TABLE aiqc_pricing_config ADD COLUMN tax_supply_mode ENUM('unconfigured','intra_state_cgst_sgst','inter_state_igst') NOT NULL DEFAULT 'unconfigured' AFTER seller_state_code",
+        ];
+        foreach ($apcCols as $col => $ddl) {
+            try {
+                if (!$db->query("SHOW COLUMNS FROM aiqc_pricing_config LIKE " . $db->quote($col))->fetch()) {
+                    $db->exec($ddl);
+                }
+            } catch (\Throwable $e) {
+                error_log("AiqcCourseManager ensureSchema apc.{$col}: " . $e->getMessage());
             }
         }
         try {
@@ -379,7 +399,7 @@ final class AiqcCourseManager
         $notes     = trim((string)($input['notes'] ?? ''));
 
         if ($studentId <= 0 || $courseId <= 0 || $extOrder === '') {
-            throw new InvalidArgumentException('Student, course, and Classplus transaction reference are required.');
+            throw new InvalidArgumentException('Student, course, and QUIZWIZ Application transaction reference are required.');
         }
 
         $elig = self::checkPurchaseEligibility($db, $studentId, $courseId);
@@ -395,7 +415,7 @@ final class AiqcCourseManager
             $uname = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $vf['ext'];
             $evidenceRel = Storage::putPrivate('classplus_receipts/' . $studentId, $vf['tmp'], $uname);
             if (!$evidenceRel) {
-                throw new \RuntimeException('Failed to store Classplus receipt document.');
+                throw new \RuntimeException('Failed to store QUIZWIZ Application receipt document.');
             }
         }
 
@@ -405,7 +425,7 @@ final class AiqcCourseManager
             $dup = $db->prepare("SELECT id FROM course_purchases WHERE payment_source = 'classplus' AND external_order_id = ? LIMIT 1");
             $dup->execute([$extOrder]);
             if ($dup->fetchColumn()) {
-                throw new InvalidArgumentException("Duplicate Classplus transaction reference: {$extOrder} already exists.");
+                throw new InvalidArgumentException("Duplicate QUIZWIZ Application transaction reference: {$extOrder} already exists.");
             }
 
             $uStmt = $db->prepare("
@@ -439,7 +459,7 @@ final class AiqcCourseManager
             $purchaseId = (int)$db->lastInsertId();
 
             $db->prepare("INSERT INTO course_purchase_history (purchase_id, actor_user_id, action, previous_value, new_value, reason) VALUES (?, ?, 'classplus_recorded', NULL, 'under_review/pending_verification', ?)")
-               ->execute([$purchaseId, $adminId, $notes !== '' ? $notes : 'Classplus purchase recorded by admin']);
+               ->execute([$purchaseId, $adminId, $notes !== '' ? $notes : 'QUIZWIZ Application purchase recorded by admin']);
 
             $db->commit();
 
@@ -799,12 +819,48 @@ final class AiqcCourseManager
                 throw new InvalidArgumentException('Invalid pricing values: base prices must be positive and discounts cannot exceed original price.');
             }
 
+            $accountsEmail = array_key_exists('accounts_email', $input)
+                ? trim((string)$input['accounts_email'])
+                : trim((string)($old['accounts_email'] ?? ''));
+            if ($accountsEmail !== '' && !filter_var($accountsEmail, FILTER_VALIDATE_EMAIL)) {
+                throw new InvalidArgumentException('Invalid accounts email address.');
+            }
+
+            $sellerLegalName = array_key_exists('seller_legal_name', $input)
+                ? trim((string)$input['seller_legal_name'])
+                : trim((string)($old['seller_legal_name'] ?? ''));
+            $sellerGstin = array_key_exists('seller_gstin', $input)
+                ? strtoupper(trim((string)$input['seller_gstin']))
+                : strtoupper(trim((string)($old['seller_gstin'] ?? '')));
+            if ($sellerGstin !== '' && !preg_match('/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/', $sellerGstin)) {
+                throw new InvalidArgumentException('Invalid Seller GSTIN format.');
+            }
+            $sellerStateCode = array_key_exists('seller_state_code', $input)
+                ? trim((string)$input['seller_state_code'])
+                : trim((string)($old['seller_state_code'] ?? ''));
+            $taxSupplyMode = array_key_exists('tax_supply_mode', $input)
+                ? trim((string)$input['tax_supply_mode'])
+                : (string)($old['tax_supply_mode'] ?? 'unconfigured');
+            if (!in_array($taxSupplyMode, ['unconfigured', 'intra_state_cgst_sgst', 'inter_state_igst'], true)) {
+                $taxSupplyMode = 'unconfigured';
+            }
+
             $db->prepare("
                 UPDATE aiqc_pricing_config
                 SET monthly_base_paise = ?, annual_original_paise = ?, annual_intro_discount_paise = ?, annual_intro_base_paise = ?,
-                    annual_regular_discount_paise = ?, annual_regular_base_paise = ?, promo_limit = ?, promo_enabled = ?, gst_bps = ?, updated_by = ?
+                    annual_regular_discount_paise = ?, annual_regular_base_paise = ?, promo_limit = ?, promo_enabled = ?, gst_bps = ?,
+                    accounts_email = ?, seller_legal_name = ?, seller_gstin = ?, seller_state_code = ?, tax_supply_mode = ?, updated_by = ?
                 WHERE config_key = 'AIQC_2027'
-            ")->execute([$monthlyBasePaise, $annualOrigPaise, $introDiscPaise, $introBasePaise, $regDiscPaise, $regBasePaise, $promoLimit, $promoEnabled, $gstBps, $adminId]);
+            ")->execute([
+                $monthlyBasePaise, $annualOrigPaise, $introDiscPaise, $introBasePaise, $regDiscPaise, $regBasePaise,
+                $promoLimit, $promoEnabled, $gstBps,
+                $accountsEmail !== '' ? $accountsEmail : null,
+                $sellerLegalName !== '' ? $sellerLegalName : null,
+                $sellerGstin !== '' ? $sellerGstin : null,
+                $sellerStateCode !== '' ? $sellerStateCode : null,
+                $taxSupplyMode,
+                $adminId,
+            ]);
 
             $new = self::getPricingConfig($db, false);
             $db->prepare("INSERT INTO aiqc_pricing_audit (config_key, admin_user_id, previous_json, new_json, reason) VALUES ('AIQC_2027', ?, ?, ?, ?)")

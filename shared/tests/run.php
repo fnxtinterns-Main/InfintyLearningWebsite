@@ -409,5 +409,22 @@ it('AIQC 2027 integer paise pricing, 1000-buyer promo boundary, and banner uploa
     assert($bannerView !== false && str_contains($bannerView, 'realpath') && str_contains($bannerView, 'X-Content-Type-Options: nosniff'), 'course_banner.php must enforce path traversal protection and nosniff');
 });
 
+it('QUIZWIZ Application terminology, admin receipt copies, and statutory tax guards', function () {
+    $mig2 = file_get_contents(dirname(__DIR__) . '/database/migrations/20261231_accounts_email_tax_receipts.sql');
+    assert($mig2 !== false && str_contains($mig2, 'accounts_email') && str_contains($mig2, 'seller_gstin') && str_contains($mig2, 'tax_supply_mode') && str_contains($mig2, 'admin_email_status'), 'Accounts email and tax migration must exist');
+
+    $prSrc   = file_get_contents(dirname(__DIR__) . '/src/PurchaseReceipt.php');
+    $admSrc  = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/admin_course_purchases.php');
+    $progSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/aiqc_program.php');
+    $dashSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/dashboard.php');
+
+    foreach ([$prSrc, $admSrc, $progSrc, $dashSrc] as $src) {
+        assert($src !== false && stripos($src, 'Classplus') === false, 'User-facing views and receipts must use QUIZWIZ Application instead of Classplus');
+    }
+    assert(str_contains($prSrc, 'sendAdminReceiptCopy') && str_contains($prSrc, 'QUIZWIZ Application'), 'PurchaseReceipt must support admin copies and QUIZWIZ Application');
+    assert(str_contains($prSrc, 'not a statutory GST tax invoice') && str_contains($prSrc, 'intra_state_cgst_sgst') && str_contains($prSrc, 'inter_state_igst'), 'PurchaseReceipt must gate CGST+SGST/IGST on verified seller config');
+    assert(str_contains($admSrc, 'resend_student_receipt') && str_contains($admSrc, 'resend_admin_copy') && str_contains($admSrc, 'accounts_email') && str_contains($admSrc, 'tax_supply_mode'), 'Admin panel must support independent resends and accounts/tax config');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

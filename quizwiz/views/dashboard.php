@@ -374,7 +374,7 @@ require \App\Helper::view('layouts/header.php');
                             <?php foreach ($aiqcOverview['purchases'] as $pr): ?>
                                 <tr style="border-bottom:1px solid var(--il-border,#E5E7EB);">
                                     <td style="padding:6px;"><?= Helper::e((string)$pr['course_name']) ?></td>
-                                    <td style="padding:6px;"><?= Helper::e(ucfirst((string)$pr['payment_source'])) ?> · <code><?= Helper::e((string)$pr['external_order_id']) ?></code></td>
+                                    <td style="padding:6px;"><?= Helper::e($pr['payment_source'] === 'classplus' ? 'QUIZWIZ Application' : 'Infinity Learning Website') ?> · <code><?= Helper::e((string)$pr['external_order_id']) ?></code></td>
                                     <td style="padding:6px;">₹<?= number_format((float)$pr['final_amount'], 2) ?></td>
                                     <td style="padding:6px;"><?= Helper::e((string)$pr['payment_status']) ?> / <?= Helper::e((string)$pr['enrollment_status']) ?></td>
                                     <td style="padding:6px;">

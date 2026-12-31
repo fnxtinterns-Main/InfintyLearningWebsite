@@ -68,7 +68,7 @@ require Helper::view('layouts/header.php');
                     Log in to Enroll — ₹<?= number_format($annualBaseInr, 0) ?> + 18% GST (₹<?= number_format($annualFinalInr, 2) ?>)
                 </a>
             <?php endif; ?>
-            <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-outline" style="color:#fde68a; border-color:#d97706;">Purchased on Classplus? Verify Here →</a>
+            <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-outline" style="color:#fde68a; border-color:#d97706;">Purchased on QUIZWIZ Application? Verify Here →</a>
         </div>
     </div>
 </section>
