@@ -72,12 +72,14 @@ try {
             }
         }
 
+        $hasSessionVer = (bool)$db->query("SHOW COLUMNS FROM users LIKE 'session_version'")->fetch();
         if ($pt > 0 || $cp > 0) {
             $anonEmail = 'anonymized_user_' . $uid . '_' . bin2hex(random_bytes(3)) . '@removed.invalid';
             $unusableHash = '!REMOVED_' . bin2hex(random_bytes(24));
+            $svClause = $hasSessionVer ? ', session_version = session_version + 1' : '';
             $db->prepare("
                 UPDATE users
-                SET email = ?, phone = '', password_hash = ?, status = 'suspended', session_version = session_version + 1
+                SET email = ?, phone = '', password_hash = ?, status = 'suspended'{$svClause}
                 WHERE id = ?
             ")->execute([$anonEmail, $unusableHash, $uid]);
             echo "  - uid={$uid}: anonymised (financial records preserved: pt={$pt}, cp={$cp})\n";
