@@ -87,11 +87,13 @@ if ($feeId > 0) {
         echo json_encode(['success' => false, 'error' => 'This course is currently deactivated and cannot be purchased.']);
         exit;
     }
+    $quote = null;
+    $promoAllocId = 0;
     if (class_exists('\\App\\AiqcCourseManager')) {
-        $elig = \App\AiqcCourseManager::checkPurchaseEligibility($db, $userId, $courseId);
-        if (empty($elig['allowed'])) {
+        $quote = \App\AiqcCourseManager::quoteCourseCheckout($db, $userId, $courseId);
+        if (empty($quote['allowed'])) {
             http_response_code(409);
-            echo json_encode(['success' => false, 'error' => (string)($elig['reason'] ?? 'Not eligible to purchase this course.')]);
+            echo json_encode(['success' => false, 'error' => (string)($quote['reason'] ?? 'Not eligible to purchase this course.')]);
             exit;
         }
     }
@@ -111,7 +113,16 @@ if ($feeId > 0) {
         }
     }
 
-    $amountToPay = \App\Aiverse::effectiveFee($course);
+    if ($quote !== null) {
+        if (($quote['course_kind'] ?? '') === 'aiqc_annual') {
+            $tempRef = 'tmp_' . bin2hex(random_bytes(8));
+            $quote = \App\AiqcCourseManager::reserveAnnualCheckoutQuote($db, $userId, $courseId, $tempRef);
+            $promoAllocId = (int)($quote['allocation_id'] ?? 0);
+        }
+        $amountToPay = (float)$quote['final_inr'];
+    } else {
+        $amountToPay = \App\Aiverse::effectiveFee($course);
+    }
     $description = 'Course: ' . $course['title'];
     $receiptTag = 'crs_' . $courseId . '_' . time();
 } elseif ($bundleId > 0) {
@@ -166,8 +177,21 @@ try {
         'batch_slot' => $chosenSlot,
         'description' => substr($description, 0, 100),
     ];
+    if (!empty($quote)) {
+        $notes['original_price'] = number_format(((int)$quote['original_paise']) / 100, 2, '.', '');
+        $notes['base_price']     = number_format(((int)$quote['base_paise']) / 100, 2, '.', '');
+        $notes['discount']       = number_format(((int)$quote['discount_paise']) / 100, 2, '.', '');
+        $notes['gst_rate']       = number_format((float)$quote['gst_rate'], 2, '.', '');
+        $notes['tax_amount']     = number_format(((int)$quote['tax_paise']) / 100, 2, '.', '');
+        if (!empty($quote['promo_tier'])) {
+            $notes['promo_tier'] = (string)$quote['promo_tier'];
+        }
+    }
 
     $order = Razorpay::createOrder($amountToPay, $receiptTag, $notes, $userId);
+    if (!empty($promoAllocId) && !empty($order['id']) && class_exists('\\App\\AiqcCourseManager')) {
+        \App\AiqcCourseManager::bindPromoOrderRef($db, $promoAllocId, (string)$order['id']);
+    }
     $cfg = Razorpay::getConfig();
 
     echo json_encode([
@@ -188,6 +212,11 @@ try {
         ]
     ]);
 } catch (\Throwable $e) {
+    if (!empty($promoAllocId) && class_exists('\\App\\AiqcCourseManager')) {
+        try {
+            \App\AiqcCourseManager::releasePromoReservation($db, (int)$promoAllocId);
+        } catch (\Throwable $ignored) {}
+    }
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => $e->getMessage()]);
 }

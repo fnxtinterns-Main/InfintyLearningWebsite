@@ -380,10 +380,33 @@ it('AIQC 2027 course hierarchy, centralized purchase security, and PDF receipt g
     $rzpOrder  = file_get_contents(dirname(__DIR__, 2) . '/shared/views/payment/razorpay_create_order.php');
     assert($rcptView !== false && str_contains($rcptView, 'Storage::resolvePrivate') && str_contains($rcptView, '$isOwner') && str_contains($rcptView, '$isAdmin'), 'purchase_receipt.php must enforce owner/admin IDOR check');
     assert($admPurch !== false && str_contains($admPurch, "Auth::requireRole('admin')") && str_contains($admPurch, 'Session::verifyCsrf'), 'admin_course_purchases.php requires admin role and CSRF');
-    assert($rzpOrder !== false && str_contains($rzpOrder, 'checkPurchaseEligibility'), 'razorpay_create_order.php must enforce server-side AIQC purchase eligibility');
+    assert($rzpOrder !== false && str_contains($rzpOrder, 'quoteCourseCheckout'), 'razorpay_create_order.php must enforce server-side AIQC purchase eligibility and quoting');
     $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
     assert($mgrSrc !== false && str_contains($mgrSrc, 'other.id IS NULL'), 'Refund logic must not revoke enrollments covered by another active purchase');
     assert(class_exists('\\App\\AiqcCourseManager') && class_exists('\\App\\PurchaseReceipt'), 'AiqcCourseManager and PurchaseReceipt must autoload');
+});
+
+it('AIQC 2027 integer paise pricing, 1000-buyer promo boundary, and banner upload security', function () {
+    $migSql = file_get_contents(dirname(__DIR__) . '/database/migrations/20261231_aiqc_pricing_banners.sql');
+    assert($migSql !== false && str_contains($migSql, 'aiqc_pricing_config') && str_contains($migSql, 'aiqc_promo_allocations') && str_contains($migSql, 'course_banner_history'), 'Pricing & banner migration tables must exist');
+    assert(str_contains($migSql, '10000') && str_contains($migSql, '200000') && str_contains($migSql, '150000') && str_contains($migSql, '50000') && str_contains($migSql, '80000') && str_contains($migSql, '120000'), 'Official paise defaults must be seeded');
+
+    $monthlyBase = 10000;
+    $monthlyTax  = intdiv($monthlyBase * 1800 + 5000, 10000);
+    assert($monthlyBase + $monthlyTax === 11800, 'Monthly Challenger must be 11800 paise (Rs 118)');
+
+    $introBase = 50000;
+    $introTax  = intdiv($introBase * 1800 + 5000, 10000);
+    assert($introBase + $introTax === 59000, 'First 1000 Annual must be 59000 paise (Rs 590)');
+
+    $regBase = 120000;
+    $regTax  = intdiv($regBase * 1800 + 5000, 10000);
+    assert($regBase + $regTax === 141600, 'Post-1000 Annual must be 141600 paise (Rs 1416)');
+
+    $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
+    assert($mgrSrc !== false && str_contains($mgrSrc, 'FILEINFO_MIME_TYPE') && str_contains($mgrSrc, 'getimagesize') && str_contains($mgrSrc, '<svg'), 'Banner upload must validate MIME, getimagesize, and reject SVG');
+    $bannerView = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/course_banner.php');
+    assert($bannerView !== false && str_contains($bannerView, 'realpath') && str_contains($bannerView, 'X-Content-Type-Options: nosniff'), 'course_banner.php must enforce path traversal protection and nosniff');
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

@@ -332,9 +332,12 @@ require \App\Helper::view('layouts/header.php');
         <?php $aiqcOverview = \App\AiqcCourseManager::getStudentAiqcOverview($db, $studentId); ?>
         <div class="card" style="padding:18px 20px; margin-bottom:24px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-                <div>
-                    <div style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">📚 AIQC 2027 Course Hierarchy &amp; Purchases</div>
-                    <h3 style="margin:2px 0 0; font-size:16px;"><?= Helper::e((string)$aiqcOverview['parent']['title']) ?></h3>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl((int)$aiqcOverview['parent']['id'])) ?>" alt="<?= Helper::e((string)$aiqcOverview['parent']['title']) ?>" style="width:76px; height:44px; object-fit:cover; border-radius:8px; border:1px solid var(--il-border,#E5E7EB); background:#0f172a;">
+                    <div>
+                        <div style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">📚 AIQC 2027 Course Hierarchy &amp; Purchases</div>
+                        <h3 style="margin:2px 0 0; font-size:16px;"><?= Helper::e((string)$aiqcOverview['parent']['title']) ?></h3>
+                    </div>
                 </div>
                 <a href="/all-india-quiz-championship-2027" class="btn btn-sm btn-outline">View All 12 Challengers →</a>
             </div>
@@ -355,6 +358,7 @@ require \App\Helper::view('layouts/header.php');
                     $inc = $aiqcOverview['has_annual'] || in_array($cid, $aiqcOverview['enrolled_ids'], true);
                 ?>
                     <div style="padding:8px 10px; border:1px solid var(--il-border,#E5E7EB); border-radius:8px; font-size:12px;">
+                        <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($cid)) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:6px; margin-bottom:6px; display:block; background:#0f172a;">
                         <div style="font-weight:700;"><?= Helper::e((string)$ch['title']) ?></div>
                         <div style="color:<?= $inc ? '#059669' : '#6B7280' ?>; font-weight:600;"><?= $inc ? ($aiqcOverview['has_annual'] ? '✓ Included (Annual)' : '✓ Active') : 'Locked' ?></div>
                     </div>

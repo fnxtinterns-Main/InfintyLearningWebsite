@@ -373,7 +373,16 @@ final class Razorpay
                     \App\Aiverse::enrollStudent($userId, $courseId, $amount, 'card', true, $chosenSlot, true);
                 }
                 if (class_exists('\\App\\AiqcCourseManager')) {
-                    $cpRow = \App\AiqcCourseManager::recordWebsitePurchase($db, $userId, $courseId, $orderId, $paymentId, $amount, ['receipt_number' => $receiptNo]);
+                    $cpMeta = ['receipt_number' => $receiptNo];
+                    foreach (['original_price', 'discount', 'gst_rate', 'tax_amount', 'promo_tier'] as $mk) {
+                        if (isset($txNotes[$mk])) {
+                            $cpMeta[$mk] = $txNotes[$mk];
+                        }
+                    }
+                    if (isset($txNotes['base_price'])) {
+                        $cpMeta['amount'] = $txNotes['base_price'];
+                    }
+                    $cpRow = \App\AiqcCourseManager::recordWebsitePurchase($db, $userId, $courseId, $orderId, $paymentId, $amount, $cpMeta);
                     $centralPurchaseId = (int)($cpRow['id'] ?? 0);
                 }
             }

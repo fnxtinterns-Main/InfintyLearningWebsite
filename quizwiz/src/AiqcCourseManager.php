@@ -30,11 +30,21 @@ final class AiqcCourseManager
                 }
             }
         }
+        $sqlPath2 = dirname(__DIR__, 2) . '/shared/database/migrations/20261231_aiqc_pricing_banners.sql';
+        if (is_file($sqlPath2)) {
+            $sql2 = (string)preg_replace('/^\s*--.*$/m', '', (string)file_get_contents($sqlPath2));
+            foreach (array_filter(array_map('trim', explode(';', $sql2))) as $stmt) {
+                if ($stmt !== '') {
+                    $db->exec($stmt);
+                }
+            }
+        }
         $cols = [
             'parent_course_id'     => "ALTER TABLE aiverse_courses ADD COLUMN parent_course_id INT(11) UNSIGNED NULL AFTER id, ADD INDEX idx_ac_parent (parent_course_id)",
             'course_kind'          => "ALTER TABLE aiverse_courses ADD COLUMN course_kind ENUM('regular','aiqc_annual','aiqc_monthly') NOT NULL DEFAULT 'regular' AFTER parent_course_id",
             'aiqc_month_number'    => "ALTER TABLE aiverse_courses ADD COLUMN aiqc_month_number TINYINT UNSIGNED NULL AFTER course_kind",
             'aiqc_upgrade_enabled' => "ALTER TABLE aiverse_courses ADD COLUMN aiqc_upgrade_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER aiqc_month_number",
+            'banner_storage_path'  => "ALTER TABLE aiverse_courses ADD COLUMN banner_storage_path VARCHAR(255) NULL AFTER aiqc_upgrade_enabled",
         ];
         foreach ($cols as $col => $ddl) {
             try {
@@ -44,6 +54,26 @@ final class AiqcCourseManager
             } catch (\Throwable $e) {
                 error_log("AiqcCourseManager ensureSchema {$col}: " . $e->getMessage());
             }
+        }
+        $cpCols = [
+            'original_price'    => "ALTER TABLE course_purchases ADD COLUMN original_price DECIMAL(10,2) NULL AFTER purchased_at",
+            'gst_rate'          => "ALTER TABLE course_purchases ADD COLUMN gst_rate DECIMAL(5,2) NOT NULL DEFAULT 18.00 AFTER discount",
+            'promo_tier'        => "ALTER TABLE course_purchases ADD COLUMN promo_tier VARCHAR(32) NULL AFTER receipt_status",
+            'promo_slot_number' => "ALTER TABLE course_purchases ADD COLUMN promo_slot_number INT UNSIGNED NULL AFTER promo_tier",
+        ];
+        foreach ($cpCols as $col => $ddl) {
+            try {
+                if (!$db->query("SHOW COLUMNS FROM course_purchases LIKE " . $db->quote($col))->fetch()) {
+                    $db->exec($ddl);
+                }
+            } catch (\Throwable $e) {
+                error_log("AiqcCourseManager ensureSchema cp.{$col}: " . $e->getMessage());
+            }
+        }
+        try {
+            $db->exec("INSERT IGNORE INTO aiqc_pricing_config (config_key) VALUES ('AIQC_2027')");
+        } catch (\Throwable $e) {
+            error_log("AiqcCourseManager pricing seed: " . $e->getMessage());
         }
         self::$schemaReady = true;
     }
@@ -58,23 +88,33 @@ final class AiqcCourseManager
         $pStmt->execute([self::PARENT_SLUG]);
         $parent = $pStmt->fetch(PDO::FETCH_ASSOC);
 
+        $promo = self::getPromoStatus($db);
+        $annualBaseInr = number_format($promo['active_annual_base_paise'] / 100, 2, '.', '');
+        $monthlyBaseInr = number_format($promo['monthly_base_paise'] / 100, 2, '.', '');
+
         if (!$parent) {
             $ins = $db->prepare("
                 INSERT INTO aiverse_courses
                     (school_id, parent_course_id, course_kind, aiqc_month_number, aiqc_upgrade_enabled, title, slug, tagline, category, level, duration, fee, apply_gst, active_from, active_until, badge, overview, status)
-                VALUES (NULL, NULL, 'aiqc_annual', NULL, 1, ?, ?, ?, 'Quiz Championship', 'All Levels', '12 Months (Jan–Dec 2027)', 513.72, 1, '2027-01-01', '2027-12-31', 'Annual Package', ?, 'published')
+                VALUES (NULL, NULL, 'aiqc_annual', NULL, 1, ?, ?, ?, 'Quiz Championship', 'All Levels', '12 Months (Jan–Dec 2027)', ?, 1, '2027-01-01', '2027-12-31', 'Annual Package', ?, 'published')
             ");
             $ins->execute([
                 'ALL INDIA QUIZ CHAMPIONSHIP 2027',
                 self::PARENT_SLUG,
                 'Complete 1-Year Annual Championship Package (All 12 Monthly Challengers)',
+                $annualBaseInr,
                 'Includes all 12 Monthly Challenger courses (January–December 2027), official AIQC 2027 championship eligibility, daily & weekly quizzes, and national leaderboard rankings.',
             ]);
             $pStmt->execute([self::PARENT_SLUG]);
             $parent = $pStmt->fetch(PDO::FETCH_ASSOC);
-        } elseif (($parent['course_kind'] ?? '') !== 'aiqc_annual') {
-            $db->prepare("UPDATE aiverse_courses SET course_kind = 'aiqc_annual' WHERE id = ?")->execute([(int)$parent['id']]);
-            $parent['course_kind'] = 'aiqc_annual';
+        } else {
+            if (($parent['course_kind'] ?? '') !== 'aiqc_annual' || (string)$parent['fee'] !== $annualBaseInr || (int)($parent['apply_gst'] ?? 0) !== 1) {
+                $db->prepare("UPDATE aiverse_courses SET course_kind = 'aiqc_annual', fee = ?, apply_gst = 1 WHERE id = ?")
+                   ->execute([$annualBaseInr, (int)$parent['id']]);
+                $parent['course_kind'] = 'aiqc_annual';
+                $parent['fee'] = $annualBaseInr;
+                $parent['apply_gst'] = 1;
+            }
         }
 
         $parentId = (int)$parent['id'];
@@ -88,7 +128,7 @@ final class AiqcCourseManager
         $cIns = $db->prepare("
             INSERT INTO aiverse_courses
                 (school_id, parent_course_id, course_kind, aiqc_month_number, title, slug, tagline, category, level, duration, fee, apply_gst, active_from, active_until, badge, overview, status)
-            VALUES (NULL, ?, 'aiqc_monthly', ?, ?, ?, ?, 'Quiz Championship', 'All Levels', '1 Month', 99.00, 1, ?, ?, 'Monthly Challenger', ?, 'published')
+            VALUES (NULL, ?, 'aiqc_monthly', ?, ?, ?, ?, 'Quiz Championship', 'All Levels', '1 Month', ?, 1, ?, ?, 'Monthly Challenger', ?, 'published')
         ");
 
         foreach ($months as $mNum => $mName) {
@@ -101,17 +141,19 @@ final class AiqcCourseManager
                 $cIns->execute([
                     $parentId, $mNum, "{$mName} Challenger 2027", $slug,
                     "{$mName} 2027 Monthly Challenger under All India Quiz Championship 2027",
-                    $start, $end,
+                    $monthlyBaseInr, $start, $end,
                     "Monthly Challenger event for {$mName} 2027. Included automatically in the Annual AIQC 2027 package or available as a single individual monthly Challenger.",
                 ]);
                 $cSel->execute([$slug]);
                 $child = $cSel->fetch(PDO::FETCH_ASSOC);
-            } elseif ((int)($child['parent_course_id'] ?? 0) !== $parentId || ($child['course_kind'] ?? '') !== 'aiqc_monthly') {
-                $db->prepare("UPDATE aiverse_courses SET parent_course_id = ?, course_kind = 'aiqc_monthly', aiqc_month_number = ? WHERE id = ?")
-                   ->execute([$parentId, $mNum, (int)$child['id']]);
+            } elseif ((int)($child['parent_course_id'] ?? 0) !== $parentId || ($child['course_kind'] ?? '') !== 'aiqc_monthly' || (string)$child['fee'] !== $monthlyBaseInr || (int)($child['apply_gst'] ?? 0) !== 1) {
+                $db->prepare("UPDATE aiverse_courses SET parent_course_id = ?, course_kind = 'aiqc_monthly', aiqc_month_number = ?, fee = ?, apply_gst = 1 WHERE id = ?")
+                   ->execute([$parentId, $mNum, $monthlyBaseInr, (int)$child['id']]);
                 $child['parent_course_id'] = $parentId;
                 $child['course_kind'] = 'aiqc_monthly';
                 $child['aiqc_month_number'] = $mNum;
+                $child['fee'] = $monthlyBaseInr;
+                $child['apply_gst'] = 1;
             }
             $children[] = $child;
         }
@@ -252,9 +294,19 @@ final class AiqcCourseManager
 
             $kind = (string)($course['course_kind'] ?? 'regular');
             $pType = $kind === 'aiqc_annual' ? 'annual_aiqc' : ($kind === 'aiqc_monthly' ? 'individual_monthly' : 'regular_course');
-            $baseAmt = (float)($meta['amount'] ?? $course['fee'] ?? $finalAmount);
-            $disc    = max(0.0, (float)($meta['discount'] ?? 0.0));
-            $taxAmt  = max(0.0, (float)($meta['tax_amount'] ?? 0.0));
+            $origPrice = isset($meta['original_price']) ? (float)$meta['original_price'] : (float)($meta['amount'] ?? $course['fee'] ?? $finalAmount);
+            $baseAmt   = (float)($meta['amount'] ?? $course['fee'] ?? $finalAmount);
+            $disc      = max(0.0, (float)($meta['discount'] ?? 0.0));
+            $gstRate   = isset($meta['gst_rate']) ? (float)$meta['gst_rate'] : (!empty($course['apply_gst']) ? 18.00 : 0.00);
+            $taxAmt    = max(0.0, (float)($meta['tax_amount'] ?? 0.0));
+            $promoTier = $meta['promo_tier'] ?? null;
+            $promoSlot = isset($meta['promo_slot_number']) ? (int)$meta['promo_slot_number'] : null;
+
+            if ($kind === 'aiqc_annual' && !isset($meta['original_price'])) {
+                $cfg = self::getPricingConfig($db, true);
+                $origPrice = (int)$cfg['annual_original_paise'] / 100;
+            }
+
             $uuid    = Auth::uuid();
             $recNo   = (string)($meta['receipt_number'] ?? ('REC-IL-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $paymentId), -8))));
 
@@ -262,16 +314,26 @@ final class AiqcCourseManager
                 INSERT INTO course_purchases
                     (purchase_uuid, student_user_id, student_name, student_email, student_mobile, course_id, course_name, parent_course_id,
                      purchase_type, payment_source, external_order_id, gateway_reference, purchased_at,
-                     amount, discount, tax_amount, final_amount, currency,
-                     payment_status, verification_status, enrollment_status, verified_at, receipt_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'website', ?, ?, NOW(), ?, ?, ?, ?, 'INR', 'paid', 'auto_verified', 'active', NOW(), ?)
+                     original_price, amount, discount, gst_rate, tax_amount, final_amount, currency,
+                     payment_status, verification_status, enrollment_status, verified_at, receipt_number, promo_tier, promo_slot_number)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'website', ?, ?, NOW(), ?, ?, ?, ?, ?, ?, 'INR', 'paid', 'auto_verified', 'active', NOW(), ?, ?, ?)
             ");
             $ins->execute([
                 $uuid, $studentUserId, (string)$u['full_name'], (string)$u['email'], $u['phone'] ?: null,
                 $courseId, (string)$course['title'], !empty($course['parent_course_id']) ? (int)$course['parent_course_id'] : null,
-                $pType, $orderId, $paymentId, $baseAmt, $disc, $taxAmt, $finalAmount, $recNo,
+                $pType, $orderId, $paymentId, $origPrice, $baseAmt, $disc, $gstRate, $taxAmt, $finalAmount, $recNo, $promoTier, $promoSlot,
             ]);
             $purchaseId = (int)$db->lastInsertId();
+
+            if ($kind === 'aiqc_annual') {
+                $consumed = self::consumePromoSlot($db, $studentUserId, $orderId, $purchaseId);
+                if (!empty($consumed['tier'])) {
+                    $promoTier = $consumed['tier'];
+                    $promoSlot = $consumed['slot_number'];
+                    $db->prepare("UPDATE course_purchases SET promo_tier = ?, promo_slot_number = ? WHERE id = ?")
+                       ->execute([$promoTier, $promoSlot, $purchaseId]);
+                }
+            }
 
             $includedNames = self::activatePurchaseEnrollments($db, $purchaseId, $studentUserId, $course, $pType, null);
 
@@ -642,5 +704,403 @@ final class AiqcCourseManager
             'enrolled_ids'     => $enrolledIds,
             'purchases'        => $purchases,
         ];
+    }
+
+    public static function getPricingConfig(PDO $db, bool $forUpdate = false): array
+    {
+        self::ensureSchema($db);
+        $sql = "SELECT * FROM aiqc_pricing_config WHERE config_key = 'AIQC_2027' LIMIT 1" . ($forUpdate ? " FOR UPDATE" : "");
+        $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            $db->exec("INSERT IGNORE INTO aiqc_pricing_config (config_key) VALUES ('AIQC_2027')");
+            $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
+        }
+        return $row ?: [
+            'config_key' => 'AIQC_2027',
+            'monthly_base_paise' => 10000,
+            'annual_original_paise' => 200000,
+            'annual_intro_discount_paise' => 150000,
+            'annual_intro_base_paise' => 50000,
+            'annual_regular_discount_paise' => 80000,
+            'annual_regular_base_paise' => 120000,
+            'promo_limit' => 1000,
+            'promo_enabled' => 1,
+            'gst_bps' => 1800,
+        ];
+    }
+
+    public static function getPromoStatus(PDO $db): array
+    {
+        $cfg = self::getPricingConfig($db, false);
+        try {
+            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= NOW()");
+        } catch (\Throwable $e) {
+        }
+
+        $consumedIntro = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
+        $consumedRegular = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'regular_1200'")->fetchColumn();
+        $activeReserved = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'reserved' AND tier = 'intro_500' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+
+        $limit = max(0, (int)$cfg['promo_limit']);
+        $enabled = !empty($cfg['promo_enabled']);
+        $effectiveTaken = $consumedIntro + $activeReserved;
+        $isIntroActive = $enabled && ($effectiveTaken < $limit);
+        $slotsRemaining = $enabled ? max(0, $limit - $effectiveTaken) : 0;
+
+        $activeBasePaise = $isIntroActive ? (int)$cfg['annual_intro_base_paise'] : (int)$cfg['annual_regular_base_paise'];
+        $activeDiscountPaise = $isIntroActive ? (int)$cfg['annual_intro_discount_paise'] : (int)$cfg['annual_regular_discount_paise'];
+        $gstBps = (int)$cfg['gst_bps'];
+        $activeTaxPaise = (int)intdiv($activeBasePaise * $gstBps + 5000, 10000);
+
+        $monthlyBasePaise = (int)$cfg['monthly_base_paise'];
+        $monthlyTaxPaise = (int)intdiv($monthlyBasePaise * $gstBps + 5000, 10000);
+
+        return [
+            'config' => $cfg,
+            'promo_enabled' => $enabled,
+            'promo_limit' => $limit,
+            'consumed_intro_count' => $consumedIntro,
+            'consumed_regular_count' => $consumedRegular,
+            'active_reserved_count' => $activeReserved,
+            'slots_remaining' => $slotsRemaining,
+            'is_intro_active' => $isIntroActive,
+            'active_tier' => $isIntroActive ? 'intro_500' : 'regular_1200',
+            'annual_original_paise' => (int)$cfg['annual_original_paise'],
+            'active_annual_discount_paise' => $activeDiscountPaise,
+            'active_annual_base_paise' => $activeBasePaise,
+            'active_annual_tax_paise' => $activeTaxPaise,
+            'active_annual_final_paise' => $activeBasePaise + $activeTaxPaise,
+            'monthly_base_paise' => $monthlyBasePaise,
+            'monthly_tax_paise' => $monthlyTaxPaise,
+            'monthly_final_paise' => $monthlyBasePaise + $monthlyTaxPaise,
+            'gst_bps' => $gstBps,
+        ];
+    }
+
+    public static function updatePricingConfig(PDO $db, int $adminId, array $input, string $reason = ''): array
+    {
+        $ownTx = !$db->inTransaction();
+        if ($ownTx) {
+            $db->beginTransaction();
+        }
+        try {
+            $old = self::getPricingConfig($db, true);
+            $monthlyBasePaise = (int)round(((float)($input['monthly_base_inr'] ?? ($old['monthly_base_paise'] / 100))) * 100);
+            $annualOrigPaise = (int)round(((float)($input['annual_original_inr'] ?? ($old['annual_original_paise'] / 100))) * 100);
+            $introDiscPaise = (int)round(((float)($input['annual_intro_discount_inr'] ?? ($old['annual_intro_discount_paise'] / 100))) * 100);
+            $regDiscPaise = (int)round(((float)($input['annual_regular_discount_inr'] ?? ($old['annual_regular_discount_paise'] / 100))) * 100);
+            $promoLimit = max(0, (int)($input['promo_limit'] ?? $old['promo_limit']));
+            $promoEnabled = !empty($input['promo_enabled']) ? 1 : 0;
+            $gstBps = max(0, min(5000, (int)round(((float)($input['gst_percent'] ?? ($old['gst_bps'] / 100))) * 100)));
+
+            $introBasePaise = $annualOrigPaise - $introDiscPaise;
+            $regBasePaise = $annualOrigPaise - $regDiscPaise;
+            if ($monthlyBasePaise <= 0 || $annualOrigPaise <= 0 || $introBasePaise <= 0 || $regBasePaise <= 0 || $introDiscPaise < 0 || $regDiscPaise < 0) {
+                throw new InvalidArgumentException('Invalid pricing values: base prices must be positive and discounts cannot exceed original price.');
+            }
+
+            $db->prepare("
+                UPDATE aiqc_pricing_config
+                SET monthly_base_paise = ?, annual_original_paise = ?, annual_intro_discount_paise = ?, annual_intro_base_paise = ?,
+                    annual_regular_discount_paise = ?, annual_regular_base_paise = ?, promo_limit = ?, promo_enabled = ?, gst_bps = ?, updated_by = ?
+                WHERE config_key = 'AIQC_2027'
+            ")->execute([$monthlyBasePaise, $annualOrigPaise, $introDiscPaise, $introBasePaise, $regDiscPaise, $regBasePaise, $promoLimit, $promoEnabled, $gstBps, $adminId]);
+
+            $new = self::getPricingConfig($db, false);
+            $db->prepare("INSERT INTO aiqc_pricing_audit (config_key, admin_user_id, previous_json, new_json, reason) VALUES ('AIQC_2027', ?, ?, ?, ?)")
+               ->execute([$adminId, json_encode($old, JSON_THROW_ON_ERROR), json_encode($new, JSON_THROW_ON_ERROR), $reason ?: null]);
+
+            if ($ownTx) {
+                $db->commit();
+            }
+            self::ensureHierarchy($db);
+            return $new;
+        } catch (\Throwable $e) {
+            if ($ownTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public static function getPricingAudit(PDO $db, int $limit = 25): array
+    {
+        self::ensureSchema($db);
+        $stmt = $db->prepare("
+            SELECT a.*, u.email AS admin_name
+            FROM aiqc_pricing_audit a
+            LEFT JOIN users u ON u.id = a.admin_user_id
+            ORDER BY a.id DESC
+            LIMIT ?
+        ");
+        $stmt->bindValue(1, max(1, $limit), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function quoteCourseCheckout(PDO $db, int $studentUserId, int $courseId): array
+    {
+        $elig = self::checkPurchaseEligibility($db, $studentUserId, $courseId);
+        if (empty($elig['allowed'])) {
+            return $elig;
+        }
+        $course = $elig['course'];
+        $kind = (string)($course['course_kind'] ?? 'regular');
+        $promo = self::getPromoStatus($db);
+        $gstBps = $promo['gst_bps'];
+
+        if ($kind === 'aiqc_annual') {
+            $orig = $promo['annual_original_paise'];
+            $disc = $promo['active_annual_discount_paise'];
+            $base = $promo['active_annual_base_paise'];
+            $tax = $promo['active_annual_tax_paise'];
+            $final = $promo['active_annual_final_paise'];
+            $tier = $promo['active_tier'];
+        } elseif ($kind === 'aiqc_monthly') {
+            $orig = $promo['monthly_base_paise'];
+            $disc = 0;
+            $base = $promo['monthly_base_paise'];
+            $tax = $promo['monthly_tax_paise'];
+            $final = $promo['monthly_final_paise'];
+            $tier = 'monthly_100';
+        } else {
+            $base = (int)round(((float)($course['fee'] ?? 0)) * 100);
+            $orig = $base;
+            $disc = 0;
+            $applyGst = !empty($course['apply_gst']);
+            $gstBps = $applyGst ? $gstBps : 0;
+            $tax = $applyGst ? (int)intdiv($base * $gstBps + 5000, 10000) : 0;
+            $final = $base + $tax;
+            $tier = null;
+        }
+
+        return [
+            'allowed' => true,
+            'course' => $course,
+            'purchase_type' => $elig['purchase_type'],
+            'course_kind' => $kind,
+            'promo_tier' => $tier,
+            'original_paise' => $orig,
+            'discount_paise' => $disc,
+            'base_paise' => $base,
+            'gst_bps' => $gstBps,
+            'gst_rate' => $gstBps / 100,
+            'tax_paise' => $tax,
+            'final_paise' => $final,
+            'final_inr' => $final / 100,
+        ];
+    }
+
+    /**
+     * Atomically lock pricing config, verify remaining slots, and reserve an annual promo slot BEFORE Razorpay order creation.
+     */
+    public static function reserveAnnualCheckoutQuote(PDO $db, int $studentUserId, int $courseId, string $tempOrderRef, int $ttlMinutes = 30): array
+    {
+        $ownTx = !$db->inTransaction();
+        if ($ownTx) {
+            $db->beginTransaction();
+        }
+        try {
+            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= NOW()");
+            $cfg = self::getPricingConfig($db, true);
+            $consumed = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
+            $reserved = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'reserved' AND tier = 'intro_500' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+
+            $isIntro = !empty($cfg['promo_enabled']) && (($consumed + $reserved) < (int)$cfg['promo_limit']);
+            $tier = $isIntro ? 'intro_500' : 'regular_1200';
+            $orig = (int)$cfg['annual_original_paise'];
+            $disc = $isIntro ? (int)$cfg['annual_intro_discount_paise'] : (int)$cfg['annual_regular_discount_paise'];
+            $base = $isIntro ? (int)$cfg['annual_intro_base_paise'] : (int)$cfg['annual_regular_base_paise'];
+            $gstBps = (int)$cfg['gst_bps'];
+            $tax = (int)intdiv($base * $gstBps + 5000, 10000);
+            $final = $base + $tax;
+
+            $db->prepare("
+                INSERT INTO aiqc_promo_allocations (slot_number, student_user_id, order_id, tier, status, expires_at)
+                VALUES (NULL, ?, ?, ?, 'reserved', DATE_ADD(NOW(), INTERVAL ? MINUTE))
+            ")->execute([$studentUserId, $tempOrderRef, $tier, max(5, $ttlMinutes)]);
+            $allocId = (int)$db->lastInsertId();
+
+            if ($ownTx) {
+                $db->commit();
+            }
+            $quote = self::quoteCourseCheckout($db, $studentUserId, $courseId);
+            $quote['allocation_id'] = $allocId;
+            $quote['promo_tier'] = $tier;
+            $quote['original_paise'] = $orig;
+            $quote['discount_paise'] = $disc;
+            $quote['base_paise'] = $base;
+            $quote['gst_bps'] = $gstBps;
+            $quote['gst_rate'] = $gstBps / 100;
+            $quote['tax_paise'] = $tax;
+            $quote['final_paise'] = $final;
+            $quote['final_inr'] = $final / 100;
+            return $quote;
+        } catch (\Throwable $e) {
+            if ($ownTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public static function bindPromoOrderRef(PDO $db, int $allocationId, string $razorpayOrderId): void
+    {
+        if ($allocationId <= 0 || $razorpayOrderId === '') {
+            return;
+        }
+        $db->prepare("UPDATE aiqc_promo_allocations SET order_id = ? WHERE id = ?")->execute([$razorpayOrderId, $allocationId]);
+    }
+
+    public static function releasePromoReservation(PDO $db, int $allocationId): void
+    {
+        if ($allocationId <= 0) {
+            return;
+        }
+        $db->prepare("UPDATE aiqc_promo_allocations SET status = 'released' WHERE id = ? AND status = 'reserved'")->execute([$allocationId]);
+    }
+
+    public static function consumePromoSlot(PDO $db, int $studentUserId, string $orderId, int $purchaseId): array
+    {
+        $cfg = self::getPricingConfig($db, true);
+        $limit = max(0, (int)$cfg['promo_limit']);
+        $enabled = !empty($cfg['promo_enabled']);
+
+        $sel = $db->prepare("SELECT * FROM aiqc_promo_allocations WHERE order_id = ? LIMIT 1 FOR UPDATE");
+        $sel->execute([$orderId]);
+        $alloc = $sel->fetch(PDO::FETCH_ASSOC);
+
+        $consumed = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
+        $slotNumber = null;
+        $tier = 'regular_1200';
+
+        if ($alloc && $alloc['status'] === 'consumed') {
+            return ['tier' => $alloc['tier'], 'slot_number' => $alloc['slot_number'] ? (int)$alloc['slot_number'] : null];
+        }
+
+        if ($enabled && $consumed < $limit && (!$alloc || $alloc['tier'] === 'intro_500')) {
+            $tier = 'intro_500';
+            $slotNumber = $consumed + 1;
+        }
+
+        if ($alloc) {
+            $db->prepare("UPDATE aiqc_promo_allocations SET tier = ?, slot_number = ?, purchase_id = ?, status = 'consumed' WHERE id = ?")
+               ->execute([$tier, $slotNumber, $purchaseId, (int)$alloc['id']]);
+        } else {
+            $db->prepare("INSERT INTO aiqc_promo_allocations (slot_number, student_user_id, order_id, purchase_id, tier, status) VALUES (?, ?, ?, ?, ?, 'consumed')")
+               ->execute([$slotNumber, $studentUserId, $orderId, $purchaseId, $tier]);
+        }
+
+        if ($slotNumber !== null && $slotNumber >= $limit) {
+            $regInr = number_format(((int)$cfg['annual_regular_base_paise']) / 100, 2, '.', '');
+            $db->prepare("UPDATE aiverse_courses SET fee = ? WHERE course_kind = 'aiqc_annual'")->execute([$regInr]);
+        }
+
+        return ['tier' => $tier, 'slot_number' => $slotNumber];
+    }
+
+    public static function uploadCourseBanner(PDO $db, int $courseId, int $adminId, array $file): string
+    {
+        self::ensureSchema($db);
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_file($file['tmp_name'])) {
+            throw new InvalidArgumentException('Valid image upload is required.');
+        }
+        $size = (int)($file['size'] ?? 0);
+        if ($size <= 0 || $size > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException('Banner image must be between 1 byte and 5 MB.');
+        }
+
+        $cStmt = $db->prepare("SELECT id, banner_storage_path FROM aiverse_courses WHERE id = ? LIMIT 1");
+        $cStmt->execute([$courseId]);
+        $course = $cStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$course) {
+            throw new InvalidArgumentException('Course not found.');
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = (string)$finfo->file($file['tmp_name']);
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        if (!isset($allowed[$mime])) {
+            throw new InvalidArgumentException('Only JPG, PNG, and WEBP banner images are allowed.');
+        }
+
+        $imgInfo = @getimagesize($file['tmp_name']);
+        if (!$imgInfo || empty($imgInfo[0]) || empty($imgInfo[1])) {
+            throw new InvalidArgumentException('Uploaded file is not a valid raster image.');
+        }
+
+        $head = (string)file_get_contents($file['tmp_name'], false, null, 0, 512);
+        if (stripos($head, '<svg') !== false || stripos($head, '<?php') !== false || stripos($head, '<script') !== false) {
+            throw new InvalidArgumentException('Potentially unsafe file content rejected.');
+        }
+
+        $ext = $allowed[$mime];
+        $dir = Storage::privateRoot() . '/course_banners/' . $courseId;
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            throw new \RuntimeException('Failed to create private banner storage directory.');
+        }
+        $name = bin2hex(random_bytes(16)) . '.' . $ext;
+        $relPath = 'course_banners/' . $courseId . '/' . $name;
+        $dest = Storage::privateRoot() . '/' . $relPath;
+        if (!@move_uploaded_file($file['tmp_name'], $dest) && !@copy($file['tmp_name'], $dest)) {
+            throw new \RuntimeException('Failed to store uploaded banner.');
+        }
+        @chmod($dest, 0640);
+
+        $prev = $course['banner_storage_path'] ?? null;
+        $db->prepare("UPDATE aiverse_courses SET banner_storage_path = ? WHERE id = ?")->execute([$relPath, $courseId]);
+        $db->prepare("INSERT INTO course_banner_history (course_id, previous_banner_path, new_banner_path, action, admin_user_id) VALUES (?, ?, ?, ?, ?)")
+           ->execute([$courseId, $prev ?: null, $relPath, $prev ? 'replace' : 'upload', $adminId]);
+
+        if (!empty($prev) && $prev !== $relPath) {
+            $oldFull = Storage::privateRoot() . '/' . ltrim((string)$prev, '/');
+            if (is_file($oldFull)) {
+                @unlink($oldFull);
+            }
+        }
+        return $relPath;
+    }
+
+    public static function removeCourseBanner(PDO $db, int $courseId, int $adminId): void
+    {
+        self::ensureSchema($db);
+        $cStmt = $db->prepare("SELECT id, banner_storage_path FROM aiverse_courses WHERE id = ? LIMIT 1");
+        $cStmt->execute([$courseId]);
+        $course = $cStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$course) {
+            throw new InvalidArgumentException('Course not found.');
+        }
+        $prev = $course['banner_storage_path'] ?? null;
+        $db->prepare("UPDATE aiverse_courses SET banner_storage_path = NULL WHERE id = ?")->execute([$courseId]);
+        $db->prepare("INSERT INTO course_banner_history (course_id, previous_banner_path, new_banner_path, action, admin_user_id) VALUES (?, ?, NULL, 'remove', ?)")
+           ->execute([$courseId, $prev ?: null, $adminId]);
+
+        if (!empty($prev)) {
+            $oldFull = Storage::privateRoot() . '/' . ltrim((string)$prev, '/');
+            if (is_file($oldFull)) {
+                @unlink($oldFull);
+            }
+        }
+    }
+
+    public static function getBannerHistory(PDO $db, int $limit = 30): array
+    {
+        self::ensureSchema($db);
+        $stmt = $db->prepare("
+            SELECT h.*, c.title AS course_title, u.email AS admin_name
+            FROM course_banner_history h
+            LEFT JOIN aiverse_courses c ON c.id = h.course_id
+            LEFT JOIN users u ON u.id = h.admin_user_id
+            ORDER BY h.id DESC
+            LIMIT ?
+        ");
+        $stmt->bindValue(1, max(1, $limit), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function getCourseBannerUrl(int $courseId): string
+    {
+        return '/course-banner?course_id=' . $courseId;
     }
 }

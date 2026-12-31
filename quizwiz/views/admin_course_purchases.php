@@ -48,6 +48,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 AiqcCourseManager::refundOrCancelPurchase($db, $pid, $adminId, $nst, $rsn);
                 Session::flash('success', "Purchase #{$pid} marked {$nst}.");
                 Helper::redirect('/admin/course-purchases?view=' . $pid);
+            } elseif ($op === 'update_pricing') {
+                AiqcCourseManager::updatePricingConfig($db, $adminId, $_POST, trim((string)($_POST['reason'] ?? '')));
+                Session::flash('success', 'AIQC 2027 pricing configuration updated.');
+                Helper::redirect('/admin/course-purchases#pricing-controls');
+            } elseif ($op === 'upload_banner') {
+                $cid = (int)($_POST['course_id'] ?? 0);
+                AiqcCourseManager::uploadCourseBanner($db, $cid, $adminId, $_FILES['banner_file'] ?? []);
+                Session::flash('success', "Course #{$cid} banner updated.");
+                Helper::redirect('/admin/course-purchases#course-banners');
+            } elseif ($op === 'remove_banner') {
+                $cid = (int)($_POST['course_id'] ?? 0);
+                AiqcCourseManager::removeCourseBanner($db, $cid, $adminId);
+                Session::flash('success', "Course #{$cid} banner removed (reverted to default).");
+                Helper::redirect('/admin/course-purchases#course-banners');
             }
         } catch (\Throwable $e) {
             $flashErr = $e->getMessage();
@@ -82,8 +96,12 @@ if (($_GET['export'] ?? '') === 'csv') {
     exit;
 }
 
-$courses  = $db->query("SELECT id, title, course_kind FROM aiverse_courses ORDER BY FIELD(course_kind,'aiqc_annual','aiqc_monthly','regular'), aiqc_month_number ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+$courses  = $db->query("SELECT id, title, course_kind, banner_storage_path FROM aiverse_courses ORDER BY FIELD(course_kind,'aiqc_annual','aiqc_monthly','regular'), aiqc_month_number ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 $students = $db->query("SELECT u.id, u.email, COALESCE(NULLIF(s.full_name,''), u.email) AS full_name FROM users u LEFT JOIN students s ON s.user_id = u.id WHERE u.role = 'student' ORDER BY u.id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+$promo = AiqcCourseManager::getPromoStatus($db);
+$pricingAudit = AiqcCourseManager::getPricingAudit($db, 15);
+$bannerHistory = AiqcCourseManager::getBannerHistory($db, 20);
+$aiqcCourses = array_values(array_filter($courses, static fn(array $c): bool => in_array((string)$c['course_kind'], ['aiqc_annual', 'aiqc_monthly'], true)));
 
 $viewId = (int)($_GET['view'] ?? 0);
 $viewRow = null;
@@ -266,6 +284,113 @@ require Helper::view('layouts/header.php');
                 </form>
             <?php endif; ?>
         </div>
+    </div>
+
+    <!-- AIQC 2027 PRICING CONTROLS & PROMO ALLOCATOR STATUS -->
+    <div id="pricing-controls" class="card" style="padding:18px; margin-top:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+                <h2 style="margin:0; font-size:1.15rem;">AIQC 2027 Pricing &amp; First 1,000 Promotional Slot Controls</h2>
+                <div class="muted" style="font-size:12px;">All checkout calculations use integer minor units (paise) + <?= number_format($promo['gst_bps'] / 100, 2) ?>% GST.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <span class="badge <?= $promo['is_intro_active'] ? 'badge-success' : 'badge-warning' ?>">
+                    Active Tier: <?= $promo['is_intro_active'] ? 'First 1,000 Intro (₹' . number_format($promo['active_annual_base_paise'] / 100, 0) . ' + GST)' : 'Standard Annual (₹' . number_format($promo['active_annual_base_paise'] / 100, 0) . ' + GST)' ?>
+                </span>
+                <span class="badge badge-info">
+                    Consumed: <?= (int)$promo['consumed_intro_count'] ?> / <?= (int)$promo['promo_limit'] ?> (Reserved: <?= (int)$promo['active_reserved_count'] ?> · Remaining: <?= (int)$promo['slots_remaining'] ?>)
+                </span>
+            </div>
+        </div>
+
+        <form method="post" action="/admin/course-purchases#pricing-controls" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; align-items:end; margin-bottom:16px;">
+            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+            <input type="hidden" name="action" value="update_pricing">
+            <div><label style="font-size:12px; font-weight:700;">Monthly Base (₹)</label><input type="number" step="0.01" name="monthly_base_inr" class="form-control" value="<?= number_format($promo['monthly_base_paise'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Annual Original (₹)</label><input type="number" step="0.01" name="annual_original_inr" class="form-control" value="<?= number_format($promo['annual_original_paise'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Intro Discount (₹)</label><input type="number" step="0.01" name="annual_intro_discount_inr" class="form-control" value="<?= number_format((int)$promo['config']['annual_intro_discount_paise'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Regular Discount (₹)</label><input type="number" step="0.01" name="annual_regular_discount_inr" class="form-control" value="<?= number_format((int)$promo['config']['annual_regular_discount_paise'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Promo Slot Limit</label><input type="number" name="promo_limit" class="form-control" value="<?= (int)$promo['promo_limit'] ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">GST (%)</label><input type="number" step="0.01" name="gst_percent" class="form-control" value="<?= number_format($promo['gst_bps'] / 100, 2, '.', '') ?>" required></div>
+            <div><label style="font-size:12px; font-weight:700;">Reason / Note</label><input type="text" name="reason" class="form-control" placeholder="e.g. Official 2027 launch pricing"></div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="display:flex; gap:6px; align-items:center; font-size:12px; font-weight:700;"><input type="checkbox" name="promo_enabled" value="1" <?= $promo['promo_enabled'] ? 'checked' : '' ?>> Promo Enabled</label>
+                <button type="submit" class="btn btn-primary btn-sm">Update Pricing</button>
+            </div>
+        </form>
+
+        <?php if (!empty($pricingAudit)): ?>
+            <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Recent Pricing Audit Log</div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                    <thead><tr style="text-align:left; border-bottom:1px solid var(--il-border,#E5E7EB);"><th style="padding:6px;">When</th><th style="padding:6px;">Admin</th><th style="padding:6px;">Reason</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($pricingAudit as $pa): ?>
+                            <tr style="border-bottom:1px solid var(--il-border,#E5E7EB);">
+                                <td style="padding:6px;"><?= Helper::e((string)$pa['created_at']) ?></td>
+                                <td style="padding:6px;"><?= Helper::e((string)($pa['admin_name'] ?: ('Admin #' . $pa['admin_user_id']))) ?></td>
+                                <td style="padding:6px;"><?= Helper::e((string)($pa['reason'] ?: '—')) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- INDIVIDUAL COURSE BANNER MANAGEMENT (ALL 13 AIQC COURSES) -->
+    <div id="course-banners" class="card" style="padding:18px; margin-top:24px;">
+        <h2 style="margin:0 0 4px; font-size:1.15rem;">Individual Course Banner Management (13 AIQC Courses)</h2>
+        <p class="muted" style="font-size:12px; margin:0 0 14px;">Upload, preview, replace, or remove banners individually (JPG, PNG, WEBP up to 5 MB; stored privately outside web root).</p>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:14px;">
+            <?php foreach ($aiqcCourses as $ac):
+                $cid = (int)$ac['id'];
+                $hasCustom = !empty($ac['banner_storage_path']);
+            ?>
+                <div style="border:1px solid var(--il-border,#E5E7EB); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+                    <img src="<?= Helper::e(AiqcCourseManager::getCourseBannerUrl($cid)) ?>&amp;v=<?= $hasCustom ? md5((string)$ac['banner_storage_path']) : 'def' ?>" alt="<?= Helper::e((string)$ac['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:6px; background:#0f172a;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <strong style="font-size:13px;"><?= Helper::e((string)$ac['title']) ?></strong>
+                        <span class="badge <?= $hasCustom ? 'badge-success' : 'badge-info' ?>" style="font-size:10px;"><?= $hasCustom ? 'Custom' : 'Default' ?></span>
+                    </div>
+                    <form method="post" action="/admin/course-purchases#course-banners" enctype="multipart/form-data" style="display:grid; gap:6px;">
+                        <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                        <input type="hidden" name="action" value="upload_banner">
+                        <input type="hidden" name="course_id" value="<?= $cid ?>">
+                        <input type="file" name="banner_file" accept=".jpg,.jpeg,.png,.webp" required class="form-control" style="font-size:11px; padding:4px;">
+                        <button type="submit" class="btn btn-sm btn-outline"><?= $hasCustom ? 'Replace Banner' : 'Upload Banner' ?></button>
+                    </form>
+                    <?php if ($hasCustom): ?>
+                        <form method="post" action="/admin/course-purchases#course-banners">
+                            <input type="hidden" name="csrf" value="<?= Helper::e(Session::csrfToken()) ?>">
+                            <input type="hidden" name="action" value="remove_banner">
+                            <input type="hidden" name="course_id" value="<?= $cid ?>">
+                            <button type="submit" class="btn btn-sm btn-ghost" style="width:100%; color:#991B1B;">Remove Banner</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <?php if (!empty($bannerHistory)): ?>
+            <div style="font-size:12px; font-weight:700; margin:16px 0 6px;">Recent Banner Change History</div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                    <thead><tr style="text-align:left; border-bottom:1px solid var(--il-border,#E5E7EB);"><th style="padding:6px;">When</th><th style="padding:6px;">Course</th><th style="padding:6px;">Action</th><th style="padding:6px;">Admin</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($bannerHistory as $bh): ?>
+                            <tr style="border-bottom:1px solid var(--il-border,#E5E7EB);">
+                                <td style="padding:6px;"><?= Helper::e((string)$bh['created_at']) ?></td>
+                                <td style="padding:6px;"><?= Helper::e((string)($bh['course_title'] ?: ('Course #' . $bh['course_id']))) ?></td>
+                                <td style="padding:6px;"><?= Helper::e(ucfirst((string)$bh['action'])) ?></td>
+                                <td style="padding:6px;"><?= Helper::e((string)($bh['admin_name'] ?: ('Admin #' . $bh['admin_user_id']))) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 <?php require Helper::view('layouts/footer.php'); ?>

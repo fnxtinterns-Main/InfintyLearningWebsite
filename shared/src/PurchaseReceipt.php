@@ -77,6 +77,12 @@ final class PurchaseReceipt
             ['Payment Status', strtoupper((string)$p['payment_status'])],
             ['Verification Status', ucwords(str_replace('_', ' ', (string)$p['verification_status']))],
         ];
+        if (!empty($p['promo_tier'])) {
+            $tierLabel = $p['promo_tier'] === 'intro_500'
+                ? 'First 1,000 Introductory Offer' . (!empty($p['promo_slot_number']) ? ' (Buyer #' . (int)$p['promo_slot_number'] . ' of 1,000)' : '')
+                : ($p['promo_tier'] === 'regular_1200' ? 'Standard Annual Offer (After First 1,000)' : 'Monthly Challenger');
+            $rows[] = ['Pricing Tier', $tierLabel];
+        }
 
         $pdf->SetFont('Arial', '', 10);
         foreach ($rows as [$k, $v]) {
@@ -93,18 +99,37 @@ final class PurchaseReceipt
 
         // Financials
         $cur = (string)($p['currency'] ?: 'INR');
-        $pdf->SetFont('Arial', 'B', 10);
-        $pdf->Cell(130, 7, 'Amount Before Discount', 0, 0, 'L');
-        $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['amount'], 2), 0, 1, 'R');
+        $isWebsiteDiscounted = $p['payment_source'] !== 'classplus' && !empty($p['original_price']) && (float)$p['original_price'] > (float)$p['amount'];
+        if ($isWebsiteDiscounted) {
+            $pdf->SetFont('Arial', 'B', 10);
+            $pdf->Cell(130, 7, 'Original Course Price', 0, 0, 'L');
+            $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['original_price'], 2), 0, 1, 'R');
 
-        if ((float)$p['discount'] > 0) {
-            $pdf->SetFont('Arial', '', 10);
-            $pdf->Cell(130, 7, 'Discount', 0, 0, 'L');
-            $pdf->Cell(52, 7, '- ' . $cur . ' ' . number_format((float)$p['discount'], 2), 0, 1, 'R');
+            if ((float)$p['discount'] > 0) {
+                $pdf->SetFont('Arial', '', 10);
+                $pdf->Cell(130, 7, 'Promotional Discount', 0, 0, 'L');
+                $pdf->Cell(52, 7, '- ' . $cur . ' ' . number_format((float)$p['discount'], 2), 0, 1, 'R');
+            }
+            $pdf->SetFont('Arial', 'B', 10);
+            $pdf->Cell(130, 7, 'Discounted Base Price', 0, 0, 'L');
+            $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['amount'], 2), 0, 1, 'R');
+        } else {
+            $pdf->SetFont('Arial', 'B', 10);
+            $pdf->Cell(130, 7, 'Amount Before Discount', 0, 0, 'L');
+            $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['amount'], 2), 0, 1, 'R');
+
+            if ((float)$p['discount'] > 0) {
+                $pdf->SetFont('Arial', '', 10);
+                $pdf->Cell(130, 7, 'Discount', 0, 0, 'L');
+                $pdf->Cell(52, 7, '- ' . $cur . ' ' . number_format((float)$p['discount'], 2), 0, 1, 'R');
+            }
         }
         if ((float)$p['tax_amount'] > 0) {
+            $gstLabel = !empty($p['gst_rate']) && $p['payment_source'] !== 'classplus'
+                ? 'GST (' . rtrim(rtrim(number_format((float)$p['gst_rate'], 2), '0'), '.') . '%)'
+                : 'Tax / GST';
             $pdf->SetFont('Arial', '', 10);
-            $pdf->Cell(130, 7, 'Tax / GST', 0, 0, 'L');
+            $pdf->Cell(130, 7, $gstLabel, 0, 0, 'L');
             $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['tax_amount'], 2), 0, 1, 'R');
         }
         $taxDetails = !empty($p['tax_details_json']) ? (json_decode((string)$p['tax_details_json'], true) ?: []) : [];
