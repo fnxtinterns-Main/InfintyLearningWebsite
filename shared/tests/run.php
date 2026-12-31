@@ -737,5 +737,49 @@ it('P4/P5 remediation: DDL transaction guard and AIQC promo cache invalidation',
     }
 });
 
+it('AIQC promo lock ordering and bounded deadlock retry (40001/1213 only)', function () {
+    $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
+    $posFn = strpos($mgrSrc, 'function reserveAnnualCheckoutQuote');
+    assert($posFn !== false);
+    $fnBody = substr($mgrSrc, $posFn, 1200);
+    $posLock = strpos($fnBody, 'self::getPricingConfig($db, true)');
+    $posUpd  = strpos($fnBody, "UPDATE aiqc_promo_allocations SET status = 'released'");
+    assert($posLock !== false && $posUpd !== false && $posLock < $posUpd, 'reserveAnnualCheckoutQuote must lock aiqc_pricing_config FOR UPDATE before updating aiqc_promo_allocations');
+
+    $rm = new \ReflectionMethod(\App\AiqcCourseManager::class, 'runWithDeadlockRetry');
+    $rm->setAccessible(true);
+
+    $pdo = new \PDO('sqlite::memory:');
+    $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+    // 1. Retries transient 40001 deadlock and succeeds on 3rd attempt
+    $attempts = 0;
+    $res = $rm->invoke(null, $pdo, static function () use (&$attempts) {
+        $attempts++;
+        if ($attempts < 3) {
+            $ex = new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock');
+            $ref = new \ReflectionProperty(\PDOException::class, 'code');
+            $ref->setAccessible(true);
+            $ref->setValue($ex, '40001');
+            throw $ex;
+        }
+        return 'ok';
+    }, 4);
+    assert($res === 'ok' && $attempts === 3 && $pdo->inTransaction() === false, 'Deadlock retry must recover cleanly and leave no open tx');
+
+    // 2. Never retries non-deadlock InvalidArgumentException
+    $valAttempts = 0;
+    $threwVal = false;
+    try {
+        $rm->invoke(null, $pdo, static function () use (&$valAttempts) {
+            $valAttempts++;
+            throw new \InvalidArgumentException('Validation error');
+        }, 4);
+    } catch (\InvalidArgumentException $e) {
+        $threwVal = true;
+    }
+    assert($threwVal === true && $valAttempts === 1 && $pdo->inTransaction() === false, 'Validation errors must not be retried');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

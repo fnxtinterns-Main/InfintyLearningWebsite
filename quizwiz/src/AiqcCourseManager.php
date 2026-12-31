@@ -290,6 +290,8 @@ final class AiqcCourseManager
             $db->beginTransaction();
         }
         try {
+            // Lock root promo config FIRST so concurrent purchases never contend on course_purchases gap locks
+            $cfg = self::getPricingConfig($db, true);
             $db->prepare("SELECT id FROM users WHERE id = ? FOR UPDATE")->execute([$studentUserId]);
             // Idempotency check
             $ex = $db->prepare("SELECT * FROM course_purchases WHERE payment_source = 'website' AND external_order_id = ? LIMIT 1 FOR UPDATE");
@@ -328,7 +330,6 @@ final class AiqcCourseManager
             $promoSlot = isset($meta['promo_slot_number']) ? (int)$meta['promo_slot_number'] : null;
 
             if ($kind === 'aiqc_annual' && !isset($meta['original_price'])) {
-                $cfg = self::getPricingConfig($db, true);
                 $origPrice = (int)$cfg['annual_original_paise'] / 100;
             }
 
@@ -490,6 +491,8 @@ final class AiqcCourseManager
 
         $db->beginTransaction();
         try {
+            // Acquire root promo lock FIRST to match recordWebsitePurchase & reserveAnnualCheckoutQuote lock order
+            self::getPricingConfig($db, true);
             $stmt = $db->prepare("SELECT * FROM course_purchases WHERE id = ? FOR UPDATE");
             $stmt->execute([$purchaseId]);
             $p = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -579,6 +582,8 @@ final class AiqcCourseManager
 
         $db->beginTransaction();
         try {
+            // Acquire root promo lock FIRST to match recordWebsitePurchase & reserveAnnualCheckoutQuote lock order
+            self::getPricingConfig($db, true);
             $stmt = $db->prepare("SELECT * FROM course_purchases WHERE id = ? FOR UPDATE");
             $stmt->execute([$purchaseId]);
             $p = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -636,9 +641,8 @@ final class AiqcCourseManager
                     }
                 }
 
-                // Release consumed intro_500 promo slot on full refund/cancellation
+                // Release consumed intro_500 promo slot on full refund/cancellation (aiqc_pricing_config already locked)
                 if (($p['promo_tier'] ?? '') === 'intro_500') {
-                    self::getPricingConfig($db, true);
                     $db->prepare("
                         UPDATE aiqc_promo_allocations
                         SET status = 'released', slot_number = NULL
@@ -1030,17 +1034,48 @@ final class AiqcCourseManager
     }
 
     /**
-     * Atomically lock pricing config, verify remaining slots, and reserve an annual promo slot BEFORE Razorpay order creation.
+     * Execute a self-contained DB transaction with bounded retry on transient InnoDB deadlocks (SQLSTATE 40001 / 1213).
+     * Never retries validation, authorization, or non-deadlock errors, and must only wrap side-effect-free DB work.
+     */
+    private static function runWithDeadlockRetry(PDO $db, callable $fn, int $maxAttempts = 4): mixed
+    {
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $db->beginTransaction();
+            try {
+                $result = $fn();
+                if ($db->inTransaction()) {
+                    $db->commit();
+                }
+                return $result;
+            } catch (\Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $isDeadlock = $e instanceof \PDOException && (
+                    (string)$e->getCode() === '40001'
+                    || str_contains($e->getMessage(), '1213')
+                    || str_contains(strtolower($e->getMessage()), 'deadlock')
+                );
+                if (!$isDeadlock || $attempt >= $maxAttempts) {
+                    throw $e;
+                }
+                usleep(random_int(15000, 60000));
+            }
+        }
+        throw new \RuntimeException('Deadlock retry exhausted.');
+    }
+
+    /**
+     * Atomically lock pricing config FIRST, verify remaining slots, and reserve an annual promo slot BEFORE Razorpay order creation.
+     * Lock order: aiqc_pricing_config (FOR UPDATE) -> aiqc_promo_allocations.
      */
     public static function reserveAnnualCheckoutQuote(PDO $db, int $studentUserId, int $courseId, string $tempOrderRef, int $ttlMinutes = 30): array
     {
         $ownTx = !$db->inTransaction();
-        if ($ownTx) {
-            $db->beginTransaction();
-        }
-        try {
-            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= NOW()");
+        $work = static function () use ($db, $studentUserId, $tempOrderRef, $ttlMinutes): array {
+            // Acquire root promo lock FIRST to prevent gap-lock deadlocks on aiqc_promo_allocations
             $cfg = self::getPricingConfig($db, true);
+            $db->exec("UPDATE aiqc_promo_allocations SET status = 'released' WHERE status = 'reserved' AND expires_at IS NOT NULL AND expires_at <= NOW()");
             $consumed = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'consumed' AND tier = 'intro_500'")->fetchColumn();
             $reserved = (int)$db->query("SELECT COUNT(*) FROM aiqc_promo_allocations WHERE status = 'reserved' AND tier = 'intro_500' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
 
@@ -1059,28 +1094,25 @@ final class AiqcCourseManager
             ")->execute([$studentUserId, $tempOrderRef, $tier, max(5, $ttlMinutes)]);
             $allocId = (int)$db->lastInsertId();
 
-            if ($ownTx) {
-                $db->commit();
-            }
-            self::invalidatePromoCache();
-            $quote = self::quoteCourseCheckout($db, $studentUserId, $courseId);
-            $quote['allocation_id'] = $allocId;
-            $quote['promo_tier'] = $tier;
-            $quote['original_paise'] = $orig;
-            $quote['discount_paise'] = $disc;
-            $quote['base_paise'] = $base;
-            $quote['gst_bps'] = $gstBps;
-            $quote['gst_rate'] = $gstBps / 100;
-            $quote['tax_paise'] = $tax;
-            $quote['final_paise'] = $final;
-            $quote['final_inr'] = $final / 100;
-            return $quote;
-        } catch (\Throwable $e) {
-            if ($ownTx && $db->inTransaction()) {
-                $db->rollBack();
-            }
-            throw $e;
-        }
+            return [
+                'allocation_id' => $allocId,
+                'promo_tier' => $tier,
+                'original_paise' => $orig,
+                'discount_paise' => $disc,
+                'base_paise' => $base,
+                'gst_bps' => $gstBps,
+                'gst_rate' => $gstBps / 100,
+                'tax_paise' => $tax,
+                'final_paise' => $final,
+                'final_inr' => $final / 100,
+            ];
+        };
+
+        $reservedData = $ownTx ? self::runWithDeadlockRetry($db, $work) : $work();
+        self::invalidatePromoCache();
+
+        $quote = self::quoteCourseCheckout($db, $studentUserId, $courseId);
+        return array_merge($quote, $reservedData);
     }
 
     public static function bindPromoOrderRef(PDO $db, int $allocationId, string $razorpayOrderId): void
