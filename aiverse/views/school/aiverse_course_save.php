@@ -36,7 +36,7 @@ if ($courseId) {
     $isAiqcCourse = $existing && in_array((string)($existing['course_kind'] ?? 'regular'), ['aiqc_annual', 'aiqc_monthly'], true);
     $allowedOwner = Auth::isSuperAdmin()
         || (int)($existing['school_id'] ?? 0) === $schoolId
-        || ($isQuizWiz && $isAiqcCourse && Auth::hasRole('admin'));
+        || ($isQuizWiz && $isAiqcCourse && ($user['role'] ?? '') === 'admin');
     if (!$existing || !$allowedOwner) {
         Session::flash('error', 'Course not found or access denied.');
         Helper::redirect('/school/courses');
