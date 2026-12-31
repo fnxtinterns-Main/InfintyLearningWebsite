@@ -331,5 +331,25 @@ it('Written Communication cross-school authorization guards and CSRF checks', fu
     assert(str_contains($reviewSrc, 'buildReport($db, $selectedId, null, $restrictSchoolId)'), 'buildReport must receive restrictSchoolId');
 });
 
+it('AIQC 2027 verification scoring, status guards, CSRF, and IDOR controls', function () {
+    $s1 = \App\AiqcVerification::calculateQuizScore(3, 1, 1);
+    assert($s1['points'] === 11 && abs($s1['accuracy_pct'] - 60.0) < 0.01, 'Default +4/-1/0 scoring must yield 11 pts and 60% accuracy');
+
+    $sFloor = \App\AiqcVerification::calculateQuizScore(0, 4, 1);
+    assert($sFloor['points'] === 0, 'Score must floor at 0 under default policy');
+
+    foreach (['not_submitted', 'pending_review', 'under_review', 'additional_info_required', 'approved', 'rejected', 'suspended'] as $st) {
+        $meta = \App\AiqcVerification::statusMeta($st);
+        assert(!empty($meta['label']), "Status {$st} must have a display label");
+    }
+
+    $verifyView = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/aiqc_verify.php');
+    $docView    = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/aiqc_document.php');
+    $adminView  = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/admin_aiqc_verification.php');
+    assert($verifyView !== false && str_contains($verifyView, "Auth::requireRole('student')") && str_contains($verifyView, 'Session::verifyCsrf'), 'Student verification page requires student role and CSRF');
+    assert($docView !== false && str_contains($docView, 'Storage::resolvePrivate') && str_contains($docView, '$isOwner') && str_contains($docView, '$isAdmin'), 'Document view requires private storage and owner/admin check');
+    assert($adminView !== false && str_contains($adminView, "Auth::requireRole('admin')") && str_contains($adminView, 'confirm_verified'), 'Admin view requires admin role and explicit verification confirmation');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);

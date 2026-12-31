@@ -295,6 +295,38 @@ require \App\Helper::view('layouts/header.php');
             </div>
         </div>
 
+        <!-- AIQC 2027 OFFICIAL CHAMPIONSHIP VERIFICATION -->
+        <?php
+        $aiqcDetail  = \App\AiqcVerification::getStudentVerification($db, $studentId);
+        $aiqcVer     = $aiqcDetail['verification'] ?? null;
+        $aiqcStatus  = $aiqcVer ? (string)$aiqcVer['status'] : 'not_submitted';
+        $aiqcMeta    = \App\AiqcVerification::statusMeta($aiqcStatus);
+        $aiqcSummary = \App\AiqcVerification::getStudentChampionshipSummary($db, $studentId);
+        ?>
+        <div class="card" style="padding:18px 20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:4px solid #059669;">
+            <div>
+                <div style="font-size:11px; font-weight:800; color:#059669; text-transform:uppercase;">🏆 All India Quiz Championship 2027</div>
+                <div style="margin:4px 0 4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; background:<?= Helper::e($aiqcMeta['bg']) ?>; color:<?= Helper::e($aiqcMeta['text']) ?>;">
+                        <?= Helper::e($aiqcMeta['label']) ?>
+                    </span>
+                    <?php if ($aiqcSummary['eligible']): ?>
+                        <strong style="font-size:14px; color:#065F46;">Official Points: <?= (int)$aiqcSummary['total_points'] ?> · Accuracy: <?= Helper::e((string)$aiqcSummary['overall_accuracy']) ?>%</strong>
+                    <?php endif; ?>
+                </div>
+                <p class="muted" style="margin:0; font-size:13px;">
+                    <?= $aiqcSummary['eligible']
+                        ? 'Your AIQC 2027 purchase is verified. Daily & Weekly quiz scores count toward the official championship leaderboard.'
+                        : 'Play Daily & Weekly quizzes for free in practice mode, or submit your AIQC purchase details for manual admin verification.' ?>
+                </p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;">🏆 <?= $aiqcVer ? 'Verification Status' : 'Verify AIQC Purchase' ?></a>
+                <a href="/daily-quiz?mode=daily" class="btn btn-outline btn-sm">⚡ Daily Quiz</a>
+                <a href="/daily-quiz?mode=weekly" class="btn btn-outline btn-sm">📅 Weekly Quiz</a>
+            </div>
+        </div>
+
         <!-- STARRED / FEATURED COURSES (FIFO ORDER) -->
         <h2 style="font-size:1.2rem; margin:0 0 12px;">⭐ Featured Courses</h2>
         <?php if (empty($featuredCourses)): ?>
