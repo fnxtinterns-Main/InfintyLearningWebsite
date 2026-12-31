@@ -173,7 +173,7 @@ require \App\Helper::view('layouts/header.php');
                         <tr style="border-bottom:1px solid var(--il-border);<?= $isParent ? ' background:rgba(254,243,199,0.22); border-left:4px solid #D97706;' : '' ?>">
                             <td style="padding:12px 14px;">
                                 <div style="display:flex; align-items:center; gap:10px; min-width:210px;">
-                                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($acid)) ?>" alt="<?= Helper::e((string)$ac['title']) ?>" loading="lazy" style="width:68px; height:38px; object-fit:cover; border-radius:6px; flex-shrink:0; background:#0f172a; border:1px solid var(--il-border);">
+                                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($acid)) ?>&amp;v=<?= md5((string)($ac['banner_storage_path'] ?? $ac['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$ac['title']) ?>" loading="lazy" style="width:68px; height:38px; object-fit:cover; border-radius:6px; flex-shrink:0; background:#0f172a; border:1px solid var(--il-border);">
                                     <div>
                                         <div style="font-weight:800; color:var(--il-text);"><?= Helper::e((string)$ac['title']) ?></div>
                                         <div class="muted" style="font-size:11px;"><?= Helper::e(mb_strimwidth((string)($ac['tagline'] ?: $ac['overview'] ?? ''), 0, 72, '...')) ?></div>

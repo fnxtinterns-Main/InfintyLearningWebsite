@@ -14,7 +14,7 @@ if ($courseId <= 0) {
 $db = \App\Database::connect();
 \App\AiqcCourseManager::ensureSchema($db);
 
-$stmt = $db->prepare("SELECT id, title, course_kind, aiqc_month_number, banner_storage_path FROM aiverse_courses WHERE id = ? LIMIT 1");
+$stmt = $db->prepare("SELECT id, title, course_kind, aiqc_month_number, banner_storage_path, thumbnail_url FROM aiverse_courses WHERE id = ? LIMIT 1");
 $stmt->execute([$courseId]);
 $course = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -34,8 +34,26 @@ if ($relPath !== '') {
             header('Content-Type: ' . $mime);
             header('Content-Length: ' . (string)filesize($full));
             header('X-Content-Type-Options: nosniff');
-            header('Cache-Control: public, max-age=300');
+            header('Cache-Control: no-cache, must-revalidate');
             readfile($full);
+            exit;
+        }
+    }
+}
+
+$thumbUrl = trim((string)($course['thumbnail_url'] ?? ''));
+if ($thumbUrl !== '' && str_starts_with($thumbUrl, '/uploads/courses/')) {
+    $uploadsBase = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public_html' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'courses');
+    $thumbFull = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'public_html' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $thumbUrl));
+    if ($uploadsBase !== false && $thumbFull !== false && strpos($thumbFull, $uploadsBase . DIRECTORY_SEPARATOR) === 0 && is_file($thumbFull)) {
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = (string)$finfo->file($thumbFull);
+        if (in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            header('Content-Type: ' . $mime);
+            header('Content-Length: ' . (string)filesize($thumbFull));
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: no-cache, must-revalidate');
+            readfile($thumbFull);
             exit;
         }
     }

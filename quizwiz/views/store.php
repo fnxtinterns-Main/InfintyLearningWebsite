@@ -226,7 +226,7 @@ require \App\Helper::view('layouts/header.php');
         <div id="aiqc-2027" class="card" style="padding:clamp(16px,3vw,26px); margin-bottom:28px; border:1.5px solid #D97706; border-radius:18px; background:linear-gradient(180deg, rgba(254,243,199,0.28) 0%, transparent 100%);">
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:22px; align-items:center; margin-bottom:22px;">
                 <div>
-                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($parentId)) ?>" alt="<?= Helper::e((string)$aiqcParent['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; display:block; border:1px solid rgba(217,119,6,0.35); background:#0f172a;">
+                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($parentId)) ?>&amp;v=<?= md5((string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$aiqcParent['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; display:block; border:1px solid rgba(217,119,6,0.35); background:#0f172a;">
                 </div>
                 <div>
                     <div style="font-size:11px; font-weight:800; letter-spacing:0.08em; color:#B45309; text-transform:uppercase; margin-bottom:4px;">FutureNxt · QuizWiz Official National Championship</div>
@@ -295,7 +295,7 @@ require \App\Helper::view('layouts/header.php');
                 ?>
                     <div class="card course-card" data-title="<?= Helper::e(strtolower((string)$ch['title'])) ?>" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border-radius:14px;">
                         <div>
-                            <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($mcid)) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" loading="lazy" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; margin-bottom:10px; display:block; background:#0f172a;">
+                            <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($mcid)) ?>&amp;v=<?= md5((string)($ch['banner_storage_path'] ?? $ch['thumbnail_url'] ?? 'def')) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" loading="lazy" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; margin-bottom:10px; display:block; background:#0f172a;">
                             <div style="font-size:11px; font-weight:800; color:#D97706;">MONTH <?= (int)$ch['aiqc_month_number'] ?> OF 12</div>
                             <h4 style="margin:4px 0; font-size:15px;"><?= Helper::e((string)$ch['title']) ?></h4>
                             <p class="muted" style="font-size:12px; margin:0 0 6px;"><?= Helper::e((string)$ch['active_from']) ?> to <?= Helper::e((string)$ch['active_until']) ?></p>
