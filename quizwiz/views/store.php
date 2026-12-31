@@ -296,6 +296,7 @@ require \App\Helper::view('layouts/header.php');
             $monthlyBaseInr  = $aiqcPromo['monthly_base_paise'] / 100;
             $monthlyTaxInr   = $aiqcPromo['monthly_tax_paise'] / 100;
             $monthlyFinalInr = $aiqcPromo['monthly_final_paise'] / 100;
+            $parentId = (int)$aiqcParent['id'];
             $parentBannerUrl = \App\AiqcCourseManager::getCourseBannerUrl($parentId) . '&v=' . md5((string)($aiqcParent['banner_storage_path'] ?? $aiqcParent['thumbnail_url'] ?? 'def'));
             $aiqcCatalogPayload = [
                 'parent' => [
