@@ -252,7 +252,12 @@ require Helper::view('layouts/header.php');
                     </div>
                     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
                         <div><label style="font-size:12px; font-weight:700;">Base Amt (₹)</label><input type="number" step="0.01" name="amount" class="form-control" value="2000.00"></div>
-                        <div><label style="font-size:12px; font-weight:700;">Tax / GST (₹)</label><input type="number" step="0.01" name="tax_amount" class="form-control" value="0.00"></div>
+                        <div><label style="font-size:12px; font-weight:700;">Discount (₹)</label><input type="number" step="0.01" name="discount" class="form-control" value="1500.00"></div>
+                        <div><label style="font-size:12px; font-weight:700;">Tax / GST (₹)</label><input type="number" step="0.01" name="tax_amount" class="form-control" value="76.27"></div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+                        <div><label style="font-size:12px; font-weight:700;">Handling Fee (₹)</label><input type="number" step="0.01" name="handling_fee" class="form-control" value="11.63"></div>
+                        <div><label style="font-size:12px; font-weight:700;">Handling GST (₹)</label><input type="number" step="0.01" name="handling_tax" class="form-control" value="2.09"></div>
                         <div><label style="font-size:12px; font-weight:700;">Final Paid (₹) *</label><input type="number" step="0.01" name="final_amount" required class="form-control" value="513.72"></div>
                     </div>
                     <div><label style="font-size:12px; font-weight:700;">Attach Classplus Receipt (JPG/PNG/PDF)</label><input type="file" name="evidence_file" accept=".jpg,.jpeg,.png,.pdf" class="form-control"></div>

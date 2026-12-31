@@ -107,6 +107,17 @@ final class PurchaseReceipt
             $pdf->Cell(130, 7, 'Tax / GST', 0, 0, 'L');
             $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$p['tax_amount'], 2), 0, 1, 'R');
         }
+        $taxDetails = !empty($p['tax_details_json']) ? (json_decode((string)$p['tax_details_json'], true) ?: []) : [];
+        if (!empty($taxDetails['handling_fee']) && (float)$taxDetails['handling_fee'] > 0) {
+            $pdf->SetFont('Arial', '', 10);
+            $pdf->Cell(130, 7, 'Internet Handling Fees (exclusive)', 0, 0, 'L');
+            $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$taxDetails['handling_fee'], 2), 0, 1, 'R');
+        }
+        if (!empty($taxDetails['handling_tax']) && (float)$taxDetails['handling_tax'] > 0) {
+            $pdf->SetFont('Arial', '', 10);
+            $pdf->Cell(130, 7, 'GST on Handling Fees', 0, 0, 'L');
+            $pdf->Cell(52, 7, $cur . ' ' . number_format((float)$taxDetails['handling_tax'], 2), 0, 1, 'R');
+        }
         $pdf->SetFont('Arial', 'B', 11);
         $pdf->SetFillColor(241, 245, 249);
         $pdf->Cell(130, 9, 'Total Amount Paid', 1, 0, 'L', true);

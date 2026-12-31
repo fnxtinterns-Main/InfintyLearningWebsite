@@ -381,6 +381,8 @@ it('AIQC 2027 course hierarchy, centralized purchase security, and PDF receipt g
     assert($rcptView !== false && str_contains($rcptView, 'Storage::resolvePrivate') && str_contains($rcptView, '$isOwner') && str_contains($rcptView, '$isAdmin'), 'purchase_receipt.php must enforce owner/admin IDOR check');
     assert($admPurch !== false && str_contains($admPurch, "Auth::requireRole('admin')") && str_contains($admPurch, 'Session::verifyCsrf'), 'admin_course_purchases.php requires admin role and CSRF');
     assert($rzpOrder !== false && str_contains($rzpOrder, 'checkPurchaseEligibility'), 'razorpay_create_order.php must enforce server-side AIQC purchase eligibility');
+    $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
+    assert($mgrSrc !== false && str_contains($mgrSrc, 'other.id IS NULL'), 'Refund logic must not revoke enrollments covered by another active purchase');
     assert(class_exists('\\App\\AiqcCourseManager') && class_exists('\\App\\PurchaseReceipt'), 'AiqcCourseManager and PurchaseReceipt must autoload');
 });
 

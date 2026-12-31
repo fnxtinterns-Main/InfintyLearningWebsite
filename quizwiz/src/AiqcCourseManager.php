@@ -223,6 +223,7 @@ final class AiqcCourseManager
             $db->beginTransaction();
         }
         try {
+            $db->prepare("SELECT id FROM users WHERE id = ? FOR UPDATE")->execute([$studentUserId]);
             // Idempotency check
             $ex = $db->prepare("SELECT * FROM course_purchases WHERE payment_source = 'website' AND external_order_id = ? LIMIT 1 FOR UPDATE");
             $ex->execute([$orderId]);
@@ -309,7 +310,10 @@ final class AiqcCourseManager
         $baseAmt   = max(0.0, (float)($input['amount'] ?? 0));
         $disc      = max(0.0, (float)($input['discount'] ?? 0));
         $taxAmt    = max(0.0, (float)($input['tax_amount'] ?? 0));
+        $handFee   = max(0.0, (float)($input['handling_fee'] ?? 0));
+        $handTax   = max(0.0, (float)($input['handling_tax'] ?? 0));
         $finalAmt  = max(0.0, (float)($input['final_amount'] ?? 0));
+        $taxJson   = json_encode(['handling_fee' => $handFee, 'handling_tax' => $handTax], JSON_THROW_ON_ERROR);
         $notes     = trim((string)($input['notes'] ?? ''));
 
         if ($studentId <= 0 || $courseId <= 0 || $extOrder === '') {
@@ -335,6 +339,7 @@ final class AiqcCourseManager
 
         $db->beginTransaction();
         try {
+            $db->prepare("SELECT id FROM users WHERE id = ? FOR UPDATE")->execute([$studentId]);
             $dup = $db->prepare("SELECT id FROM course_purchases WHERE payment_source = 'classplus' AND external_order_id = ? LIMIT 1");
             $dup->execute([$extOrder]);
             if ($dup->fetchColumn()) {
@@ -358,15 +363,15 @@ final class AiqcCourseManager
                 INSERT INTO course_purchases
                     (purchase_uuid, student_user_id, student_name, student_email, student_mobile, course_id, course_name, parent_course_id,
                      purchase_type, payment_source, external_order_id, gateway_reference, purchased_at,
-                     amount, discount, tax_amount, final_amount, currency,
+                     amount, discount, tax_amount, tax_details_json, final_amount, currency,
                      payment_status, verification_status, enrollment_status, receipt_number, evidence_path, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'classplus', ?, ?, ?, ?, ?, ?, ?, 'INR', 'under_review', 'pending_verification', 'pending', ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'classplus', ?, ?, ?, ?, ?, ?, ?, ?, 'INR', 'under_review', 'pending_verification', 'pending', ?, ?, ?)
             ");
             $ins->execute([
                 $uuid, $studentId, (string)$u['full_name'], (string)$u['email'], $u['phone'] ?: null,
                 $courseId, (string)$course['title'], !empty($course['parent_course_id']) ? (int)$course['parent_course_id'] : null,
                 $pType, $extOrder, $gwRef !== '' ? $gwRef : null, $pDate,
-                $baseAmt > 0 ? $baseAmt : $finalAmt, $disc, $taxAmt, $finalAmt,
+                $baseAmt > 0 ? $baseAmt : $finalAmt, $disc, $taxAmt, $taxJson, $finalAmt,
                 $recNo, $evidenceRel, $notes !== '' ? $notes : null,
             ]);
             $purchaseId = (int)$db->lastInsertId();
@@ -484,11 +489,17 @@ final class AiqcCourseManager
             if ($enrStatus !== 'active') {
                 $db->prepare("UPDATE course_purchase_entitlements SET status = ? WHERE purchase_id = ?")
                    ->execute([$enrStatus, $purchaseId]);
+                // Only cancel aiverse_enrollments if no other active purchase grants the same course
                 $db->prepare("
                     UPDATE aiverse_enrollments ae
                     JOIN course_purchase_entitlements cpe ON cpe.enrollment_id = ae.id
+                    LEFT JOIN course_purchase_entitlements other
+                      ON other.student_user_id = cpe.student_user_id
+                     AND other.course_id = cpe.course_id
+                     AND other.purchase_id != cpe.purchase_id
+                     AND other.status = 'active'
                     SET ae.status = 'cancelled'
-                    WHERE cpe.purchase_id = ?
+                    WHERE cpe.purchase_id = ? AND other.id IS NULL
                 ")->execute([$purchaseId]);
             }
 
