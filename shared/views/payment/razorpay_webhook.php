@@ -67,6 +67,7 @@ if (in_array($event, ['payment.captured', 'order.paid'], true)) {
                     'bundle_id' => !empty($notes['bundle_id']) ? (int)$notes['bundle_id'] : null,
                     'chapter_id' => !empty($notes['chapter_id']) ? (int)$notes['chapter_id'] : null,
                     'amount'    => !empty($paymentEntity['amount']) ? ((float)$paymentEntity['amount'] / 100.0) : 0.0,
+                    'currency'  => $paymentEntity['currency'] ?? ($orderEntity['currency'] ?? ''),
                 ]
             );
         } catch (\Throwable $e) {

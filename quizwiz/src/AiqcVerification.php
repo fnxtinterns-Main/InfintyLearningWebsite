@@ -411,6 +411,9 @@ final class AiqcVerification
             $notifBody  = '';
 
             if ($action === 'mark_under_review') {
+                if ($fromStatus === 'approved') {
+                    throw new InvalidArgumentException('Approved verifications cannot be moved back to review; use suspend or reject.');
+                }
                 $toStatus   = 'under_review';
                 $notifType  = 'aiqc_under_review';
                 $notifTitle = 'AIQC 2027 Verification Under Review';
@@ -418,6 +421,9 @@ final class AiqcVerification
                 $db->prepare("UPDATE aiqc_verifications SET status = 'under_review', reviewed_by = ?, reviewed_at = NOW(), admin_notes = ? WHERE id = ?")
                    ->execute([$adminUserId, $reason !== '' ? $reason : $ver['admin_notes'], $verificationId]);
             } elseif ($action === 'request_info') {
+                if ($fromStatus === 'approved') {
+                    throw new InvalidArgumentException('Approved verifications cannot be moved back to additional info required; use suspend or reject.');
+                }
                 if ($reason === '') {
                     throw new InvalidArgumentException('Please specify what additional information or document is required.');
                 }
@@ -428,6 +434,12 @@ final class AiqcVerification
                 $db->prepare("UPDATE aiqc_verifications SET status = 'additional_info_required', decision_reason = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?")
                    ->execute([$reason, $adminUserId, $verificationId]);
             } elseif ($action === 'approve') {
+                if ($fromStatus === 'suspended') {
+                    throw new InvalidArgumentException('Suspended verifications must be reinstated using the reinstate action.');
+                }
+                if ($fromStatus === 'approved') {
+                    throw new InvalidArgumentException('This verification request is already approved.');
+                }
                 if (empty($opts['confirm_verified'])) {
                     throw new InvalidArgumentException('Explicit confirmation that the purchase was independently verified is required before approval.');
                 }
@@ -500,6 +512,16 @@ final class AiqcVerification
                 $notifBody  = 'Your AIQC 2027 verification was rejected: ' . $reason . ' You may still play QuizWiz daily and weekly quizzes in practice mode.';
                 $db->prepare("UPDATE aiqc_verifications SET status = 'rejected', decision_reason = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?")
                    ->execute([$reason, $adminUserId, $verificationId]);
+
+                if ($fromStatus === 'approved') {
+                    $entStmt = $db->prepare("SELECT id, status FROM aiqc_entitlements WHERE student_user_id = ? AND championship_code = ? FOR UPDATE");
+                    $entStmt->execute([$studentUserId, self::CHAMPIONSHIP_CODE]);
+                    if ($ent = $entStmt->fetch(PDO::FETCH_ASSOC)) {
+                        $db->prepare("UPDATE aiqc_entitlements SET status = 'revoked' WHERE id = ?")->execute([(int)$ent['id']]);
+                        $db->prepare("INSERT INTO aiqc_entitlement_history (entitlement_id, actor_user_id, from_status, to_status, reason) VALUES (?, ?, ?, 'revoked', ?)")
+                           ->execute([(int)$ent['id'], $adminUserId, (string)$ent['status'], 'Verification rejected: ' . $reason]);
+                    }
+                }
             } elseif ($action === 'suspend') {
                 if ($reason === '') {
                     throw new InvalidArgumentException('A suspension reason is required.');

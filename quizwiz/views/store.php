@@ -687,6 +687,7 @@ require \App\Helper::view('layouts/header.php');
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+const QW_CSRF = <?= json_encode(Session::csrfToken()) ?>;
 const QW_AIQC_CATALOG = <?= json_encode($aiqcCatalogPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
 
 function switchAiqcTab(tabKey, btn) {
@@ -857,8 +858,11 @@ async function buyCourse(courseId, btn, preselectedSlot) {
     try {
         const res = await fetch('/payment/create-order', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ course_id: courseId, batch_slot: chosenSlot })
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': QW_CSRF
+            },
+            body: JSON.stringify({ course_id: courseId, batch_slot: chosenSlot, csrf: QW_CSRF })
         });
         const order = await res.json();
         if (!order.success) {
@@ -879,14 +883,18 @@ async function buyCourse(courseId, btn, preselectedSlot) {
             handler: async function (response) {
                 const vRes = await fetch('/payment/verify', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': QW_CSRF
+                    },
                     body: JSON.stringify({
                         razorpay_order_id: response.razorpay_order_id,
                         razorpay_payment_id: response.razorpay_payment_id,
                         razorpay_signature: response.razorpay_signature,
                         course_id: courseId,
                         batch_slot: chosenSlot,
-                        amount: order.amount_inr
+                        amount: order.amount_inr,
+                        csrf: QW_CSRF
                     })
                 });
                 const vData = await vRes.json();

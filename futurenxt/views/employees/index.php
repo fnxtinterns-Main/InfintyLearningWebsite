@@ -216,7 +216,27 @@ require __DIR__ . '/../layouts/header.php';
                                                     onclick="resendOnboardingEmail(<?= (int)$emp['id'] ?>, '<?= htmlspecialchars(addslashes($emp['full_name'])) ?>', '<?= htmlspecialchars(addslashes($emp['email'])) ?>')">
                                                 📧 Onboarding Mail
                                             </button>
-                                            <button type="button" class="fnx-btn fnx-btn-orange" style="padding:4px 9px; font-size:11.5px;" onclick='openEditEmployeeModal(<?= json_encode($emp, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'>
+                                            <?php
+                                                $safeEmpEdit = [
+                                                    'id' => (int)$emp['id'],
+                                                    'emp_code' => (string)($emp['emp_code'] ?? ''),
+                                                    'full_name' => (string)($emp['full_name'] ?? ''),
+                                                    'email' => (string)($emp['email'] ?? ''),
+                                                    'role' => (string)($emp['role'] ?? 'employee'),
+                                                    'manager_id' => $emp['manager_id'] ?? '',
+                                                    'status' => (string)($emp['status'] ?? 'active'),
+                                                    'phone' => (string)($emp['phone'] ?? ''),
+                                                    'designation' => (string)($emp['designation'] ?? ''),
+                                                    'department' => (string)($emp['department'] ?? 'Operations'),
+                                                    'highest_qualification' => (string)($emp['highest_qualification'] ?? ''),
+                                                    'date_of_joining' => (string)($emp['date_of_joining'] ?? ''),
+                                                    'current_address' => (string)($emp['current_address'] ?? ''),
+                                                    'permanent_address' => (string)($emp['permanent_address'] ?? ''),
+                                                    'emergency_contact_name' => (string)($emp['emergency_contact_name'] ?? ''),
+                                                    'emergency_contact_phone' => (string)($emp['emergency_contact_phone'] ?? ''),
+                                                ];
+                                            ?>
+                                            <button type="button" class="fnx-btn fnx-btn-orange" style="padding:4px 9px; font-size:11.5px;" onclick='openEditEmployeeModal(<?= json_encode($safeEmpEdit, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'>
                                                 ✏️ Edit
                                             </button>
                                         <?php endif; ?>

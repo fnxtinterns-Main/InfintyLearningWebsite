@@ -53,12 +53,35 @@ it('Generates and verifies CSRF tokens', function() {
 
 // 3. OTP tests
 it('Generates and verifies HMAC-SHA256 OTPs', function() {
-    $otp = OTP::generate(6);
-    assert(strlen($otp) === 6 && ctype_digit($otp), 'OTP is not a 6-digit number');
-    $hash = OTP::hash($otp);
-    assert(str_starts_with($hash, 'sha256:'), 'OTP hash must use sha256 prefix');
-    assert(OTP::verify($otp, $hash) === true, 'Valid OTP failed verification');
-    assert(OTP::verify('000000', $hash) === false, 'Incorrect OTP passed verification');
+    $prevEnv = $_ENV['APP_KEY'] ?? null;
+    $prevSrv = $_SERVER['APP_KEY'] ?? null;
+    $prevPut = getenv('APP_KEY');
+
+    // Verify fail-closed when APP_KEY is unset
+    unset($_ENV['APP_KEY'], $_SERVER['APP_KEY']);
+    putenv('APP_KEY');
+    $threwMissingKey = false;
+    try {
+        OTP::hash('123456');
+    } catch (\RuntimeException $e) {
+        $threwMissingKey = true;
+    }
+    assert($threwMissingKey === true, 'OTP::hash must fail closed when APP_KEY is not configured');
+
+    $_ENV['APP_KEY'] = $_SERVER['APP_KEY'] = 'test-ci-app-key-32-chars-minimum!';
+    putenv('APP_KEY=test-ci-app-key-32-chars-minimum!');
+    try {
+        $otp = OTP::generate(6);
+        assert(strlen($otp) === 6 && ctype_digit($otp), 'OTP is not a 6-digit number');
+        $hash = OTP::hash($otp);
+        assert(str_starts_with($hash, 'sha256:'), 'OTP hash must use sha256 prefix');
+        assert(OTP::verify($otp, $hash) === true, 'Valid OTP failed verification');
+        assert(OTP::verify('000000', $hash) === false, 'Incorrect OTP passed verification');
+    } finally {
+        if ($prevEnv !== null) $_ENV['APP_KEY'] = $prevEnv; else unset($_ENV['APP_KEY']);
+        if ($prevSrv !== null) $_SERVER['APP_KEY'] = $prevSrv; else unset($_SERVER['APP_KEY']);
+        putenv($prevPut !== false ? "APP_KEY={$prevPut}" : 'APP_KEY');
+    }
 });
 
 // 4. Validator tests
@@ -286,7 +309,7 @@ it('Written Communication Assessment config, rubric, descriptive eval & NATT iso
     $cfg = \App\WrittenCommunication::getDefaultConfig();
     assert(count($cfg['sections']) === 6, 'Must have exactly 6 sections');
     $totalMarks = array_sum(array_column($cfg['sections'], 'max_marks'));
-    $totalMins  = array_sum(array_column($cfg['sections'], 'time_minutes'));
+    $totalMins  = array_sum(array_column($cfg['sections'], 'minutes'));
     assert($totalMarks === 100, 'Total marks must equal 100');
     assert($totalMins === 90, 'Total duration must equal 90 minutes');
 
@@ -419,7 +442,10 @@ it('QUIZWIZ Application terminology, admin receipt copies, and statutory tax gua
     $dashSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/dashboard.php');
 
     foreach ([$prSrc, $admSrc, $progSrc, $dashSrc] as $src) {
-        assert($src !== false && stripos($src, 'Classplus') === false, 'User-facing views and receipts must use QUIZWIZ Application instead of Classplus');
+        assert($src !== false, 'Receipt/admin/program/dashboard files must exist');
+        // Strip internal PHP method names & lowercase DB enum checks; ensure zero user-facing "Classplus" strings
+        $cleaned = preg_replace('/\b(record|verify)ClassplusPurchase\b/', '', (string)$src);
+        assert(preg_match('/\bClassplus\b/', (string)$cleaned) === 0, 'User-facing views and receipts must use QUIZWIZ Application instead of Classplus');
     }
     assert(str_contains($prSrc, 'sendAdminReceiptCopy') && str_contains($prSrc, 'QUIZWIZ Application'), 'PurchaseReceipt must support admin copies and QUIZWIZ Application');
     assert(str_contains($prSrc, 'not a statutory GST tax invoice') && str_contains($prSrc, 'intra_state_cgst_sgst') && str_contains($prSrc, 'inter_state_igst'), 'PurchaseReceipt must gate CGST+SGST/IGST on verified seller config');
@@ -435,6 +461,158 @@ it('Main QuizWiz store integrates AIQC 2027, legacy route redirects, and account
 
     $cleanupSrc = file_get_contents(dirname(__DIR__) . '/scripts/cleanup_removed_accounts.php');
     assert($cleanupSrc !== false && str_contains($cleanupSrc, 'PHP_SAPI') && str_contains($cleanupSrc, 'beginTransaction') && str_contains($cleanupSrc, 'payment_transactions'), 'cleanup_removed_accounts.php must be CLI-only, transactional, and preserve financial records');
+});
+
+it('QuizWiz store CSRF, Razorpay validation/idempotency, and Aiverse transactional consistency', function () {
+    $storeSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/store.php');
+    assert($storeSrc !== false && str_contains($storeSrc, 'QW_CSRF') && str_contains($storeSrc, 'X-CSRF-TOKEN'), 'store.php must send CSRF token on Razorpay create-order and verify');
+
+    $rzpSrc = file_get_contents(dirname(__DIR__) . '/src/Razorpay.php');
+    assert($rzpSrc !== false, 'Razorpay.php must exist');
+    assert(str_contains($rzpSrc, 'Duplicate payment ID already recorded for another order'), 'Razorpay must prevent payment_id replay across orders');
+    assert(str_contains($rzpSrc, 'Payment amount mismatch') && str_contains($rzpSrc, 'Payment currency mismatch'), 'Razorpay must validate amount and currency server-side');
+    assert(str_contains($rzpSrc, "enrollBundle(\$userId, \$bundleId, 'razorpay')"), 'Razorpay must pass razorpay payment mode to enrollBundle');
+    assert(!str_contains($rzpSrc, "enrollBundle(\$userId, \$bundleId, 'card');\n                    }\n                } catch (\\Throwable \$e) {}"), 'Razorpay must not swallow enrollment exceptions');
+
+    $aivSrc = file_get_contents(dirname(__DIR__, 2) . '/aiverse/src/Aiverse.php');
+    assert($aivSrc !== false && str_contains($aivSrc, "\$feePaymentMode = (\$paymentMode === 'razorpay') ? 'card' : \$paymentMode"), 'Aiverse must map razorpay to card for student_fees ENUM');
+
+    $verifySrc = file_get_contents(dirname(__DIR__) . '/views/payment/razorpay_verify.php');
+    assert($verifySrc !== false && !str_contains($verifySrc, "'Payment recorded with warning: ' . \$e->getMessage()"), 'razorpay_verify.php must not leak raw exception messages');
+});
+
+it('AIQC refund/rejection entitlement revocation and paid receipt gating', function () {
+    $mgrSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcCourseManager.php');
+    assert($mgrSrc !== false && str_contains($mgrSrc, "SET status = 'revoked'") && str_contains($mgrSrc, "SET status = 'released'"), 'refundOrCancelPurchase must revoke aiqc_entitlements and release intro_500 promo slots');
+    assert(str_contains($mgrSrc, "UPDATE course_purchase_entitlements SET status = 'cancelled' WHERE purchase_id = ?"), 'verifyClassplusPurchase reject must revoke entitlements');
+
+    $verSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/src/AiqcVerification.php');
+    assert($verSrc !== false && str_contains($verSrc, 'Approved verifications cannot be moved back to review'), 'AiqcVerification must guard state transitions from approved');
+
+    $rcptSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/purchase_receipt.php');
+    assert($rcptSrc !== false && str_contains($rcptSrc, "payment_status'] ?? '') !== 'paid'"), 'purchase_receipt.php must block receipt generation for unpaid/refunded purchases');
+});
+
+it('Chess server-side termination & FEN validation blocks 0-move rating manipulation', function () {
+    assert(\App\Chess\ChessGame::validateFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') === true, 'Valid starting FEN must pass');
+    assert(\App\Chess\ChessGame::validateFen('invalid-fen') === false, 'Invalid FEN must fail');
+
+    $threwZeroMove = false;
+    try {
+        \App\Chess\ChessGame::validateTerminationClaim([
+            'game_type' => 'bot',
+            'moves_count' => 0,
+            'current_fen' => 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+            'pgn' => '',
+            'white_user_id' => 10,
+            'black_user_id' => null,
+        ], '1-0', 'Checkmate', 10);
+    } catch (\InvalidArgumentException $e) {
+        $threwZeroMove = true;
+    }
+    assert($threwZeroMove === true, '0-move bot checkmate win must be rejected');
+
+    // Valid played win must pass
+    \App\Chess\ChessGame::validateTerminationClaim([
+        'game_type' => 'bot',
+        'moves_count' => 8,
+        'current_fen' => 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
+        'pgn' => '1. f3 e5 2. g4 Qh4#',
+        'white_user_id' => 10,
+        'black_user_id' => null,
+    ], '0-1', 'Checkmate', 10);
+
+    // Self-resignation must pass even early
+    \App\Chess\ChessGame::validateTerminationClaim([
+        'game_type' => 'bot',
+        'moves_count' => 1,
+        'current_fen' => 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+        'pgn' => '1. e4',
+        'white_user_id' => 10,
+        'black_user_id' => null,
+    ], '0-1', 'Resignation', 10);
+});
+
+it('Employee directory strips sensitive PII/hashes and Mailer/OTP/RateLimiter/JobWorker hardenings', function () {
+    $empSrc = file_get_contents(dirname(__DIR__, 2) . '/futurenxt/views/employees/index.php');
+    assert($empSrc !== false && str_contains($empSrc, '$safeEmpEdit') && !str_contains($empSrc, 'openEditEmployeeModal(<?= json_encode($emp,'), 'employees/index.php must use $safeEmpEdit allowlist without PII/hashes');
+
+    // Mailer::logToFile must not write OTPs/HTML bodies to mail.log
+    $rmLog = new \ReflectionMethod(\App\Mailer::class, 'logToFile');
+    $rmLog->setAccessible(true);
+    $secretOtp = 'SECRET_OTP_994411';
+    $rmLog->invoke(null, 'audit-test@example.com', 'Test Subject', '<p>Your OTP is ' . $secretOtp . '</p>');
+    $mailLog = @file_get_contents(dirname(__DIR__) . '/logs/mail.log');
+    assert($mailLog !== false && str_contains($mailLog, 'BODY_OMITTED=true') && !str_contains($mailLog, $secretOtp), 'Mailer::logToFile must never persist plaintext OTPs/bodies');
+
+    // RateLimiter file fallback must enforce maxAttempts
+    $rmRl = new \ReflectionMethod(\App\RateLimiter::class, 'hitFileFallback');
+    $rmRl->setAccessible(true);
+    $testKey = 'test_rl_' . bin2hex(random_bytes(6));
+    assert($rmRl->invoke(null, $testKey, 'login', 2, 60) === true, 'Attempt 1 allowed');
+    assert($rmRl->invoke(null, $testKey, 'login', 2, 60) === true, 'Attempt 2 allowed');
+    assert($rmRl->invoke(null, $testKey, 'login', 2, 60) === false, 'Attempt 3 blocked');
+
+    // OTP must not have hardcoded fallback
+    $otpSrc = file_get_contents(dirname(__DIR__) . '/src/OTP.php');
+    assert($otpSrc !== false && !str_contains($otpSrc, 'InfinitySecret2026'), 'OTP.php must not contain hardcoded fallback secret');
+
+    // JobWorker must use flock and check Mailer::send() return value
+    $jwSrc = file_get_contents(dirname(__DIR__) . '/cron/job_worker.php');
+    assert($jwSrc !== false && str_contains($jwSrc, 'job_worker.lock') && str_contains($jwSrc, 'if (!$sent)'), 'job_worker.php must use flock and fail on Mailer::send() === false');
+
+    // ErrorMonitor::register must use explicit nullable ?callable
+    $rmErr = new \ReflectionMethod(\App\ErrorMonitor::class, 'register');
+    assert($rmErr->getParameters()[0]->allowsNull(), 'ErrorMonitor::register must allow null explicitly');
+});
+
+it('FeeManagement::ensureTable bootstraps before payment transaction and never runs DDL inside active transaction', function () {
+    $rzpSrc = file_get_contents(dirname(__DIR__) . '/src/Razorpay.php');
+    assert($rzpSrc !== false, 'Razorpay.php must exist');
+    $posEnsure = strpos($rzpSrc, 'FeeManagement::ensureTable();');
+    $posBegin  = strpos($rzpSrc, '$db->beginTransaction();', (int)strpos($rzpSrc, 'function recordPaymentSuccess'));
+    assert($posEnsure !== false && $posBegin !== false && $posEnsure < $posBegin, 'Razorpay::recordPaymentSuccess must bootstrap FeeManagement::ensureTable() before beginTransaction()');
+    assert(substr_count($rzpSrc, 'FeeManagement::ensureTable()') === 1, 'FeeManagement::ensureTable() must not be called again inside the transaction');
+
+    $aivSrc = file_get_contents(dirname(__DIR__, 2) . '/aiverse/src/Aiverse.php');
+    assert($aivSrc !== false, 'Aiverse.php must exist');
+    foreach (['enrollStudent', 'enrollBundle'] as $fn) {
+        $fnStart = strpos($aivSrc, "function {$fn}(");
+        assert($fnStart !== false, "{$fn} must exist");
+        $fnEnsure = strpos($aivSrc, 'FeeManagement::ensureTable();', $fnStart);
+        $fnBegin  = strpos($aivSrc, '$db->beginTransaction();', $fnStart);
+        assert($fnEnsure !== false && $fnBegin !== false && $fnEnsure < $fnBegin, "{$fn} must call FeeManagement::ensureTable() before beginTransaction()");
+    }
+
+    // Verify FeeManagement::ensureTable() behavior inside an active SQLite transaction
+    $rpBoot = new \ReflectionProperty(\App\FeeManagement::class, 'bootstrapped');
+    $rpBoot->setAccessible(true);
+    $origBoot = $rpBoot->getValue();
+    try {
+        $rpBoot->setValue(null, false);
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->beginTransaction();
+        $threwMissing = false;
+        try {
+            \App\FeeManagement::ensureTable($pdo);
+        } catch (\RuntimeException $e) {
+            $threwMissing = true;
+        }
+        assert($threwMissing === true, 'ensureTable() inside active transaction must throw if student_fees does not exist');
+        assert($pdo->inTransaction() === true, 'Active transaction must remain open when ensureTable() throws');
+        $pdo->rollBack();
+
+        // When table already exists, ensureTable() inside transaction marks bootstrapped without DDL
+        $pdo->exec('CREATE TABLE student_fees (id INTEGER PRIMARY KEY)');
+        $pdo->beginTransaction();
+        \App\FeeManagement::ensureTable($pdo);
+        assert($pdo->inTransaction() === true, 'Active transaction must not be committed by ensureTable() when table exists');
+        assert($rpBoot->getValue() === true, 'bootstrapped flag must be set to true');
+        $pdo->rollBack();
+    } finally {
+        $rpBoot->setValue(null, $origBoot);
+    }
 });
 
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";

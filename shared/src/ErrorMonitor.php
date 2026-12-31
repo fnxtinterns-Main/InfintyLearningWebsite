@@ -10,7 +10,7 @@ final class ErrorMonitor
 {
     private static bool $registered = false;
 
-    public static function register(callable $onFatalRender = null): void
+    public static function register(?callable $onFatalRender = null): void
     {
         if (self::$registered) return;
         self::$registered = true;

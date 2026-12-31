@@ -181,12 +181,13 @@ final class Mailer
     {
         $dir = BASE_PATH . '/logs';
         if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        // Never write email bodies to logs (prevents OTP/token/PII leakage on disk)
         $line = sprintf(
-            "[%s] TO=%s\nSUBJECT=%s\n%s\n---\n",
+            "[%s] TO=%s | SUBJECT=%s | BODY_OMITTED=true (len=%d)\n",
             date('Y-m-d H:i:s'),
             $to,
             $subject,
-            $htmlBody
+            strlen($htmlBody)
         );
         @file_put_contents($dir . '/mail.log', $line, FILE_APPEND);
         error_log('[MAIL] To=' . $to . ' | Subject=' . $subject);

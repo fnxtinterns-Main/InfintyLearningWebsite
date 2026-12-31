@@ -253,7 +253,7 @@ if ($action === 'verify') {
             $db->rollBack();
         }
         error_log('Registration failed: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
-        Session::flash('error', 'Registration error: ' . $e->getMessage());
+        Session::flash('error', 'Registration failed due to a system error. Please try again or contact support.');
         Helper::redirect('/verify-otp');
     }
 }

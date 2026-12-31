@@ -16,6 +16,11 @@ define('APP_ROOT', dirname(__DIR__));
 require_once APP_ROOT . '/config/constants.php';
 require_once APP_ROOT . '/src/autoload.php';
 
+if (empty($_ENV['APP_KEY'])) {
+    $_ENV['APP_KEY'] = $_SERVER['APP_KEY'] = 'test-suite-10k-app-key-32-chars!!';
+    putenv('APP_KEY=test-suite-10k-app-key-32-chars!!');
+}
+
 use App\Auth;
 use App\Session;
 use App\OTP;

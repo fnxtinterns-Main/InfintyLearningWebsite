@@ -9,10 +9,29 @@ final class FeeManagement
 {
     private static bool $bootstrapped = false;
 
-    public static function ensureTable(): void
+    public static function ensureTable(?PDO $conn = null): void
     {
         if (self::$bootstrapped) return;
-        $db = Database::connect();
+        $db = $conn ?? Database::connect();
+        if ($db->inTransaction()) {
+            // Avoid DDL (CREATE TABLE) inside an active transaction (causes MySQL implicit commit).
+            $exists = false;
+            try {
+                $driver = strtolower((string)$db->getAttribute(PDO::ATTR_DRIVER_NAME));
+                if ($driver === 'sqlite') {
+                    $exists = (bool)$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_fees' LIMIT 1")->fetchColumn();
+                } else {
+                    $exists = (bool)$db->query("SHOW TABLES LIKE 'student_fees'")->fetchColumn();
+                }
+            } catch (\Throwable $e) {
+                $exists = false;
+            }
+            if ($exists) {
+                self::$bootstrapped = true;
+                return;
+            }
+            throw new \RuntimeException('FeeManagement::ensureTable() must be called before starting a transaction.');
+        }
         $db->exec("
             CREATE TABLE IF NOT EXISTS `student_fees` (
               `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,

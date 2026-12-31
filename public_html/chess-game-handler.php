@@ -78,7 +78,7 @@ try {
             $botKey = trim((string)($_POST['bot_key'] ?? ''));
             if ($botKey !== '' && isset(ChessRating::BOT_PROFILES[$botKey])) {
                 $targetRating = (int)ChessRating::BOT_PROFILES[$botKey]['rating'];
-                $botLevel = (int)ChessRating::BOT_PROFILES[$botKey]['level'];
+                $botLevel = (int)(ChessRating::BOT_PROFILES[$botKey]['bot_level'] ?? 2);
             } else {
                 $targetRating = max(100, min(2800, (int)($_POST['target_rating'] ?? 600)));
                 $botLevel = max(1, min(10, (int)($_POST['bot_level'] ?? 2)));
@@ -171,14 +171,19 @@ try {
                 $winnerId = !empty($loadedGame['black_user_id']) ? (int)$loadedGame['black_user_id'] : null;
             }
 
-            $updatedGame = ChessGame::finishGame(
-                $gameId,
-                $result,
-                $termination,
-                $winnerId,
-                $isBlack ? null : $accuracy,
-                $isBlack ? $accuracy : null
-            );
+            try {
+                $updatedGame = ChessGame::finishGame(
+                    $gameId,
+                    $result,
+                    $termination,
+                    $winnerId,
+                    $isBlack ? null : $accuracy,
+                    $isBlack ? $accuracy : null,
+                    $userId
+                );
+            } catch (\InvalidArgumentException $e) {
+                Helper::json(['success' => false, 'error' => $e->getMessage()], 400);
+            }
 
             // Fetch updated rating row
             $updatedRating = ChessRating::getOrCreate($userId, $schoolId);

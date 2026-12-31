@@ -61,6 +61,12 @@ if ($type === 'evidence') {
     exit;
 }
 
+if (($p['payment_status'] ?? '') !== 'paid' || !in_array((string)($p['verification_status'] ?? ''), ['auto_verified', 'verified'], true)) {
+    http_response_code(403);
+    echo 'Receipt is only available for verified, paid purchases.';
+    exit;
+}
+
 $relPdf = (string)($p['receipt_pdf_path'] ?? '');
 $fullPdf = $relPdf !== '' ? Storage::resolvePrivate($relPdf) : null;
 if (!$fullPdf || !is_file($fullPdf)) {

@@ -37,7 +37,46 @@ final class RateLimiter
             return true;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
+            error_log('RateLimiter DB fallback (' . $action . '): ' . $e->getMessage());
+            return self::hitFileFallback($identifier, $action, $maxAttempts, $windowSeconds);
+        }
+    }
+
+    private static function hitFileFallback(string $identifier, string $action, int $maxAttempts, int $windowSeconds): bool
+    {
+        $file = sys_get_temp_dir() . '/il_rl_' . hash('sha256', $action . '|' . $identifier) . '.json';
+        $fp = @fopen($file, 'c+');
+        if (!$fp) {
             return true;
+        }
+        try {
+            if (!@flock($fp, LOCK_EX)) {
+                return true;
+            }
+            $raw = stream_get_contents($fp);
+            $data = $raw ? (json_decode($raw, true) ?: []) : [];
+            $now = time();
+            $start = (int)($data['window_start'] ?? 0);
+            $attempts = (int)($data['attempts'] ?? 0);
+
+            if ($start === 0 || ($now - $start) > $windowSeconds) {
+                $data = ['window_start' => $now, 'attempts' => 1];
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, json_encode($data));
+                return true;
+            }
+            if ($attempts >= $maxAttempts) {
+                return false;
+            }
+            $data['attempts'] = $attempts + 1;
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($data));
+            return true;
+        } finally {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
         }
     }
 

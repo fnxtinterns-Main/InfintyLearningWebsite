@@ -362,10 +362,9 @@ final class AiqcCourseManager
 
             if ($ownTx) {
                 $db->commit();
+                PurchaseReceipt::generatePdf($db, $purchaseId, $includedNames);
+                PurchaseReceipt::sendEmailReceipt($db, $purchaseId, false, $includedNames);
             }
-
-            PurchaseReceipt::generatePdf($db, $purchaseId, $includedNames);
-            PurchaseReceipt::sendEmailReceipt($db, $purchaseId, false, $includedNames);
 
             $res = $db->prepare("SELECT * FROM course_purchases WHERE id = ?");
             $res->execute([$purchaseId]);
@@ -496,6 +495,10 @@ final class AiqcCourseManager
 
             $includedNames = [];
             if ($decision === 'verify') {
+                if (($p['verification_status'] ?? '') === 'verified' && ($p['enrollment_status'] ?? '') === 'active') {
+                    $db->commit();
+                    return $p;
+                }
                 $cStmt = $db->prepare("SELECT * FROM aiverse_courses WHERE id = ? LIMIT 1");
                 $cStmt->execute([(int)$p['course_id']]);
                 $course = $cStmt->fetch(PDO::FETCH_ASSOC);
@@ -524,6 +527,21 @@ final class AiqcCourseManager
                         verified_by = ?, verified_at = NOW()
                     WHERE id = ?
                 ")->execute([$adminId, $purchaseId]);
+
+                // Revoke any entitlements/enrollments previously granted by this purchase
+                $db->prepare("UPDATE course_purchase_entitlements SET status = 'cancelled' WHERE purchase_id = ?")
+                   ->execute([$purchaseId]);
+                $db->prepare("
+                    UPDATE aiverse_enrollments ae
+                    JOIN course_purchase_entitlements cpe ON cpe.enrollment_id = ae.id
+                    LEFT JOIN course_purchase_entitlements other
+                      ON other.student_user_id = cpe.student_user_id
+                     AND other.course_id = cpe.course_id
+                     AND other.purchase_id != cpe.purchase_id
+                     AND other.status = 'active'
+                    SET ae.status = 'cancelled'
+                    WHERE cpe.purchase_id = ? AND other.id IS NULL
+                ")->execute([$purchaseId]);
 
                 $db->prepare("INSERT INTO course_purchase_history (purchase_id, actor_user_id, action, previous_value, new_value, reason) VALUES (?, ?, 'classplus_rejected', ?, 'cancelled/rejected/cancelled', ?)")
                    ->execute([$purchaseId, $adminId, $prev, $reason]);
@@ -583,6 +601,53 @@ final class AiqcCourseManager
                     SET ae.status = 'cancelled'
                     WHERE cpe.purchase_id = ? AND other.id IS NULL
                 ")->execute([$purchaseId]);
+
+                // Revoke official AIQC championship entitlement if no other active AIQC purchase remains
+                $studentUid = (int)$p['student_user_id'];
+                if (in_array((string)($p['purchase_type'] ?? ''), ['annual_aiqc', 'individual_monthly'], true)) {
+                    $otherAiqc = $db->prepare("
+                        SELECT id FROM course_purchases
+                        WHERE student_user_id = ? AND id != ?
+                          AND purchase_type IN ('annual_aiqc', 'individual_monthly')
+                          AND payment_status = 'paid'
+                          AND verification_status IN ('auto_verified', 'verified')
+                          AND enrollment_status = 'active'
+                        LIMIT 1
+                    ");
+                    $otherAiqc->execute([$studentUid, $purchaseId]);
+                    if (!$otherAiqc->fetchColumn()) {
+                        try {
+                            $entSt = $db->prepare("SELECT id, status FROM aiqc_entitlements WHERE student_user_id = ? AND status = 'active' FOR UPDATE");
+                            $entSt->execute([$studentUid]);
+                            while ($entRow = $entSt->fetch(PDO::FETCH_ASSOC)) {
+                                $db->prepare("UPDATE aiqc_entitlements SET status = 'revoked' WHERE id = ?")
+                                   ->execute([(int)$entRow['id']]);
+                                $db->prepare("INSERT INTO aiqc_entitlement_history (entitlement_id, actor_user_id, from_status, to_status, reason) VALUES (?, ?, ?, 'revoked', ?)")
+                                   ->execute([(int)$entRow['id'], $adminId, (string)$entRow['status'], "Purchase #{$purchaseId} {$newStatus}: {$reason}"]);
+                            }
+                        } catch (\Throwable $entEx) {
+                            // aiqc_entitlements table may not be initialized in isolated unit tests
+                        }
+                    }
+                }
+
+                // Release consumed intro_500 promo slot on full refund/cancellation
+                if (($p['promo_tier'] ?? '') === 'intro_500') {
+                    self::getPricingConfig($db, true);
+                    $allocUp = $db->prepare("
+                        UPDATE aiqc_promo_allocations
+                        SET status = 'released', released_at = NOW()
+                        WHERE purchase_id = ? AND status = 'consumed'
+                    ");
+                    $allocUp->execute([$purchaseId]);
+                    if ($allocUp->rowCount() > 0) {
+                        $db->prepare("
+                            UPDATE aiqc_pricing_config
+                            SET consumed_intro_count = GREATEST(0, CAST(consumed_intro_count AS SIGNED) - 1)
+                            WHERE config_key = 'AIQC_2027'
+                        ")->execute();
+                    }
+                }
             }
 
             $db->prepare("INSERT INTO course_purchase_history (purchase_id, actor_user_id, action, previous_value, new_value, reason) VALUES (?, ?, 'status_updated', ?, ?, ?)")

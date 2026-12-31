@@ -90,6 +90,7 @@ try {
         'redirect_url'   => $redirectUrl
     ]);
 } catch (\Throwable $e) {
+    error_log('Razorpay verify error for order ' . $orderId . ': ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => 'Payment recorded with warning: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'error' => 'Payment verification encountered an error. Please contact support with your payment reference.']);
 }

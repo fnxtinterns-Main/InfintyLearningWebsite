@@ -270,8 +270,19 @@ final class Razorpay
      */
     public static function recordPaymentSuccess(string $orderId, string $paymentId, string $signature, array $meta = []): array
     {
+        if (trim($orderId) === '' || trim($paymentId) === '') {
+            throw new \InvalidArgumentException('Order ID and Payment ID are required.');
+        }
+
         self::ensureTable();
         $db = Database::connect();
+        FeeManagement::ensureTable();
+        if (class_exists('\\App\\Aiverse')) {
+            \App\Aiverse::ensureSchema();
+        }
+        if (class_exists('\\App\\AiqcCourseManager')) {
+            \App\AiqcCourseManager::ensureSchema($db);
+        }
 
         $db->beginTransaction();
         try {
@@ -295,11 +306,28 @@ final class Razorpay
                 ];
             }
 
+            // Prevent replay of the same payment_id across a different order_id
+            $dupPay = $db->prepare("SELECT order_id FROM payment_transactions WHERE payment_id = ? AND status = 'captured' AND order_id != ? LIMIT 1 FOR UPDATE");
+            $dupPay->execute([$paymentId, $orderId]);
+            if ($dupPay->fetchColumn() !== false) {
+                throw new \RuntimeException('Duplicate payment ID already recorded for another order.');
+            }
+
             // Always prioritize trusted server-stored transaction values over untrusted client parameters
             $userId   = $tx && !empty($tx['user_id']) ? (int)$tx['user_id'] : (int)($meta['user_id'] ?? 0);
             $feeId    = $tx && !empty($tx['fee_id']) ? (int)$tx['fee_id'] : (!empty($meta['fee_id']) ? (int)$meta['fee_id'] : null);
             $courseId = $tx && !empty($tx['course_id']) ? (int)$tx['course_id'] : (!empty($meta['course_id']) ? (int)$meta['course_id'] : null);
             $amount   = $tx ? (float)$tx['amount'] : (float)($meta['amount'] ?? 0.0);
+
+            if ($tx) {
+                $expectedCurrency = strtoupper((string)($tx['currency'] ?? 'INR'));
+                if (!empty($meta['currency']) && strtoupper((string)$meta['currency']) !== $expectedCurrency) {
+                    throw new \RuntimeException('Payment currency mismatch.');
+                }
+                if (isset($meta['amount']) && (float)$meta['amount'] > 0 && abs((float)$meta['amount'] - (float)$tx['amount']) > 0.05) {
+                    throw new \RuntimeException('Payment amount mismatch.');
+                }
+            }
 
             // 2. Update transaction status
             $cleanSig = substr($signature, 0, 255);
@@ -324,7 +352,6 @@ final class Razorpay
 
             // 3. If fee_id attached, update student_fees record atomically
             if ($feeId > 0) {
-                FeeManagement::ensureTable();
                 $fStmt = $db->prepare("SELECT * FROM student_fees WHERE id = ? FOR UPDATE");
                 $fStmt->execute([$feeId]);
                 $fee = $fStmt->fetch();
@@ -354,17 +381,13 @@ final class Razorpay
             $chapterId = !empty($txNotes['chapter_id']) ? (int)$txNotes['chapter_id'] : (int)($meta['chapter_id'] ?? 0);
             $centralPurchaseId = 0;
             if ($chapterId > 0 && $userId > 0) {
-                try {
-                    if (class_exists('\\App\\Aiverse')) {
-                        \App\Aiverse::enrollChapter($userId, $chapterId, $amount, $paymentId);
-                    }
-                } catch (\Throwable $e) {}
+                if (class_exists('\\App\\Aiverse')) {
+                    \App\Aiverse::enrollChapter($userId, $chapterId, $amount, $paymentId);
+                }
             } elseif ($bundleId > 0 && $userId > 0) {
-                try {
-                    if (class_exists('\\App\\Aiverse')) {
-                        \App\Aiverse::enrollBundle($userId, $bundleId, 'card');
-                    }
-                } catch (\Throwable $e) {}
+                if (class_exists('\\App\\Aiverse')) {
+                    \App\Aiverse::enrollBundle($userId, $bundleId, 'razorpay');
+                }
             } elseif ($courseId > 0 && $userId > 0) {
                 if (class_exists('\\App\\Aiverse')) {
                     $chosenSlot = !empty($meta['batch_slot'])

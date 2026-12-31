@@ -42,7 +42,7 @@ if ($v->fails()) {
 
 $ip  = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 $key = strtolower($email) . '|' . $ip;
-if (!RateLimiter::hit($key, 'login', 5, 900)) {
+if (!RateLimiter::hit($ip, 'login_ip', 20, 900) || !RateLimiter::hit($key, 'login', 5, 900)) {
     Session::flash('error', 'Too many failed attempts. Try again in 15 minutes.');
     Helper::redirect('/login');
 }

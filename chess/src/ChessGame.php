@@ -81,8 +81,63 @@ final class ChessGame
         return $stmt->fetch() ?: null;
     }
 
+    public static function validateFen(string $fen): bool
+    {
+        $parts = preg_split('/\s+/', trim($fen));
+        if (!is_array($parts) || count($parts) !== 6) {
+            return false;
+        }
+        $ranks = explode('/', $parts[0]);
+        if (count($ranks) !== 8) {
+            return false;
+        }
+        return in_array($parts[1], ['w', 'b'], true);
+    }
+
+    public static function validateTerminationClaim(array $game, string $result, string $termination, ?int $actingUserId = null): void
+    {
+        $movesCount = (int)($game['moves_count'] ?? 0);
+        $fen = trim((string)($game['current_fen'] ?? ''));
+        $pgn = trim((string)($game['pgn'] ?? ''));
+        $startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+        $termLower = strtolower(trim($termination));
+        $gameType = (string)($game['game_type'] ?? 'bot');
+
+        if ($fen === '' || !self::validateFen($fen)) {
+            throw new \InvalidArgumentException('Invalid board state (FEN) for game completion.');
+        }
+
+        // Reject instant 0-move / <4-half-move wins on bot, calibration, or promotion matches
+        $isDraw = ($result === '1/2-1/2');
+        $whiteId = !empty($game['white_user_id']) ? (int)$game['white_user_id'] : null;
+        $blackId = !empty($game['black_user_id']) ? (int)$game['black_user_id'] : null;
+        $isSelfResign = false;
+        if ($actingUserId !== null && str_contains($termLower, 'resign')) {
+            if (($result === '0-1' && $actingUserId === $whiteId && $actingUserId !== $blackId)
+                || ($result === '1-0' && $actingUserId === $blackId && $actingUserId !== $whiteId)) {
+                $isSelfResign = true;
+            }
+        }
+
+        if (!$isSelfResign && !$isDraw && in_array($gameType, ['bot', 'calibration', 'promotion'], true)) {
+            if ($movesCount < 4 || $fen === $startFen || $pgn === '') {
+                throw new \InvalidArgumentException('Game cannot be finished as a win without valid played moves.');
+            }
+        }
+
+        if (str_contains($termLower, 'checkmate') || str_contains($termLower, 'stalemate')) {
+            if ($movesCount < 4 || $fen === $startFen || $pgn === '') {
+                throw new \InvalidArgumentException('Invalid checkmate/stalemate claim: insufficient moves played.');
+            }
+        }
+    }
+
     public static function updateBoardState(int $gameId, string $currentFen, string $pgn, int $movesCount): void
     {
+        if (!self::validateFen($currentFen)) {
+            throw new \InvalidArgumentException('Invalid FEN state.');
+        }
+        $movesCount = max(0, $movesCount);
         Database::connect()->prepare("
             UPDATE chess_games
             SET current_fen = ?, pgn = ?, moves_count = ?
@@ -96,7 +151,8 @@ final class ChessGame
         string $termination,
         ?int $winnerUserId = null,
         ?float $whiteAccuracy = null,
-        ?float $blackAccuracy = null
+        ?float $blackAccuracy = null,
+        ?int $actingUserId = null
     ): array {
         $db = Database::connect();
         $db->beginTransaction();
@@ -110,6 +166,12 @@ final class ChessGame
         if (($game['status'] ?? '') !== 'in_progress') {
             $db->rollBack();
             return $game;
+        }
+
+        self::validateTerminationClaim($game, $result, $termination, $actingUserId);
+        if ((int)($game['moves_count'] ?? 0) < 4) {
+            $whiteAccuracy = null;
+            $blackAccuracy = null;
         }
 
         $whiteId = $game['white_user_id'] ? (int)$game['white_user_id'] : null;

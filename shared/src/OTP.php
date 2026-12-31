@@ -17,19 +17,25 @@ final class OTP
         return $otp;
     }
 
-    public static function hash(string $otp): string
+    private static function secretKey(): string
     {
         $config = require BASE_PATH . '/config/config.php';
-        $key = (string)($config['app']['key'] ?? 'InfinitySecret2026');
-        return 'sha256:' . hash_hmac('sha256', $otp, $key);
+        $key = (string)($config['app']['key'] ?? '');
+        if ($key === '') {
+            throw new \RuntimeException('APP_KEY is not configured in environment.');
+        }
+        return $key;
+    }
+
+    public static function hash(string $otp): string
+    {
+        return 'sha256:' . hash_hmac('sha256', $otp, self::secretKey());
     }
 
     public static function verify(string $otp, string $hash): bool
     {
         if (str_starts_with($hash, 'sha256:')) {
-            $config = require BASE_PATH . '/config/config.php';
-            $key = (string)($config['app']['key'] ?? 'InfinitySecret2026');
-            return hash_equals($hash, 'sha256:' . hash_hmac('sha256', $otp, $key));
+            return hash_equals($hash, 'sha256:' . hash_hmac('sha256', $otp, self::secretKey()));
         }
         return password_verify($otp, $hash);
     }

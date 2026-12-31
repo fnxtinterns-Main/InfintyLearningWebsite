@@ -1117,23 +1117,11 @@ final class Aiverse
             return $existing;
         }
 
-        // Get Aiverse School ID
+        // Get Aiverse School ID & ensure fee table before starting transaction
         $aiverseSchool = School::getOrCreateAiverse();
         $schoolId = (int)($aiverseSchool['id'] ?? 0);
-
-        // Record course fee record in student_fees
-        $feeId = FeeManagement::recordFee([
-            'school_id'       => $schoolId,
-            'student_user_id' => $studentUserId,
-            'academic_year'   => date('Y') . '-' . (date('Y') + 1),
-            'fee_month'       => date('F Y'),
-            'fee_type'        => 'activity',
-            'amount_due'      => (float)$course['fee'],
-            'amount_paid'     => $amountPaid,
-            'payment_mode'    => $amountPaid > 0 ? $paymentMode : null,
-            'notes'           => 'Course Enrollment: ' . $course['title'],
-            'due_date'        => date('Y-m-d', strtotime('+14 days')),
-        ], $studentUserId);
+        FeeManagement::ensureTable();
+        $feePaymentMode = ($paymentMode === 'razorpay') ? 'card' : $paymentMode;
 
         // Fixed 50-student batches per chosen time slot (6 AM - 11 PM) with course + enrollment FOR UPDATE lock
         $ownTx = !$db->inTransaction();
@@ -1141,6 +1129,20 @@ final class Aiverse
             $db->beginTransaction();
         }
         try {
+            // Record course fee record in student_fees atomically with enrollment
+            $feeId = FeeManagement::recordFee([
+                'school_id'       => $schoolId,
+                'student_user_id' => $studentUserId,
+                'academic_year'   => date('Y') . '-' . (date('Y') + 1),
+                'fee_month'       => date('F Y'),
+                'fee_type'        => 'activity',
+                'amount_due'      => (float)$course['fee'],
+                'amount_paid'     => $amountPaid,
+                'payment_mode'    => $amountPaid > 0 ? $feePaymentMode : null,
+                'notes'           => 'Course Enrollment: ' . $course['title'],
+                'due_date'        => date('Y-m-d', strtotime('+14 days')),
+            ], $studentUserId);
+
             $db->prepare("SELECT id FROM `aiverse_courses` WHERE id = ? FOR UPDATE")->execute([$courseId]);
             $counts = self::slotCountsForCourse($courseId, true);
             $slot = null;
@@ -1172,6 +1174,47 @@ final class Aiverse
             ");
             $ins->execute([$studentUserId, $courseId, $feeId, 'Enrolled in ' . $course['title'], $batchSlot]);
             $enrollmentId = (int)$db->lastInsertId();
+
+            $grantedBogo = null;
+            // BOGO Guarantee: Check if this course triggers a free companion course!
+            if ($triggerBogo) {
+                $bogo = self::getActiveBogoForCourse($courseId);
+                if ($bogo && !empty($bogo['bogo_free_course_id'])) {
+                    $freeCourseId = (int)$bogo['bogo_free_course_id'];
+                    if (!self::isStudentEnrolled($studentUserId, $freeCourseId)) {
+                        $freeCourse = self::getCourse($freeCourseId);
+                        if ($freeCourse) {
+                            $freeFeeId = FeeManagement::recordFee([
+                                'school_id'       => $schoolId,
+                                'student_user_id' => $studentUserId,
+                                'academic_year'   => date('Y') . '-' . (date('Y') + 1),
+                                'fee_month'       => date('F Y'),
+                                'fee_type'        => 'activity',
+                                'amount_due'      => (float)$freeCourse['fee'],
+                                'amount_paid'     => 0.00,
+                                'discount'        => (float)$freeCourse['fee'], // 100% discount
+                                'status'          => 'paid',
+                                'notes'           => '🎁 Free BOGO Perk with: ' . $course['title'],
+                                'due_date'        => date('Y-m-d'),
+                            ], $studentUserId);
+
+                            $insFree = $db->prepare("
+                                INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes)
+                                VALUES (?, ?, ?, 'active', ?)
+                            ");
+                            $insFree->execute([
+                                $studentUserId, $freeCourseId, $freeFeeId,
+                                '🎁 Free BOGO Perk with: ' . $course['title']
+                            ]);
+                            $grantedBogo = [
+                                'course_id' => $freeCourseId,
+                                'course_title' => $freeCourse['title']
+                            ];
+                        }
+                    }
+                }
+            }
+
             if ($ownTx) {
                 $db->commit();
             }
@@ -1180,46 +1223,6 @@ final class Aiverse
                 $db->rollBack();
             }
             throw $txErr;
-        }
-
-        $grantedBogo = null;
-        // BOGO Guarantee: Check if this course triggers a free companion course!
-        if ($triggerBogo) {
-            $bogo = self::getActiveBogoForCourse($courseId);
-            if ($bogo && !empty($bogo['bogo_free_course_id'])) {
-                $freeCourseId = (int)$bogo['bogo_free_course_id'];
-                if (!self::isStudentEnrolled($studentUserId, $freeCourseId)) {
-                    $freeCourse = self::getCourse($freeCourseId);
-                    if ($freeCourse) {
-                        $freeFeeId = FeeManagement::recordFee([
-                            'school_id'       => $schoolId,
-                            'student_user_id' => $studentUserId,
-                            'academic_year'   => date('Y') . '-' . (date('Y') + 1),
-                            'fee_month'       => date('F Y'),
-                            'fee_type'        => 'activity',
-                            'amount_due'      => (float)$freeCourse['fee'],
-                            'amount_paid'     => 0.00,
-                            'discount'        => (float)$freeCourse['fee'], // 100% discount
-                            'status'          => 'paid',
-                            'notes'           => '🎁 Free BOGO Perk with: ' . $course['title'],
-                            'due_date'        => date('Y-m-d'),
-                        ], $studentUserId);
-
-                        $insFree = $db->prepare("
-                            INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes)
-                            VALUES (?, ?, ?, 'active', ?)
-                        ");
-                        $insFree->execute([
-                            $studentUserId, $freeCourseId, $freeFeeId,
-                            '🎁 Free BOGO Perk with: ' . $course['title']
-                        ]);
-                        $grantedBogo = [
-                            'course_id' => $freeCourseId,
-                            'course_title' => $freeCourse['title']
-                        ];
-                    }
-                }
-            }
         }
 
         return [
@@ -1246,39 +1249,91 @@ final class Aiverse
 
         $aiverseSchool = School::getOrCreateAiverse();
         $schoolId = (int)($aiverseSchool['id'] ?? 0);
+        FeeManagement::ensureTable();
         $db = Database::connect();
+        $isRzpPaid = in_array($paymentMode, ['razorpay', 'card'], true);
+        $feePaymentMode = ($paymentMode === 'razorpay') ? 'card' : $paymentMode;
 
         $enrolled = [];
         $totalSavings = 0.0;
 
-        if (!empty($bundle['is_bogo']) && !empty($bundle['bogo_primary_course_id']) && !empty($bundle['bogo_free_course_id'])) {
-            // BOGO Bundle Enrollment
-            $primaryId = (int)$bundle['bogo_primary_course_id'];
-            $freeId = (int)$bundle['bogo_free_course_id'];
+        $ownTx = !$db->inTransaction();
+        if ($ownTx) {
+            $db->beginTransaction();
+        }
+        try {
+            if (!empty($bundle['is_bogo']) && !empty($bundle['bogo_primary_course_id']) && !empty($bundle['bogo_free_course_id'])) {
+                // BOGO Bundle Enrollment
+                $primaryId = (int)$bundle['bogo_primary_course_id'];
+                $freeId = (int)$bundle['bogo_free_course_id'];
 
-            // 1. Primary Course
-            $primaryCourse = self::getCourse($primaryId);
-            $paidNow = ($paymentMode === 'razorpay' && $primaryCourse) ? self::effectiveFee($primaryCourse) : 0.0;
-            $res1 = self::enrollStudent($studentUserId, $primaryId, $paidNow, $paymentMode, false);
-            $enrolled[] = $res1;
+                // 1. Primary Course
+                $primaryCourse = self::getCourse($primaryId);
+                $paidNow = ($isRzpPaid && $primaryCourse) ? self::effectiveFee($primaryCourse) : 0.0;
+                $res1 = self::enrollStudent($studentUserId, $primaryId, $paidNow, $feePaymentMode, false);
+                $enrolled[] = $res1;
 
-            // 2. Free Course with 100% discount
-            if (!self::isStudentEnrolled($studentUserId, $freeId)) {
-                $freeCourse = self::getCourse($freeId);
-                if ($freeCourse) {
-                    $freeFee = (float)$freeCourse['fee'];
-                    $freeFeeId = FeeManagement::recordFee([
+                // 2. Free Course with 100% discount
+                if (!self::isStudentEnrolled($studentUserId, $freeId)) {
+                    $freeCourse = self::getCourse($freeId);
+                    if ($freeCourse) {
+                        $freeFee = (float)$freeCourse['fee'];
+                        $freeFeeId = FeeManagement::recordFee([
+                            'school_id'       => $schoolId,
+                            'student_user_id' => $studentUserId,
+                            'academic_year'   => date('Y') . '-' . (date('Y') + 1),
+                            'fee_month'       => date('F Y'),
+                            'fee_type'        => 'activity',
+                            'amount_due'      => $freeFee,
+                            'amount_paid'     => 0.00,
+                            'discount'        => $freeFee, // 100% Free
+                            'status'          => 'paid',
+                            'notes'           => '🎁 100% FREE BOGO Bundle: ' . $bundle['title'],
+                            'due_date'        => date('Y-m-d'),
+                        ], $studentUserId);
+
+                        $ins = $db->prepare("
+                            INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes)
+                            VALUES (?, ?, ?, 'active', ?)
+                        ");
+                        $ins->execute([
+                            $studentUserId, $freeId, $freeFeeId,
+                            '🎁 Free Course with BOGO Bundle: ' . $bundle['title']
+                        ]);
+                        $enrolled[] = ['id' => (int)$db->lastInsertId(), 'course_id' => $freeId, 'fee_id' => $freeFeeId, 'status' => 'active'];
+                        $totalSavings += $freeFee;
+                    }
+                }
+            } else {
+                // Combo Discount Bundle Enrollment (e.g. 5-10% off)
+                $discountPct = (float)($bundle['discount_pct'] ?? 10.0);
+
+                foreach ($courseIds as $cid) {
+                    $cid = (int)$cid;
+                    if (self::isStudentEnrolled($studentUserId, $cid)) {
+                        continue; // Skip if already enrolled
+                    }
+                    $c = self::getCourse($cid);
+                    if (!$c) continue;
+
+                    $originalFee = (float)$c['fee'];
+                    $discountAmount = round($originalFee * ($discountPct / 100.0), 2);
+                    $netDue = max(0.0, $originalFee - $discountAmount);
+                    $totalSavings += $discountAmount;
+
+                    $feeId = FeeManagement::recordFee([
                         'school_id'       => $schoolId,
                         'student_user_id' => $studentUserId,
                         'academic_year'   => date('Y') . '-' . (date('Y') + 1),
                         'fee_month'       => date('F Y'),
                         'fee_type'        => 'activity',
-                        'amount_due'      => $freeFee,
-                        'amount_paid'     => 0.00,
-                        'discount'        => $freeFee, // 100% Free
-                        'status'          => 'paid',
-                        'notes'           => '🎁 100% FREE BOGO Bundle: ' . $bundle['title'],
-                        'due_date'        => date('Y-m-d'),
+                        'amount_due'      => $originalFee,
+                        'amount_paid'     => $isRzpPaid ? $netDue : 0.00,
+                        'discount'        => $discountAmount,
+                        'status'          => $isRzpPaid ? 'paid' : 'pending',
+                        'payment_mode'    => $feePaymentMode,
+                        'notes'           => 'Bundle: ' . $bundle['title'] . " ({$discountPct}% Combo Discount Applied)",
+                        'due_date'        => date('Y-m-d', strtotime('+14 days')),
                     ], $studentUserId);
 
                     $ins = $db->prepare("
@@ -1286,56 +1341,21 @@ final class Aiverse
                         VALUES (?, ?, ?, 'active', ?)
                     ");
                     $ins->execute([
-                        $studentUserId, $freeId, $freeFeeId,
-                        '🎁 Free Course with BOGO Bundle: ' . $bundle['title']
+                        $studentUserId, $cid, $feeId,
+                        'Enrolled via Bundle: ' . $bundle['title']
                     ]);
-                    $enrolled[] = ['id' => (int)$db->lastInsertId(), 'course_id' => $freeId, 'fee_id' => $freeFeeId, 'status' => 'active'];
-                    $totalSavings += $freeFee;
+                    $enrolled[] = ['id' => (int)$db->lastInsertId(), 'course_id' => $cid, 'fee_id' => $feeId, 'status' => 'active'];
                 }
             }
-        } else {
-            // Combo Discount Bundle Enrollment (e.g. 5-10% off)
-            $discountPct = (float)($bundle['discount_pct'] ?? 10.0);
 
-            foreach ($courseIds as $cid) {
-                $cid = (int)$cid;
-                if (self::isStudentEnrolled($studentUserId, $cid)) {
-                    continue; // Skip if already enrolled
-                }
-                $c = self::getCourse($cid);
-                if (!$c) continue;
-
-                $originalFee = (float)$c['fee'];
-                $discountAmount = round($originalFee * ($discountPct / 100.0), 2);
-                $netDue = max(0.0, $originalFee - $discountAmount);
-                $totalSavings += $discountAmount;
-
-                $isRzpPaid = ($paymentMode === 'razorpay');
-                $feeId = FeeManagement::recordFee([
-                    'school_id'       => $schoolId,
-                    'student_user_id' => $studentUserId,
-                    'academic_year'   => date('Y') . '-' . (date('Y') + 1),
-                    'fee_month'       => date('F Y'),
-                    'fee_type'        => 'activity',
-                    'amount_due'      => $originalFee,
-                    'amount_paid'     => $isRzpPaid ? $netDue : 0.00,
-                    'discount'        => $discountAmount,
-                    'status'          => $isRzpPaid ? 'paid' : 'pending',
-                    'payment_mode'    => $paymentMode,
-                    'notes'           => 'Bundle: ' . $bundle['title'] . " ({$discountPct}% Combo Discount Applied)",
-                    'due_date'        => date('Y-m-d', strtotime('+14 days')),
-                ], $studentUserId);
-
-                $ins = $db->prepare("
-                    INSERT INTO `aiverse_enrollments` (student_user_id, course_id, fee_id, status, notes)
-                    VALUES (?, ?, ?, 'active', ?)
-                ");
-                $ins->execute([
-                    $studentUserId, $cid, $feeId,
-                    'Enrolled via Bundle: ' . $bundle['title']
-                ]);
-                $enrolled[] = ['id' => (int)$db->lastInsertId(), 'course_id' => $cid, 'fee_id' => $feeId, 'status' => 'active'];
+            if ($ownTx) {
+                $db->commit();
             }
+        } catch (\Throwable $txErr) {
+            if ($ownTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $txErr;
         }
 
         return [
