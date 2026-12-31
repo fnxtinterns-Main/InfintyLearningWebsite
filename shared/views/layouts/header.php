@@ -212,12 +212,15 @@ header,
 }
 @media (max-width: 480px) {
     .navbar { padding: 0 0.5rem !important; gap: 4px !important; }
-    .nav-brand { min-width: 72px !important; flex-shrink: 0 !important; overflow: visible !important; }
-    .nav-brand img { max-height: 36px !important; width: auto !important; max-width: 96px !important; }
+    .nav-brand { min-width: 48px !important; flex-shrink: 1 !important; overflow: hidden !important; }
+    .nav-brand img { max-height: 32px !important; width: auto !important; max-width: 84px !important; }
+    .nav-actions { flex-shrink: 1 !important; min-width: 0 !important; gap: 4px !important; }
+    .nav-actions .btn { padding: 5px 8px !important; font-size: 11.5px !important; white-space: nowrap !important; }
+    .nav-toggle { min-width: 34px !important; min-height: 34px !important; padding: 4px !important; font-size: 1.25rem !important; margin-left: 0 !important; }
     .cmd-trigger-btn { display: none !important; }
-    .notif-trigger { width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 6px !important; justify-content: center !important; border-radius: 999px !important; }
+    .notif-trigger { width: 34px !important; min-width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 5px !important; justify-content: center !important; border-radius: 999px !important; }
     .notif-trigger::after { content: none !important; display: none !important; }
-    .theme-toggle-btn { min-width: 36px !important; min-height: 36px !important; padding: 6px !important; }
+    .theme-toggle-btn { min-width: 34px !important; min-height: 34px !important; padding: 5px !important; }
 }
 @media (max-width: 980px) {
     .nav-links {

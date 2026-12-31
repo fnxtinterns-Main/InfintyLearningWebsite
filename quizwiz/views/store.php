@@ -26,6 +26,17 @@ $courses = array_values(array_filter($courses, static function ($c) use ($todayD
     if (!in_array($st, ['published', 'archived'], true)) return false;
     return empty($c['active_until']) || $c['active_until'] >= $todayDate;
 }));
+
+$aiqcHier     = \App\AiqcCourseManager::ensureHierarchy($db);
+$aiqcParent   = $aiqcHier['parent'];
+$aiqcChildren = $aiqcHier['children'];
+$aiqcPromo    = \App\AiqcCourseManager::getPromoStatus($db);
+$aiqcOverview = $user ? \App\AiqcCourseManager::getStudentAiqcOverview($db, (int)$user['id']) : null;
+$hasAnnual    = $aiqcOverview ? (bool)$aiqcOverview['has_annual'] : false;
+$ownedMonthlyId = $aiqcOverview ? $aiqcOverview['owned_monthly_id'] : null;
+
+$aiqcIds = array_merge([(int)$aiqcParent['id']], array_map(static fn(array $c): int => (int)$c['id'], $aiqcChildren));
+$courses = array_values(array_filter($courses, static fn(array $c): bool => !in_array((int)$c['id'], $aiqcIds, true)));
 $enrolledIds = [];
 $enrolledSlotMap = [];
 if ($user) {
@@ -199,6 +210,117 @@ require \App\Helper::view('layouts/header.php');
         <?php if (!empty($flashError)): ?>
             <div class="alert alert-error" style="margin-bottom:16px;"><?= Helper::e($flashError) ?></div>
         <?php endif; ?>
+
+        <!-- INTEGRATED AIQC 2027 CHAMPIONSHIP SECTION -->
+        <?php
+            $annualOrigInr  = $aiqcPromo['annual_original_paise'] / 100;
+            $annualDiscInr  = $aiqcPromo['active_annual_discount_paise'] / 100;
+            $annualBaseInr  = $aiqcPromo['active_annual_base_paise'] / 100;
+            $annualTaxInr   = $aiqcPromo['active_annual_tax_paise'] / 100;
+            $annualFinalInr = $aiqcPromo['active_annual_final_paise'] / 100;
+            $monthlyBaseInr  = $aiqcPromo['monthly_base_paise'] / 100;
+            $monthlyTaxInr   = $aiqcPromo['monthly_tax_paise'] / 100;
+            $monthlyFinalInr = $aiqcPromo['monthly_final_paise'] / 100;
+            $parentId = (int)$aiqcParent['id'];
+        ?>
+        <div id="aiqc-2027" class="card" style="padding:clamp(16px,3vw,26px); margin-bottom:28px; border:1.5px solid #D97706; border-radius:18px; background:linear-gradient(180deg, rgba(254,243,199,0.28) 0%, transparent 100%);">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:22px; align-items:center; margin-bottom:22px;">
+                <div>
+                    <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($parentId)) ?>" alt="<?= Helper::e((string)$aiqcParent['title']) ?>" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:12px; display:block; border:1px solid rgba(217,119,6,0.35); background:#0f172a;">
+                </div>
+                <div>
+                    <div style="font-size:11px; font-weight:800; letter-spacing:0.08em; color:#B45309; text-transform:uppercase; margin-bottom:4px;">FutureNxt · QuizWiz Official National Championship</div>
+                    <h2 style="margin:0 0 8px; font-size:clamp(1.35rem,2.6vw,1.85rem); font-weight:900;"><?= Helper::e((string)$aiqcParent['title']) ?></h2>
+                    <p class="muted" style="margin:0 0 12px; font-size:13.5px; line-height:1.55;"><?= Helper::e((string)($aiqcParent['overview'] ?? '')) ?></p>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; font-size:12px;">
+                        <span class="badge badge-info">Eligibility: Everyone</span>
+                        <span class="badge badge-info">Daily Quiz: One</span>
+                        <span class="badge badge-info">Weekly Quiz: One</span>
+                        <span class="badge badge-warning">Negative Marking: Yes</span>
+                        <span class="badge badge-success">Tie-breaker: Accuracy</span>
+                        <span class="badge badge-primary">Schedule: <?= Helper::e((string)$aiqcParent['active_from']) ?> to <?= Helper::e((string)$aiqcParent['active_until']) ?></span>
+                    </div>
+                    <p class="muted" style="margin:0 0 12px; font-size:12.5px;">
+                        Participate by purchasing either the <strong>Annual AIQC 2027 Package</strong> (unlocks all 12 Monthly Challengers) or <strong>one individual Monthly Challenger</strong>.
+                    </p>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-sm btn-outline" style="white-space:normal; height:auto; line-height:1.35; text-align:center; max-width:100%;">Purchased on QUIZWIZ Application? Verify Here →</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Annual Package Highlight Card -->
+            <div class="card" style="padding:18px; margin-bottom:20px; border-left:4px solid #D97706; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; min-width:0;">
+                <div style="flex:1 1 260px; min-width:0; max-width:100%;">
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+                        <span style="font-size:11px; font-weight:800; color:#D97706; text-transform:uppercase;">Complete 1-Year Annual Package (All 12 Monthly Challengers)</span>
+                        <?php if ($aiqcPromo['is_intro_active']): ?>
+                            <span class="badge badge-success" style="font-size:11px; white-space:normal; height:auto; line-height:1.3;">First 1,000 Eligible Buyers · <?= number_format((int)$aiqcPromo['slots_remaining']) ?> of <?= number_format((int)$aiqcPromo['promo_limit']) ?> slots remaining</span>
+                        <?php else: ?>
+                            <span class="badge badge-warning" style="font-size:11px; white-space:normal; height:auto; line-height:1.3;">Standard Annual Pricing</span>
+                        <?php endif; ?>
+                    </div>
+                    <h3 style="margin:0 0 4px; font-size:1.1rem;"><?= Helper::e((string)$aiqcParent['title']) ?></h3>
+                    <div style="font-size:14px; font-weight:800;">
+                        <span style="text-decoration:line-through; color:#94A3B8; font-weight:500;">₹<?= number_format($annualOrigInr, 0) ?></span>
+                        ₹<?= number_format($annualBaseInr, 0) ?>
+                        <span class="muted" style="font-weight:500;">(Save ₹<?= number_format($annualDiscInr, 0) ?>) + ₹<?= number_format($annualTaxInr, 2) ?> (18% GST) =</span>
+                        ₹<?= number_format($annualFinalInr, 2) ?>
+                    </div>
+                    <div class="muted" style="font-size:12px; margin-top:4px;">First 1,000 buyers: ₹500 + 18% GST (₹590) · After 1,000: ₹1,200 + 18% GST (₹1,416)</div>
+                </div>
+                <div style="flex-shrink:0; max-width:100%;">
+                    <?php if ($hasAnnual): ?>
+                        <a href="/dashboard" class="btn btn-primary" style="background:#059669; border-color:#059669; white-space:normal; height:auto; line-height:1.35;">✓ Annual Package Active · Continue →</a>
+                    <?php elseif ($user): ?>
+                        <button type="button" class="btn qw-hero-cta" style="white-space:normal; height:auto; line-height:1.35; max-width:100%;" onclick="buyCourse(<?= $parentId ?>, this)">
+                            Buy Annual Package (₹<?= number_format($annualFinalInr, 2) ?>)
+                        </button>
+                    <?php else: ?>
+                        <a href="/register" class="btn qw-hero-cta" style="white-space:normal; height:auto; line-height:1.35; max-width:100%;">Register &amp; Enroll (₹<?= number_format($annualFinalInr, 2) ?>)</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- 12 Monthly Challenger Courses Grid -->
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h3 style="margin:0; font-size:1.05rem;">12 Monthly Challenger Courses (2027)</h3>
+                <span class="muted" style="font-size:12.5px;">₹<?= number_format($monthlyBaseInr, 0) ?> + ₹<?= number_format($monthlyTaxInr, 2) ?> (18% GST) = <strong>₹<?= number_format($monthlyFinalInr, 2) ?></strong> each (limit 1 individual monthly purchase)</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap:16px;">
+                <?php foreach ($aiqcChildren as $ch):
+                    $mcid = (int)$ch['id'];
+                    $mOwned = $hasAnnual || ($ownedMonthlyId === $mcid) || in_array($mcid, $enrolledIds, true);
+                    $mBlocked = !$hasAnnual && $ownedMonthlyId !== null && $ownedMonthlyId !== $mcid;
+                ?>
+                    <div class="card course-card" data-title="<?= Helper::e(strtolower((string)$ch['title'])) ?>" style="padding:14px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; border-radius:14px;">
+                        <div>
+                            <img src="<?= Helper::e(\App\AiqcCourseManager::getCourseBannerUrl($mcid)) ?>" alt="<?= Helper::e((string)$ch['title']) ?>" loading="lazy" style="width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; margin-bottom:10px; display:block; background:#0f172a;">
+                            <div style="font-size:11px; font-weight:800; color:#D97706;">MONTH <?= (int)$ch['aiqc_month_number'] ?> OF 12</div>
+                            <h4 style="margin:4px 0; font-size:15px;"><?= Helper::e((string)$ch['title']) ?></h4>
+                            <p class="muted" style="font-size:12px; margin:0 0 6px;"><?= Helper::e((string)$ch['active_from']) ?> to <?= Helper::e((string)$ch['active_until']) ?></p>
+                            <div style="font-size:13px; font-weight:800;">₹<?= number_format($monthlyBaseInr, 0) ?> + 18% GST = ₹<?= number_format($monthlyFinalInr, 2) ?></div>
+                        </div>
+                        <div>
+                            <?php if ($mOwned): ?>
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <span class="badge badge-success">✓ <?= $hasAnnual ? 'Included (Annual)' : 'Enrolled' ?></span>
+                                    <a href="/dashboard" class="btn btn-sm btn-outline-primary">Continue →</a>
+                                </div>
+                            <?php elseif ($mBlocked): ?>
+                                <span class="muted" style="font-size:11.5px;">Unavailable (1 monthly limit reached; upgrade to Annual above)</span>
+                            <?php elseif ($user): ?>
+                                <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="buyCourse(<?= $mcid ?>, this)">
+                                    Buy Now (₹<?= number_format($monthlyFinalInr, 2) ?>)
+                                </button>
+                            <?php else: ?>
+                                <a href="/login" class="btn btn-sm btn-outline" style="width:100%;">Log in to Buy (₹<?= number_format($monthlyFinalInr, 2) ?>)</a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
         <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
             <input type="text" id="courseSearch" class="form-control" placeholder="Search QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
             <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> active courses</div>

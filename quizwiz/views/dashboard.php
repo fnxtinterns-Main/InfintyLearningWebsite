@@ -321,7 +321,7 @@ require \App\Helper::view('layouts/header.php');
                 </p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="/all-india-quiz-championship-2027" class="btn btn-sm btn-outline">🏆 AIQC 2027 Program</a>
+                <a href="/#aiqc-2027" class="btn btn-sm btn-outline">🏆 AIQC 2027 Program</a>
                 <a href="/all-india-quiz-championship-2027/verify-purchase" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;">🏆 <?= $aiqcVer ? 'Verification Status' : 'Verify AIQC Purchase' ?></a>
                 <a href="/daily-quiz?mode=daily" class="btn btn-outline btn-sm">⚡ Daily Quiz</a>
                 <a href="/daily-quiz?mode=weekly" class="btn btn-outline btn-sm">📅 Weekly Quiz</a>
@@ -339,7 +339,7 @@ require \App\Helper::view('layouts/header.php');
                         <h3 style="margin:2px 0 0; font-size:16px;"><?= Helper::e((string)$aiqcOverview['parent']['title']) ?></h3>
                     </div>
                 </div>
-                <a href="/all-india-quiz-championship-2027" class="btn btn-sm btn-outline">View All 12 Challengers →</a>
+                <a href="/#aiqc-2027" class="btn btn-sm btn-outline">View All 12 Challengers →</a>
             </div>
 
             <?php if ($aiqcOverview['has_annual']): ?>
@@ -348,7 +348,7 @@ require \App\Helper::view('layouts/header.php');
                 </div>
             <?php elseif ($aiqcOverview['owned_monthly_id']): ?>
                 <div style="padding:10px 12px; background:#EFF6FF; color:#1E40AF; border-radius:8px; font-size:13px; margin-bottom:12px;">
-                    You own 1 Monthly Challenger course. Remaining individual monthly Challengers are locked; you may upgrade to the <a href="/all-india-quiz-championship-2027" style="font-weight:700; text-decoration:underline;">Annual AIQC 2027 Package</a>.
+                    You own 1 Monthly Challenger course. Remaining individual monthly Challengers are locked; you may upgrade to the <a href="/#aiqc-2027" style="font-weight:700; text-decoration:underline;">Annual AIQC 2027 Package</a>.
                 </div>
             <?php endif; ?>
 

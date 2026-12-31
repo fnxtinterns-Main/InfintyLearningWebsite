@@ -426,5 +426,16 @@ it('QUIZWIZ Application terminology, admin receipt copies, and statutory tax gua
     assert(str_contains($admSrc, 'resend_student_receipt') && str_contains($admSrc, 'resend_admin_copy') && str_contains($admSrc, 'accounts_email') && str_contains($admSrc, 'tax_supply_mode'), 'Admin panel must support independent resends and accounts/tax config');
 });
 
+it('Main QuizWiz store integrates AIQC 2027, legacy route redirects, and account cleanup script guards', function () {
+    $storeSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/store.php');
+    assert($storeSrc !== false && str_contains($storeSrc, 'id="aiqc-2027"') && str_contains($storeSrc, 'AiqcCourseManager::ensureHierarchy') && str_contains($storeSrc, 'Eligibility: Everyone') && str_contains($storeSrc, 'Negative Marking: Yes') && str_contains($storeSrc, 'Tie-breaker: Accuracy'), 'store.php must integrate AIQC 2027 overview, rules, and all 13 courses');
+
+    $progSrc = file_get_contents(dirname(__DIR__, 2) . '/quizwiz/views/aiqc_program.php');
+    assert($progSrc !== false && str_contains($progSrc, '/#aiqc-2027') && str_contains($progSrc, '/quizwiz/courses#aiqc-2027'), 'Legacy /all-india-quiz-championship-2027 must redirect to #aiqc-2027');
+
+    $cleanupSrc = file_get_contents(dirname(__DIR__) . '/scripts/cleanup_removed_accounts.php');
+    assert($cleanupSrc !== false && str_contains($cleanupSrc, 'PHP_SAPI') && str_contains($cleanupSrc, 'beginTransaction') && str_contains($cleanupSrc, 'payment_transactions'), 'cleanup_removed_accounts.php must be CLI-only, transactional, and preserve financial records');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
