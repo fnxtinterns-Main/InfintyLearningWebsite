@@ -321,17 +321,11 @@ require \App\Helper::view('layouts/header.php');
                 <?php endforeach; ?>
             </div>
         </div>
-        <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-            <input type="text" id="courseSearch" class="form-control" placeholder="Search QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
-            <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> active courses</div>
-        </div>
-
-        <?php if (empty($courses)): ?>
-            <div class="card" style="padding:38px; text-align:center;">
-                <h3 style="margin:0 0 8px;">No QuizWiz courses published yet</h3>
-                <p class="muted" style="margin:0;">Admins can add courses from <code>/school/courses</code>.</p>
+        <?php if (!empty($courses)): ?>
+            <div style="display:flex; gap:12px; margin-bottom:22px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+                <input type="text" id="courseSearch" class="form-control" placeholder="Search other QuizWiz courses..." style="max-width:360px;" oninput="filterCourses()">
+                <div class="muted" style="font-size:13.5px;">Showing <strong><?= count($courses) ?></strong> additional courses</div>
             </div>
-        <?php else: ?>
             <div id="courseGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap:22px;">
                 <?php foreach ($courses as $c): ?>
                     <?php
