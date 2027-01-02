@@ -289,8 +289,13 @@ final class Razorpay
             \App\AiqcCourseManager::ensureSchema($db);
         }
 
-        $db->beginTransaction();
-        try {
+        $result = null;
+        $centralPurchaseId = 0;
+        $maxAttempts = 4;
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $centralPurchaseId = 0;
+            $db->beginTransaction();
+            try {
             // 1. Fetch transaction with row lock
             $stmt = $db->prepare("SELECT * FROM payment_transactions WHERE order_id = ? FOR UPDATE");
             $stmt->execute([$orderId]);
@@ -394,6 +399,11 @@ final class Razorpay
                     \App\Aiverse::enrollBundle($userId, $bundleId, 'razorpay');
                 }
             } elseif ($courseId > 0 && $userId > 0) {
+                // Lock root promo config BEFORE Aiverse::enrollStudent() touches aiverse_enrollments
+                // so concurrent Razorpay captures and admin refunds never invert locks.
+                if (class_exists('\\App\\AiqcCourseManager')) {
+                    \App\AiqcCourseManager::getPricingConfig($db, true);
+                }
                 if (class_exists('\\App\\Aiverse')) {
                     $chosenSlot = !empty($meta['batch_slot'])
                         ? (string)$meta['batch_slot']
@@ -416,17 +426,7 @@ final class Razorpay
             }
 
             $db->commit();
-
-            if ($centralPurchaseId > 0 && class_exists('\\App\\PurchaseReceipt')) {
-                try {
-                    \App\PurchaseReceipt::generatePdf($db, $centralPurchaseId);
-                    \App\PurchaseReceipt::sendEmailReceipt($db, $centralPurchaseId);
-                } catch (\Throwable $e) {
-                    error_log('Razorpay central receipt error: ' . $e->getMessage());
-                }
-            }
-
-            return [
+            $result = [
                 'success'        => true,
                 'order_id'       => $orderId,
                 'payment_id'     => $paymentId,
@@ -434,12 +434,40 @@ final class Razorpay
                 'amount'         => $amount,
                 'status'         => 'captured'
             ];
+            break;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
-            throw $e;
+            $isDeadlock = $e instanceof \PDOException && (
+                (string)$e->getCode() === '40001'
+                || str_contains($e->getMessage(), '1213')
+                || str_contains(strtolower($e->getMessage()), 'deadlock')
+            );
+            if (!$isDeadlock || $attempt >= $maxAttempts) {
+                throw $e;
+            }
+            usleep(random_int(15000, 60000));
         }
+        }
+
+        if ($centralPurchaseId > 0 && class_exists('\\App\\PurchaseReceipt')) {
+            try {
+                \App\PurchaseReceipt::generatePdf($db, $centralPurchaseId);
+                \App\PurchaseReceipt::sendEmailReceipt($db, $centralPurchaseId);
+            } catch (\Throwable $e) {
+                error_log('Razorpay central receipt error: ' . $e->getMessage());
+            }
+        }
+
+        return $result ?? [
+            'success'        => true,
+            'order_id'       => $orderId,
+            'payment_id'     => $paymentId,
+            'receipt_number' => $receiptNo ?? '',
+            'amount'         => $amount ?? 0.0,
+            'status'         => 'captured'
+        ];
     }
 
     private static function logOrder(array $d): void

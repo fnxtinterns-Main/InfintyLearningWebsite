@@ -781,5 +781,19 @@ it('AIQC promo lock ordering and bounded deadlock retry (40001/1213 only)', func
     assert($threwVal === true && $valAttempts === 1 && $pdo->inTransaction() === false, 'Validation errors must not be retried');
 });
 
+it('Razorpay::recordPaymentSuccess aligns aiqc_pricing_config lock before Aiverse::enrollStudent', function () {
+    $rzpSrc = file_get_contents(dirname(__DIR__, 2) . '/shared/src/Razorpay.php');
+    $posFn = strpos($rzpSrc, 'function recordPaymentSuccess');
+    assert($posFn !== false);
+    $fnBody = substr($rzpSrc, $posFn);
+    $posLock = strpos($fnBody, '\\App\\AiqcCourseManager::getPricingConfig($db, true)');
+    $posEnroll = strpos($fnBody, '\\App\\Aiverse::enrollStudent(');
+    $posBreak = strpos($fnBody, 'break;');
+    $posReceipt = strpos($fnBody, 'PurchaseReceipt::generatePdf(');
+    assert($posLock !== false && $posEnroll !== false && $posLock < $posEnroll, 'getPricingConfig($db, true) must lock before Aiverse::enrollStudent');
+    assert($posBreak !== false && $posReceipt !== false && $posBreak < $posReceipt, 'PurchaseReceipt generation must run outside the deadlock retry loop');
+    assert(str_contains($fnBody, "=== '40001'") && str_contains($fnBody, '$db->rollBack()'), 'recordPaymentSuccess must roll back and retry only 40001/1213 deadlocks');
+});
+
 echo "\nSummary: {$passed} passed, {$failed} failed.\n";
 exit($failed > 0 ? 1 : 0);
